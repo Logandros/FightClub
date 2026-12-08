@@ -1,0 +1,263 @@
+local _, ns = ...
+
+ns.loadTeam = {}
+
+local LOAD_TIMEOUT = 20
+local LOAD_WAIT = 0.25
+
+local loadingTeamID
+local loadPlan = {}
+local timeout = 0
+local loading = false
+
+local function clearPlan()
+	wipe(loadPlan)
+end
+
+local function updatePlan()
+	local needsWork = false
+	for i = #loadPlan, 1, -1 do
+		local plan = loadPlan[i]
+		local slot = plan[1]
+		if type(slot) ~= "number" then
+			table.remove(loadPlan, i)
+		else
+			local ok, loadedPetID, loadedA1, loadedA2, loadedA3, locked = pcall(C_PetJournal.GetPetLoadOutInfo, slot)
+			if not ok or locked then
+				table.remove(loadPlan, i)
+			else
+				local petID, a1, a2, a3 = plan[2], plan[3], plan[4], plan[5]
+				if petID and loadedPetID == petID then
+					plan[2] = nil
+				end
+				if not a1 or a1 == 0 or loadedA1 == a1 then
+					plan[3] = nil
+				end
+				if not a2 or a2 == 0 or loadedA2 == a2 then
+					plan[4] = nil
+				end
+				if not a3 or a3 == 0 or loadedA3 == a3 then
+					plan[5] = nil
+				end
+				if not plan[2] and not plan[3] and not plan[4] and not plan[5] then
+					table.remove(loadPlan, i)
+				else
+					needsWork = true
+				end
+			end
+		end
+	end
+	return needsWork
+end
+
+-- C_PetJournal.SetPetLoadOutInfo updates the real loadout, but Blizzard's Pet
+-- Journal panels often stay stale until OnShow. Rematch hits the same gap and
+-- forces PetJournal_UpdatePetLoadOut after it finishes loading.
+local function refreshBlizzardLoadoutUI()
+	if not PetJournal then
+		return
+	end
+	if PetJournal_UpdatePetLoadOut then
+		pcall(PetJournal_UpdatePetLoadOut)
+	end
+	if PetJournal_UpdateAll then
+		pcall(PetJournal_UpdateAll)
+	end
+end
+
+local function finishLoad()
+	loading = false
+	local teamID = loadingTeamID
+	loadingTeamID = nil
+	clearPlan()
+
+	local team = teamID and ns.savedTeams[teamID]
+	if team then
+		ns.settings.currentTeamID = teamID
+		for slot = 1, 3 do
+			ns.loadouts:SetSlotPetID(slot, team.pets[slot])
+		end
+	end
+	refreshBlizzardLoadoutUI()
+	ns.events:Fire("FIGHTCLUB_TEAM_LOADED", teamID)
+end
+
+local function runLoad()
+	if not loading then
+		return
+	end
+
+	if timeout < LOAD_TIMEOUT and updatePlan() then
+		timeout = timeout + 1
+		for i = 1, #loadPlan do
+			local plan = loadPlan[i]
+			if plan[2] then
+				ns.loadouts:SlotPet(plan[1], plan[2])
+			end
+			if plan[3] then
+				pcall(C_PetJournal.SetAbility, plan[1], 1, plan[3])
+			end
+			if plan[4] then
+				pcall(C_PetJournal.SetAbility, plan[1], 2, plan[4])
+			end
+			if plan[5] then
+				pcall(C_PetJournal.SetAbility, plan[1], 3, plan[5])
+			end
+		end
+		if updatePlan() then
+			C_Timer.After(LOAD_WAIT, runLoad)
+			return
+		end
+	end
+
+	finishLoad()
+end
+
+local function startLoad(teamID)
+	local team = ns.savedTeams[teamID]
+	if not team then
+		return false
+	end
+
+	loading = true
+	loadingTeamID = teamID
+	timeout = 0
+	clearPlan()
+
+	local exclude = {}
+	for slot = 1, 3 do
+		local petID = team.pets[slot]
+		local tag = team.tags and team.tags[slot]
+		local abilities = team.abilities and team.abilities[slot]
+		local resolved, special = ns.loadouts:ResolvePetID(petID, tag, exclude)
+
+		if special == "ignored" then
+			-- Leave journal slot alone.
+		elseif resolved and type(resolved) == "string" then
+			exclude[resolved] = true
+			local a1 = abilities and abilities[1] or 0
+			local a2 = abilities and abilities[2] or 0
+			local a3 = abilities and abilities[3] or 0
+			if (a1 == 0 and a2 == 0 and a3 == 0) and tag then
+				a1, a2, a3 = ns.tags:GetAbilities(tag)
+			end
+			loadPlan[#loadPlan + 1] = { slot, resolved, a1, a2, a3 }
+		end
+	end
+
+	runLoad()
+	return true
+end
+
+function ns.loadTeam:IsLoading()
+	return loading
+end
+
+function ns.loadTeam:GetLoadingTeamID()
+	return loadingTeamID
+end
+
+function ns.loadTeam:LoadTeamID(teamID)
+	if not teamID or not ns.savedTeams[teamID] then
+		return false
+	end
+	if loading then
+		loading = false
+		loadingTeamID = nil
+		clearPlan()
+	end
+	return startLoad(teamID)
+end
+
+function ns.loadTeam:UnloadTeam()
+	loading = false
+	loadingTeamID = nil
+	clearPlan()
+	ns.settings.currentTeamID = nil
+	ns.loadouts:ClearSpecialSlots()
+	ns.events:Fire("FIGHTCLUB_TEAM_LOADED", nil)
+end
+
+function ns.loadTeam:GetCurrentTeamID()
+	return ns.settings.currentTeamID
+end
+
+-- True when the Blizzard journal loadout still matches this Fight Club team.
+-- Ignored slots skipped; concrete pets must match petID; leveling needs any pet;
+-- random:N requires a pet of that family (0 = any family).
+function ns.loadTeam:TeamMatchesJournal(teamID)
+	local team = teamID and ns.savedTeams[teamID]
+	if not team then
+		return false
+	end
+
+	for slot = 1, 3 do
+		local petID = team.pets and team.pets[slot]
+		local special, randomType = ns.tags:IsSpecial(petID)
+		local ok, loadedPetID = pcall(C_PetJournal.GetPetLoadOutInfo, slot)
+		if not ok then
+			return false
+		end
+
+		if special == "ignored" then
+			-- leave journal alone
+		elseif special == "leveling" then
+			if type(loadedPetID) ~= "string" then
+				return false
+			end
+		elseif special == "random" then
+			if type(loadedPetID) ~= "string" then
+				return false
+			end
+			-- random:0 = any family; otherwise journal pet must match the type.
+			if randomType and randomType > 0 then
+				local info = ns.petInfo:Get(loadedPetID)
+				if not info or not info.valid or info.petType ~= randomType then
+					return false
+				end
+			end
+		elseif type(petID) == "string" and petID:find("^BattlePet%-") then
+			if loadedPetID ~= petID then
+				return false
+			end
+		elseif petID == nil then
+			-- empty team slot
+		end
+	end
+	return true
+end
+
+function ns.loadTeam:ValidateLoadedTeam()
+	if loading then
+		return
+	end
+	local teamID = ns.settings.currentTeamID
+	if not teamID then
+		return
+	end
+	if not ns.savedTeams[teamID] or not self:TeamMatchesJournal(teamID) then
+		self:UnloadTeam()
+	end
+end
+
+local validatePending = false
+local function scheduleValidate()
+	if validatePending then
+		return
+	end
+	validatePending = true
+	C_Timer.After(0, function()
+		validatePending = false
+		ns.loadTeam:ValidateLoadedTeam()
+	end)
+end
+
+ns.events:Register(ns.loadTeam, "PLAYER_LOGIN", function()
+	-- Manual journal swaps (or other addons) go through these APIs.
+	hooksecurefunc(C_PetJournal, "SetPetLoadOutInfo", scheduleValidate)
+	hooksecurefunc(C_PetJournal, "SetAbility", scheduleValidate)
+end)
+
+ns.events:Register(ns.loadTeam, "FIGHTCLUB_READY", function(self)
+	self:ValidateLoadedTeam()
+end)

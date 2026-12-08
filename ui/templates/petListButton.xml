@@ -1,0 +1,81 @@
+<Ui xmlns="http://www.blizzard.com/wow/ui/">
+
+	<Button name="FightClubPetListButtonTemplate" virtual="true" enableMouse="true">
+		<Size x="600" y="26"/>
+		<Layers>
+			<Layer level="BACKGROUND">
+				<Texture parentKey="Background" setAllPoints="true">
+					<Color r="0.08" g="0.09" b="0.11" a="0.9"/>
+				</Texture>
+			</Layer>
+			<Layer level="ARTWORK">
+				<Texture parentKey="Icon">
+					<Size x="22" y="22"/>
+					<Anchors>
+						<Anchor point="LEFT" x="4" y="0"/>
+					</Anchors>
+				</Texture>
+				<Texture parentKey="TypeIcon">
+					<Size x="18" y="18"/>
+					<Anchors>
+						<Anchor point="LEFT" relativeKey="$parent.Icon" relativePoint="RIGHT" x="4" y="0"/>
+					</Anchors>
+				</Texture>
+				<FontString parentKey="Name" inherits="GameFontHighlightSmall" justifyH="LEFT">
+					<Size x="220" y="16"/>
+					<Anchors>
+						<Anchor point="LEFT" relativeKey="$parent.TypeIcon" relativePoint="RIGHT" x="6" y="0"/>
+					</Anchors>
+				</FontString>
+				<FontString parentKey="Level" inherits="GameFontNormalSmall" justifyH="RIGHT">
+					<Size x="28" y="16"/>
+					<Anchors>
+						<Anchor point="LEFT" relativeKey="$parent.Name" relativePoint="RIGHT" x="4" y="0"/>
+					</Anchors>
+				</FontString>
+				<FontString parentKey="Health" inherits="GameFontNormalSmall" justifyH="RIGHT">
+					<Size x="40" y="16"/>
+					<Anchors>
+						<Anchor point="LEFT" relativeKey="$parent.Level" relativePoint="RIGHT" x="6" y="0"/>
+					</Anchors>
+				</FontString>
+				<FontString parentKey="Power" inherits="GameFontNormalSmall" justifyH="RIGHT">
+					<Size x="40" y="16"/>
+					<Anchors>
+						<Anchor point="LEFT" relativeKey="$parent.Health" relativePoint="RIGHT" x="4" y="0"/>
+					</Anchors>
+				</FontString>
+				<FontString parentKey="Speed" inherits="GameFontNormalSmall" justifyH="RIGHT">
+					<Size x="40" y="16"/>
+					<Anchors>
+						<Anchor point="LEFT" relativeKey="$parent.Power" relativePoint="RIGHT" x="4" y="0"/>
+					</Anchors>
+				</FontString>
+				<FontString parentKey="Breed" inherits="GameFontDisableSmall" justifyH="LEFT">
+					<Size x="36" y="16"/>
+					<Anchors>
+						<Anchor point="LEFT" relativeKey="$parent.Speed" relativePoint="RIGHT" x="8" y="0"/>
+					</Anchors>
+				</FontString>
+				<Texture parentKey="Favorite" file="Interface\Common\ReputationStar">
+					<Size x="14" y="14"/>
+					<Anchors>
+						<Anchor point="RIGHT" x="-6" y="0"/>
+					</Anchors>
+					<TexCoords left="0" right="0.5" top="0" bottom="0.5"/>
+				</Texture>
+			</Layer>
+			<Layer level="HIGHLIGHT">
+				<Texture parentKey="Highlight" setAllPoints="true" alphaMode="ADD">
+					<Color r="1" g="1" b="1" a="0.12"/>
+				</Texture>
+			</Layer>
+		</Layers>
+		<Scripts>
+			<OnLoad>
+				self:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+			</OnLoad>
+		</Scripts>
+	</Button>
+
+</Ui>

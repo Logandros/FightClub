@@ -1,0 +1,1258 @@
+local _, ns = ...
+local C = ns.constants
+
+ns.rematchMigrate = {}
+
+local function chat(msg)
+	print(C.CHAT_PREFIX .. " " .. msg)
+end
+
+local function tableHasEntries(t)
+	if type(t) ~= "table" then
+		return false
+	end
+	if #t > 0 then
+		return true
+	end
+	for _ in pairs(t) do
+		return true
+	end
+	return false
+end
+
+local function rematchHasTeams()
+	-- Prefer live Rematch API when the addon is loaded (metatable-backed).
+	if rematch and rematch.savedTeams and rematch.savedTeams.GetNumTeams then
+		local ok, count = pcall(rematch.savedTeams.GetNumTeams, rematch.savedTeams)
+		if ok and type(count) == "number" and count > 0 then
+			return true
+		end
+	end
+	if type(Rematch5SavedTeams) ~= "table" then
+		return false
+	end
+	for teamID, team in pairs(Rematch5SavedTeams) do
+		if type(teamID) == "string" and teamID:find("^team:") and type(team) == "table" then
+			return true
+		end
+	end
+	return false
+end
+
+local function rematchHasQueue()
+	-- Live Rematch settings (metatable reads Rematch5Settings).
+	if rematch and rematch.settings then
+		local q = rematch.settings.LevelingQueue
+		if tableHasEntries(q) then
+			return true
+		end
+	end
+	local settings = Rematch5Settings
+	if type(settings) ~= "table" then
+		return false
+	end
+	return tableHasEntries(settings.LevelingQueue)
+end
+
+function ns.rematchMigrate:HasRematchData()
+	return rematchHasTeams() or rematchHasQueue()
+end
+
+function ns.rematchMigrate:GetRematchDataSummary()
+	local teams, queue = 0, 0
+	if rematch and rematch.savedTeams and rematch.savedTeams.GetNumTeams then
+		local ok, count = pcall(rematch.savedTeams.GetNumTeams, rematch.savedTeams)
+		if ok and type(count) == "number" then
+			teams = count
+		end
+	elseif type(Rematch5SavedTeams) == "table" then
+		for teamID, team in pairs(Rematch5SavedTeams) do
+			if type(teamID) == "string" and teamID:find("^team:") and type(team) == "table" then
+				teams = teams + 1
+			end
+		end
+	end
+	local q = (rematch and rematch.settings and rematch.settings.LevelingQueue)
+		or (Rematch5Settings and Rematch5Settings.LevelingQueue)
+	if type(q) == "table" then
+		queue = #q
+		if queue == 0 then
+			for _ in pairs(q) do
+				queue = queue + 1
+			end
+		end
+	end
+	return teams, queue
+end
+
+local function isRematchAddonLoaded()
+	if C_AddOns and C_AddOns.IsAddOnLoaded then
+		return C_AddOns.IsAddOnLoaded("Rematch")
+	end
+	return IsAddOnLoaded and IsAddOnLoaded("Rematch")
+end
+
+local function isRematchAddonEnabled()
+	local player = UnitName and UnitName("player")
+	if C_AddOns and C_AddOns.GetAddOnEnableState then
+		-- Try both signatures used across builds: (name) and (character, name).
+		local state = C_AddOns.GetAddOnEnableState("Rematch")
+		if type(state) ~= "number" and player then
+			state = C_AddOns.GetAddOnEnableState(player, "Rematch")
+		end
+		if type(state) == "number" then
+			return state > 0
+		end
+	end
+	if GetAddOnEnableState then
+		return GetAddOnEnableState(nil, "Rematch") > 0
+			or (player and GetAddOnEnableState(player, "Rematch") > 0)
+	end
+	return false
+end
+
+-- Rematch SavedVariables only exist in memory when Rematch is enabled and loaded.
+-- Fight Club never enables/loads Rematch itself (that hung login with Rematch plugins).
+function ns.rematchMigrate:EnsureRematchDataLoaded(opts)
+	opts = opts or {}
+	-- Drop sticky pending flags from older builds.
+	ns.settings.rematchImportPendingReload = false
+	ns.settings.rematchImportDisableAfter = false
+	ns.settings.rematchImportQueueOnly = false
+
+	if self:HasRematchData() then
+		return true
+	end
+
+	local what = opts.queueOnly and "leveling queue" or "teams/queue"
+	if isRematchAddonLoaded() then
+		chat("Rematch is loaded, but no " .. what .. " were found in its saved variables.")
+		return false
+	end
+
+	StaticPopup_Show(opts.queueOnly and "FIGHTCLUB_REMATCH_NEEDED_QUEUE" or "FIGHTCLUB_REMATCH_NEEDED")
+	chat(
+		"Enable Rematch (Esc > AddOns), /reload, then run Import again while both addons are loaded. "
+			.. "Or paste a Rematch export string."
+	)
+	return false
+end
+
+function ns.rematchMigrate:FinishPendingRematchImport()
+	-- Older builds set a pending-reload flag; always clear it — we no longer auto-import on login.
+	ns.settings.rematchImportPendingReload = false
+	ns.settings.rematchImportDisableAfter = false
+	ns.settings.rematchImportQueueOnly = false
+	return false
+end
+
+function ns.rematchMigrate:ResetMigrationFlag()
+	ns.settings.rematchMigrationDone = false
+	ns.settings.rematchMigrationDontAsk = false
+end
+
+function ns.rematchMigrate:ClearTeams()
+	wipe(FightClubSavedTeams)
+	-- Keep builtins; remove user groups.
+	local keep = {
+		["group:favorites"] = true,
+		["group:none"] = true,
+	}
+	for groupID in pairs(FightClubSavedGroups) do
+		if not keep[groupID] then
+			FightClubSavedGroups[groupID] = nil
+		end
+	end
+	ns.settings.GroupOrder = { "group:favorites", "group:none" }
+	ns.settings.currentTeamID = nil
+	wipe(FightClubSavedTargets)
+	ns.savedGroups:EnsureDefaults()
+	ns.savedGroups:Update()
+	self:ResetMigrationFlag()
+	ns.events:Fire("FIGHTCLUB_TEAMS_CHANGED")
+	if ns.panels.teams and ns.panels.teams.Refresh then
+		ns.panels.teams:Refresh()
+	end
+	if ns.panels.targets and ns.panels.targets.Refresh then
+		ns.panels.targets:Refresh()
+	end
+	chat("Teams and groups cleared. Migration will ask again on next reload if Rematch data is present.")
+end
+
+function ns.rematchMigrate:ClearQueue()
+	ns.queue:Empty()
+	if ns.panels.queue and ns.panels.queue.Refresh then
+		ns.panels.queue:Refresh()
+	end
+	chat("Leveling queue cleared.")
+end
+
+local function normalizeRematchPet(petID)
+	if petID == 0 or petID == "0" or petID == "leveling" then
+		return 0
+	end
+	if petID == "ignored" then
+		return "ignored"
+	end
+	if type(petID) == "string" and petID:match("^random:") then
+		return petID
+	end
+	return petID
+end
+
+local function mapRematchGroup(groupID, name, overwrite, groupMap)
+	if groupMap[groupID] then
+		return groupMap[groupID]
+	end
+	if groupID == "group:favorites" or (name and name:lower():find("favorite")) then
+		groupMap[groupID] = "group:favorites"
+		return "group:favorites"
+	end
+	if groupID == "group:none" or (name and name:lower():find("ungrouped")) then
+		groupMap[groupID] = "group:none"
+		return "group:none"
+	end
+	local existing = name and ns.savedGroups:GetGroupIDByName(name)
+	if existing and overwrite then
+		groupMap[groupID] = existing
+		return existing
+	end
+	local newID = ns.savedGroups:Create(name or "Imported Group")
+	groupMap[groupID] = newID
+	return newID
+end
+
+-- conflictMode: "overwrite" | "skip" | "both"
+local function importRematchTeamRecord(team, fcGroupID, conflictMode, groupMap)
+	if type(team) ~= "table" or type(team.name) ~= "string" then
+		return nil, "bad"
+	end
+	conflictMode = conflictMode or "both"
+	ns.savedTeams:EmptySideline()
+	local sideline = ns.savedTeams:GetSideline()
+	sideline.name = team.name
+	sideline.notes = type(team.notes) == "string" and team.notes or nil
+	if type(team.preferences) == "table" then
+		sideline.preferences = CopyTable(team.preferences)
+	end
+	sideline.favorite = team.favorite and true or nil
+	if sideline.favorite then
+		local home = team.homeID and groupMap and groupMap[team.homeID]
+		sideline.homeID = home or "group:none"
+		sideline.groupID = "group:none"
+	else
+		sideline.groupID = fcGroupID or "group:none"
+		sideline.homeID = nil
+	end
+
+	local exclude = {}
+	for slot = 1, 3 do
+		local rematchTag = team.tags and team.tags[slot]
+		local petID = normalizeRematchPet(team.pets and team.pets[slot])
+		local a1, a2, a3 = 0, 0, 0
+		local fcTag
+		if rematchTag and rematchTag ~= "" then
+			petID, fcTag, a1, a2, a3 = ns.rematchTags:Decode(rematchTag, exclude)
+		elseif petID == 0 then
+			fcTag = "ZL"
+		elseif petID == "ignored" then
+			fcTag = "ZI"
+		elseif type(petID) == "string" and petID:match("^random:") then
+			local t = petID:match("^random:(%d+)$") or "0"
+			fcTag = "ZR:" .. t
+		else
+			fcTag = ns.tags:Create(petID)
+			a1, a2, a3 = ns.tags:GetAbilities(fcTag)
+		end
+		sideline.pets[slot] = petID
+		sideline.tags[slot] = fcTag
+		sideline.abilities[slot] = { a1 or 0, a2 or 0, a3 or 0 }
+	end
+
+	if type(team.targets) == "table" and #team.targets > 0 then
+		sideline.targets = {}
+		for i = 1, #team.targets do
+			local npcID = team.targets[i]
+			if type(npcID) == "string" then
+				npcID = tonumber(npcID:match("(%d+)$")) or tonumber(npcID, 32)
+			end
+			if type(npcID) == "number" then
+				sideline.targets[#sideline.targets + 1] = npcID
+			end
+		end
+		if #sideline.targets == 0 then
+			sideline.targets = nil
+		end
+	end
+
+	local existing = ns.savedTeams:GetTeamIDByName(sideline.name)
+	if existing then
+		if conflictMode == "skip" then
+			return nil, "skipped"
+		end
+		if conflictMode == "overwrite" then
+			return ns.savedTeams:CommitSideline(existing), "overwritten"
+		end
+		sideline.name = ns.savedTeams:MakeUniqueName(sideline.name)
+		return ns.savedTeams:Create(sideline), "renamed"
+	end
+	return ns.savedTeams:Create(sideline), "created"
+end
+
+function ns.rematchMigrate:CountRematchConflicts()
+	local conflicts = 0
+	if type(Rematch5SavedTeams) ~= "table" then
+		return 0
+	end
+	for teamID, team in pairs(Rematch5SavedTeams) do
+		if type(teamID) == "string" and teamID:find("^team:") and type(team) == "table" and type(team.name) == "string" then
+			if ns.savedTeams:GetTeamIDByName(team.name) then
+				conflicts = conflicts + 1
+			end
+		end
+	end
+	return conflicts
+end
+
+function ns.rematchMigrate:ImportQueueFromRematch()
+	return self:ImportFromRematch({ queueOnly = true })
+end
+
+--- Copy Autobattle scripts from Pet Battle Scripts' Rematch plugin onto existing FC teams (by name).
+--- Does not re-import teams. Requires tdBattlePetScript. Rematch can stay disabled — scripts live in PBS.
+function ns.rematchMigrate:ImportScriptsFromRematch()
+	if not (ns.pbs and ns.pbs.IsAvailable and ns.pbs:IsAvailable()) then
+		chat("Pet Battle Scripts (tdBattlePetScript) must be enabled to import Autobattle scripts.")
+		return nil
+	end
+	local stats = ns.pbs:SyncScriptsFromRematch()
+	chat(format(
+		"Scripts synced from Pet Battle Scripts / Rematch: %d copied, %d from notes, %d already had a script, %d unmatched.",
+		stats.copied or 0,
+		stats.fromNotes or 0,
+		stats.skipped or 0,
+		stats.unmatched or 0
+	))
+	if (stats.copied or 0) == 0 and (stats.fromNotes or 0) == 0 and (stats.skipped or 0) == 0 then
+		chat("No Rematch-plugin scripts found in Pet Battle Scripts, or no Fight Club team names matched.")
+	end
+	if ns.panels.teams and ns.panels.teams.Refresh then
+		ns.panels.teams:Refresh()
+	end
+	return stats
+end
+
+function ns.rematchMigrate:ImportFromRematch(opts)
+	opts = opts or {}
+	local queueOnly = not not opts.queueOnly
+	local conflictMode = opts.conflictMode or (opts.overwrite and "overwrite" or "both")
+	local overwriteGroups = conflictMode == "overwrite"
+	if not self:EnsureRematchDataLoaded({ queueOnly = queueOnly }) then
+		return nil
+	end
+
+	local groupMap = {}
+	local importedGroups, importedTeams, importedQueue = 0, 0, 0
+	local skipped, overwritten, renamed = 0, 0, 0
+	local scriptsCopied = 0
+	local teamIDs = {}
+
+	if not queueOnly then
+		-- Groups first (preserve Rematch GroupOrder when present).
+		local order = Rematch5Settings and Rematch5Settings.GroupOrder
+		if type(Rematch5SavedGroups) == "table" then
+			local function importOneGroup(groupID, group)
+				if type(group) ~= "table" then
+					return
+				end
+				if groupID == "group:favorites" or groupID == "group:none" then
+					groupMap[groupID] = groupID
+					return
+				end
+				local fcID = mapRematchGroup(groupID, group.name, overwriteGroups, groupMap)
+				if fcID and fcID ~= "group:favorites" and fcID ~= "group:none" then
+					importedGroups = importedGroups + 1
+				end
+			end
+			if type(order) == "table" then
+				for _, groupID in ipairs(order) do
+					importOneGroup(groupID, Rematch5SavedGroups[groupID])
+				end
+			end
+			for groupID, group in pairs(Rematch5SavedGroups) do
+				if not groupMap[groupID] then
+					importOneGroup(groupID, group)
+				end
+			end
+		end
+
+		if type(Rematch5SavedTeams) == "table" then
+			for teamID, team in pairs(Rematch5SavedTeams) do
+				if type(teamID) == "string" and teamID:find("^team:") and type(team) == "table" then
+					local rematchGroup = team.groupID or "group:none"
+					local fcGroup = groupMap[rematchGroup]
+					if not fcGroup then
+						local g = Rematch5SavedGroups and Rematch5SavedGroups[rematchGroup]
+						fcGroup = mapRematchGroup(rematchGroup, g and g.name, overwriteGroups, groupMap)
+					end
+					if team.favorite then
+						if team.homeID and not groupMap[team.homeID] then
+							local g = Rematch5SavedGroups and Rematch5SavedGroups[team.homeID]
+							mapRematchGroup(team.homeID, g and g.name, overwriteGroups, groupMap)
+						end
+					end
+					local newID, status = importRematchTeamRecord(team, fcGroup, conflictMode, groupMap)
+					if status == "skipped" then
+						skipped = skipped + 1
+					elseif status == "overwritten" then
+						overwritten = overwritten + 1
+						importedTeams = importedTeams + 1
+						if newID then
+							teamIDs[#teamIDs + 1] = newID
+						end
+					elseif status == "renamed" then
+						renamed = renamed + 1
+						importedTeams = importedTeams + 1
+						if newID then
+							teamIDs[#teamIDs + 1] = newID
+						end
+					elseif status == "created" then
+						importedTeams = importedTeams + 1
+						if newID then
+							teamIDs[#teamIDs + 1] = newID
+						end
+					end
+					if newID and status ~= "skipped" and status ~= "bad" then
+						if ns.pbs and ns.pbs:IsAvailable() and ns.pbs.ImportForMigratedTeam then
+							if ns.pbs:ImportForMigratedTeam(teamID, newID, team) then
+								scriptsCopied = scriptsCopied + 1
+							end
+						elseif ns.pbs and ns.pbs.ExtractScriptFromNotes then
+							-- No PBS: still strip Rematch script fences from stored notes.
+							local fcTeam = FightClubSavedTeams[newID]
+							if fcTeam and type(fcTeam.notes) == "string" then
+								local _, cleaned = ns.pbs.ExtractScriptFromNotes(fcTeam.notes)
+								fcTeam.notes = cleaned
+							end
+						end
+					end
+				end
+			end
+		end
+	end
+
+	if rematchHasQueue() then
+		local queue = (rematch and rematch.settings and rematch.settings.LevelingQueue)
+			or (Rematch5Settings and Rematch5Settings.LevelingQueue)
+			or {}
+		local exclude = {}
+		for _, entry in ipairs(queue) do
+			local petID = entry and entry.petID
+			local tag = entry and entry.petTag
+			if tag and tag ~= "" then
+				petID = ns.rematchTags:Decode(tag, exclude) or petID
+			end
+			if type(petID) == "string" and ns.queue:AddPetID(petID) then
+				importedQueue = importedQueue + 1
+			end
+		end
+	elseif queueOnly then
+		chat("No Rematch leveling queue found to import.")
+		return nil
+	end
+
+	if not queueOnly then
+		ns.savedGroups:Update()
+		ns.events:Fire("FIGHTCLUB_TEAMS_CHANGED")
+		ns.settings.rematchMigrationDone = true
+	end
+
+	if ns.panels.teams and ns.panels.teams.Refresh then
+		ns.panels.teams:Refresh()
+	end
+	if ns.panels.queue and ns.panels.queue.Refresh then
+		ns.panels.queue:Refresh()
+	end
+	if ns.panels.targets and ns.panels.targets.Refresh then
+		ns.panels.targets:Refresh()
+	end
+
+	if queueOnly then
+		chat(format("Imported %d pets from Rematch leveling queue.", importedQueue))
+	else
+		chat(format(
+			"Imported from Rematch: %d teams (%d overwritten, %d renamed, %d kept FC), %d groups, %d queue pets, %d scripts copied. (Autobattle still runs via Pet Battle Scripts.)",
+			importedTeams,
+			overwritten,
+			renamed,
+			skipped,
+			importedGroups,
+			importedQueue,
+			scriptsCopied
+		))
+	end
+	local result = {
+		teams = importedTeams,
+		groups = importedGroups,
+		queue = importedQueue,
+		skipped = skipped,
+		overwritten = overwritten,
+		renamed = renamed,
+		scriptsCopied = scriptsCopied,
+		teamIDs = teamIDs,
+	}
+	if not queueOnly then
+		self:PromptTargetPreferenceConflicts(teamIDs)
+	end
+	return result
+end
+
+-- After import: imported teams may be linked to targets that still prefer an older FC team.
+function ns.rematchMigrate:CollectTargetPreferenceConflicts(teamIDs)
+	local conflicts = {}
+	if type(teamIDs) ~= "table" then
+		return conflicts
+	end
+	-- Ensure reverse index is current.
+	if ns.savedTargets and ns.savedTargets.Update then
+		ns.savedTargets:Update()
+	end
+	local seenNpc = {}
+	for i = 1, #teamIDs do
+		local teamID = teamIDs[i]
+		local team = teamID and ns.savedTeams[teamID]
+		if team and type(team.targets) == "table" then
+			for t = 1, #team.targets do
+				local npcID = team.targets[t]
+				if type(npcID) == "number" and not seenNpc[npcID] then
+					local preferred = ns.savedTargets:GetPreferredTeamID(npcID)
+					if preferred and preferred ~= teamID and ns.savedTeams[preferred] then
+						seenNpc[npcID] = true
+						conflicts[#conflicts + 1] = {
+							npcID = npcID,
+							importedTeamID = teamID,
+							preferredTeamID = preferred,
+							importedName = team.name or teamID,
+							preferredName = ns.savedTeams[preferred].name or preferred,
+							targetName = (ns.targetInfo and ns.targetInfo.GetNpcName and ns.targetInfo:GetNpcName(npcID))
+								or tostring(npcID),
+						}
+					end
+				end
+			end
+		end
+	end
+	return conflicts
+end
+
+function ns.rematchMigrate:PreferImportedOnTargets(conflicts)
+	if type(conflicts) ~= "table" then
+		return 0
+	end
+	local count = 0
+	for i = 1, #conflicts do
+		local c = conflicts[i]
+		if c and c.npcID and c.importedTeamID then
+			ns.savedTargets:PreferTeam(c.npcID, c.importedTeamID)
+			count = count + 1
+		end
+	end
+	if ns.panels.targets and ns.panels.targets.Refresh then
+		ns.panels.targets:Refresh()
+	end
+	return count
+end
+
+function ns.rematchMigrate:PromptTargetPreferenceConflicts(teamIDs)
+	local conflicts = self:CollectTargetPreferenceConflicts(teamIDs)
+	if #conflicts == 0 then
+		return
+	end
+
+	-- Always log examples so the issue is visible even if the dialog is dismissed.
+	local maxChat = math.min(5, #conflicts)
+	chat(format(
+		"Warning: %d target(s) already preferred a different Fight Club team after import.",
+		#conflicts
+	))
+	for i = 1, maxChat do
+		local c = conflicts[i]
+		chat(format(
+			"  %s → preferred \"%s\", imported \"%s\"",
+			c.targetName or tostring(c.npcID),
+			c.preferredName or "?",
+			c.importedName or "?"
+		))
+	end
+	if #conflicts > maxChat then
+		chat(format("  …and %d more.", #conflicts - maxChat))
+	end
+
+	local frame = CreateFrame("Frame", "FightClubTargetPreferDialog", UIParent, "BackdropTemplate")
+	frame:SetSize(480, 220)
+	frame:SetPoint("CENTER")
+	frame:SetFrameStrata("FULLSCREEN_DIALOG")
+	frame:SetBackdrop({
+		bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
+		edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
+		tile = true,
+		tileSize = 32,
+		edgeSize = 32,
+		insets = { left = 8, right = 8, top = 8, bottom = 8 },
+	})
+	frame:EnableMouse(true)
+	tinsert(UISpecialFrames, "FightClubTargetPreferDialog")
+
+	frame.Title = frame:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
+	frame.Title:SetPoint("TOP", 0, -16)
+	frame.Title:SetText("Target Preferences")
+
+	local example = conflicts[1]
+	local exampleText = ""
+	if example then
+		exampleText = format(
+			"\n\nExample: %s currently prefers \"%s\" over imported \"%s\".",
+			example.targetName or "target",
+			example.preferredName or "?",
+			example.importedName or "?"
+		)
+	end
+
+	frame.Text = frame:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+	frame.Text:SetPoint("TOPLEFT", 24, -44)
+	frame.Text:SetPoint("TOPRIGHT", -24, -44)
+	frame.Text:SetJustifyH("LEFT")
+	frame.Text:SetText(format(
+		"%d target(s) already had a preferred Fight Club team.%s\n\nMake the imported teams preferred on those targets?",
+		#conflicts,
+		exampleText
+	))
+
+	local function makeBtn(text, width, onClick)
+		local button = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+		button:SetSize(width, 24)
+		button:SetText(text)
+		button:SetScript("OnClick", onClick)
+		return button
+	end
+
+	local prefer = makeBtn("Prefer Imported", 140, function()
+		frame:Hide()
+		local n = ns.rematchMigrate:PreferImportedOnTargets(conflicts)
+		chat(format("Preferred imported teams on %d target(s).", n))
+	end)
+	prefer:SetPoint("BOTTOMLEFT", 24, 24)
+
+	local keep = makeBtn("Keep Current", 120, function()
+		frame:Hide()
+		chat("Kept existing target preferences. Use Targets tab to reorder if needed.")
+	end)
+	keep:SetPoint("LEFT", prefer, "RIGHT", 8, 0)
+
+	frame:Show()
+end
+
+-- Ask how to resolve same-named teams, then run callback(conflictMode).
+function ns.rematchMigrate:PromptConflictMode(conflictCount, onChoose, onCancel)
+	if type(onChoose) ~= "function" then
+		return
+	end
+	if not conflictCount or conflictCount < 1 then
+		onChoose("both")
+		return
+	end
+
+	local frame = CreateFrame("Frame", "FightClubImportConflictDialog", UIParent, "BackdropTemplate")
+	frame:SetSize(540, 210)
+	frame:SetPoint("CENTER")
+	frame:SetFrameStrata("FULLSCREEN_DIALOG")
+	frame:SetBackdrop({
+		bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
+		edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
+		tile = true,
+		tileSize = 32,
+		edgeSize = 32,
+		insets = { left = 8, right = 8, top = 8, bottom = 8 },
+	})
+	frame:EnableMouse(true)
+	tinsert(UISpecialFrames, "FightClubImportConflictDialog")
+
+	frame.Title = frame:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
+	frame.Title:SetPoint("TOP", 0, -16)
+	frame.Title:SetText("Duplicate Teams Found")
+
+	frame.Text = frame:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+	frame.Text:SetPoint("TOPLEFT", 24, -44)
+	frame.Text:SetPoint("TOPRIGHT", -24, -44)
+	frame.Text:SetJustifyH("LEFT")
+	frame.Text:SetText(format(
+		"%d team name(s) already exist in Fight Club.\n\nWhich data should win for those duplicates?",
+		conflictCount
+	))
+
+	local chose = false
+	local function makeBtn(text, width, mode)
+		local button = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+		button:SetSize(width, 24)
+		button:SetText(text)
+		button:SetScript("OnClick", function()
+			chose = true
+			frame:Hide()
+			onChoose(mode)
+		end)
+		return button
+	end
+
+	-- Keep FC = skip Rematch copy; Use Rematch = overwrite; Keep Both = rename import.
+	local keepFC = makeBtn("Keep Fight Club", 130, "skip")
+	keepFC:SetPoint("BOTTOMLEFT", 20, 24)
+	local useRematch = makeBtn("Use Rematch", 110, "overwrite")
+	useRematch:SetPoint("LEFT", keepFC, "RIGHT", 6, 0)
+	local keepBoth = makeBtn("Keep Both", 100, "both")
+	keepBoth:SetPoint("LEFT", useRematch, "RIGHT", 6, 0)
+	local cancel = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+	cancel:SetSize(80, 24)
+	cancel:SetText("Cancel")
+	cancel:SetScript("OnClick", function()
+		frame:Hide()
+	end)
+	cancel:SetPoint("LEFT", keepBoth, "RIGHT", 6, 0)
+
+	frame:SetScript("OnHide", function()
+		if not chose and type(onCancel) == "function" then
+			onCancel()
+		end
+	end)
+
+	frame:Show()
+end
+
+--[[ UI: paste import / export dialog ]]
+
+local dialog
+
+local function ensureDialog()
+	if dialog then
+		return dialog
+	end
+	dialog = CreateFrame("Frame", "FightClubImportDialog", UIParent, "BackdropTemplate")
+	dialog:SetSize(560, 420)
+	dialog:SetPoint("CENTER")
+	dialog:SetFrameStrata("DIALOG")
+	dialog:SetBackdrop({
+		bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
+		edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
+		tile = true,
+		tileSize = 32,
+		edgeSize = 32,
+		insets = { left = 8, right = 8, top = 8, bottom = 8 },
+	})
+	dialog:EnableMouse(true)
+	dialog:SetMovable(true)
+	dialog:RegisterForDrag("LeftButton")
+	dialog:SetScript("OnDragStart", dialog.StartMoving)
+	dialog:SetScript("OnDragStop", dialog.StopMovingOrSizing)
+	tinsert(UISpecialFrames, "FightClubImportDialog")
+
+	dialog.Title = dialog:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
+	dialog.Title:SetPoint("TOP", 0, -16)
+	dialog.Title:SetText("Import / Export")
+
+	dialog.Hint = dialog:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+	dialog.Hint:SetPoint("TOPLEFT", 24, -42)
+	dialog.Hint:SetPoint("TOPRIGHT", -24, -42)
+	dialog.Hint:SetJustifyH("LEFT")
+	dialog.Hint:SetText("Click the box and Ctrl+V. Fight Club buffers the paste (avoids EditBox freeze), then click Import once.")
+
+	dialog.Scroll = CreateFrame("ScrollFrame", nil, dialog, "UIPanelScrollFrameTemplate")
+	dialog.Scroll:SetPoint("TOPLEFT", 24, -70)
+	dialog.Scroll:SetPoint("BOTTOMRIGHT", -44, 110)
+
+	dialog.importBusy = false
+	dialog.pasteText = ""
+	dialog.exportMode = false
+
+	-- Cap visible EditBox text. Full paste is captured via OnChar (WeakAuras/semlar pattern)
+	-- so WoW does not freeze rendering a multi-hundred-KB MultiLineEditBox.
+	local PREVIEW_BYTES = 2500
+	local pasteChunk, pasteLen, pasteStamp = {}, 0, 0
+
+	dialog.Edit = CreateFrame("EditBox", nil, dialog.Scroll)
+	dialog.Edit:SetMultiLine(true)
+	dialog.Edit:SetFontObject(ChatFontNormal)
+	dialog.Edit:SetWidth(480)
+	dialog.Edit:SetAutoFocus(false)
+	dialog.Edit:SetMaxBytes(PREVIEW_BYTES)
+	dialog.Edit:SetScript("OnEscapePressed", function(self)
+		self:ClearFocus()
+	end)
+	dialog.Scroll:SetScrollChild(dialog.Edit)
+
+	local function setPastePreview(fullText)
+		dialog.pasteText = fullText or ""
+		dialog.exportMode = false
+		dialog.Edit:SetMaxBytes(PREVIEW_BYTES)
+		local preview = dialog.pasteText
+		if #preview > PREVIEW_BYTES then
+			preview = preview:sub(1, PREVIEW_BYTES - 20) .. "\n…(truncated)…"
+		end
+		dialog.Edit:SetText(preview)
+		dialog.Edit:ClearFocus()
+	end
+
+	local function finishBufferedPaste(edit)
+		edit:SetScript("OnUpdate", nil)
+		local count = pasteLen
+		local pasted = table.concat(pasteChunk)
+		pasteChunk, pasteLen = {}, 0
+		-- Single keystrokes / short typing: leave the EditBox alone and use GetText().
+		if count < 40 then
+			dialog.pasteText = ""
+			dialog.exportMode = false
+			return
+		end
+		pasted = (pasted:match("^%s*(.-)%s*$")) or ""
+		if pasted == "" then
+			return
+		end
+		setPastePreview(pasted)
+		dialog.Summary:SetText(format(
+			"Paste received (%d characters). Click Import once — progress will update while teams load.",
+			#pasted
+		))
+		chat(format("Paste buffered (%d chars). Click Import once.", #pasted))
+	end
+
+	dialog.Edit:SetScript("OnChar", function(self, char)
+		if dialog.importBusy or dialog.exportMode then
+			return
+		end
+		-- Fresh paste burst: characters in the same GetTime() tick belong together.
+		if pasteStamp ~= GetTime() then
+			pasteChunk, pasteLen, pasteStamp = {}, 0, GetTime()
+			self:SetScript("OnUpdate", finishBufferedPaste)
+		end
+		pasteLen = pasteLen + 1
+		pasteChunk[pasteLen] = char
+		if pasteLen == 1 or pasteLen % 2000 == 0 then
+			dialog.Summary:SetText(format("Receiving paste… %d characters (wait — do not click Import yet).", pasteLen))
+		end
+	end)
+
+	dialog.Summary = dialog:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+	dialog.Summary:SetPoint("BOTTOMLEFT", 24, 68)
+	dialog.Summary:SetPoint("BOTTOMRIGHT", -24, 68)
+	dialog.Summary:SetJustifyH("LEFT")
+	dialog.Summary:SetText("")
+
+	local function makeBtn(text, width, onClick)
+		local button = CreateFrame("Button", nil, dialog, "UIPanelButtonTemplate")
+		button:SetSize(width, 22)
+		button:SetText(text)
+		button:SetScript("OnClick", onClick)
+		return button
+	end
+
+	local function setImportBusy(busy)
+		dialog.importBusy = not not busy
+		local enabled = not busy
+		if dialog.Import then
+			dialog.Import:SetEnabled(enabled)
+		end
+		if dialog.Analyze then
+			dialog.Analyze:SetEnabled(enabled)
+		end
+		if dialog.ExportTeams then
+			dialog.ExportTeams:SetEnabled(enabled)
+		end
+		if dialog.ExportQueue then
+			dialog.ExportQueue:SetEnabled(enabled)
+		end
+		if dialog.Close then
+			dialog.Close:SetEnabled(enabled)
+		end
+		dialog.Edit:SetEnabled(enabled)
+	end
+
+	local function getImportText()
+		if type(dialog.pasteText) == "string" and dialog.pasteText ~= "" then
+			return dialog.pasteText
+		end
+		return dialog.Edit:GetText() or ""
+	end
+
+	local function applyImportResult(result)
+		setImportBusy(false)
+		if not result then
+			dialog.Summary:SetText("Nothing imported.")
+			return
+		end
+		if result.kind == "queue" then
+			dialog.Summary:SetText(format("Queue: added %d, skipped %d", result.added or 0, result.skipped or 0))
+			chat(format("Queue import: added %d, skipped %d.", result.added or 0, result.skipped or 0))
+		else
+			dialog.Summary:SetText(format(
+				"Imported %d teams (%d overwrite, %d renamed, %d kept FC), %d groups.",
+				result.teams or 0,
+				result.overwritten or 0,
+				result.renamed or 0,
+				result.skipped or 0,
+				result.groups or 0
+			))
+			chat(dialog.Summary:GetText())
+			if (result.teams or 0) > 0 then
+				-- Paste counts as migration done so /reload won't nag about Rematch SV.
+				ns.settings.rematchMigrationDone = true
+			end
+			ns.rematchMigrate:PromptTargetPreferenceConflicts(result.teamIDs)
+		end
+		if ns.panels.teams and ns.panels.teams.Refresh then
+			ns.panels.teams:Refresh()
+		end
+		if ns.panels.queue and ns.panels.queue.Refresh then
+			ns.panels.queue:Refresh()
+		end
+		if ns.panels.targets and ns.panels.targets.Refresh then
+			ns.panels.targets:Refresh()
+		end
+	end
+
+	local function startPasteImport(text, conflictMode)
+		if dialog.importBusy then
+			dialog.Summary:SetText("Import already running — please wait.")
+			return
+		end
+		setImportBusy(true)
+		dialog.Summary:SetText("Preparing import…")
+		chat("Import started — wait for the finish message before clicking Import again.")
+
+		-- Yield one frame so the busy UI / summary can paint before heavy work.
+		C_Timer.After(0, function()
+			dialog.Summary:SetText("Importing… please wait (do not click again).")
+			ns.teamStrings:ImportAsync(text, {
+				conflictMode = conflictMode or "both",
+				defaultGroupID = "group:none",
+			}, function(done, total, phase)
+				if phase == "prepare" then
+					dialog.Summary:SetText(format("Preparing… %d / %d lines", done, total))
+				else
+					dialog.Summary:SetText(format(
+						"Importing… %d / %d — please wait (do not click again).",
+						done,
+						total
+					))
+				end
+			end, applyImportResult)
+		end)
+	end
+
+	dialog.Analyze = makeBtn("Analyze", 80, function()
+		if dialog.importBusy then
+			return
+		end
+		local text = getImportText()
+		if text:match("^%s*$") then
+			dialog.Summary:SetText("Paste an export string first.")
+			return
+		end
+		dialog.Summary:SetText("Analyzing…")
+		C_Timer.After(0, function()
+			local nGroups, nTeams, nConflicts, nBad, _, isQueue = ns.teamStrings:Analyze(text)
+			if isQueue then
+				local nNew, nOld, nCant, nBadQ = ns.teamStrings:AnalyzeQueue(text)
+				dialog.Summary:SetText(format("Queue: +%d new, %d already, %d can't, %d bad", nNew, nOld, nCant, nBadQ))
+			else
+				dialog.Summary:SetText(format(
+					"Groups %d · Teams %d · Conflicts %d · Bad %d — click Import once.",
+					nGroups,
+					nTeams,
+					nConflicts,
+					nBad
+				))
+			end
+		end)
+	end)
+	dialog.Analyze:SetPoint("BOTTOMLEFT", 24, 36)
+
+	dialog.Import = makeBtn("Import", 80, function()
+		if dialog.importBusy then
+			dialog.Summary:SetText("Import already running — please wait.")
+			return
+		end
+		local text = getImportText()
+		if type(text) ~= "string" or text:match("^%s*$") then
+			dialog.Summary:SetText("Paste an export string first (click the box, Ctrl+V).")
+			return
+		end
+		setImportBusy(true)
+		dialog.Summary:SetText("Checking paste…")
+		-- Yield so "Checking…" paints; Analyze of a full Rematch dump can hitch once.
+		C_Timer.After(0, function()
+			local nGroups, nTeams, nConflicts, _, _, isQueue = ns.teamStrings:Analyze(text)
+			if isQueue then
+				dialog.importBusy = false
+				startPasteImport(text, "both")
+				return
+			end
+			if (nTeams or 0) >= 40 then
+				chat(format(
+					"About to import ~%d teams%s. Progress will update while loading — click Import only once.",
+					nTeams,
+					(nGroups and nGroups > 0) and format(" / %d groups", nGroups) or ""
+				))
+			end
+			if not nConflicts or nConflicts < 1 then
+				dialog.importBusy = false
+				startPasteImport(text, "both")
+				return
+			end
+			dialog.Summary:SetText("Choose how to handle duplicates, then wait for import to finish.")
+			ns.rematchMigrate:PromptConflictMode(nConflicts, function(mode)
+				dialog.importBusy = false
+				startPasteImport(text, mode)
+			end, function()
+				setImportBusy(false)
+				dialog.Summary:SetText("Import cancelled.")
+			end)
+		end)
+	end)
+	dialog.Import:SetPoint("LEFT", dialog.Analyze, "RIGHT", 6, 0)
+
+	local function showExportText(text, label)
+		dialog.exportMode = true
+		dialog.pasteText = ""
+		dialog.Edit:SetMaxBytes(0)
+		dialog.Edit:SetText(text or "")
+		dialog.Edit:HighlightText()
+		dialog.Edit:SetFocus()
+		dialog.Summary:SetText(label)
+	end
+
+	dialog.ExportTeams = makeBtn("Export Teams", 110, function()
+		if dialog.importBusy then
+			return
+		end
+		showExportText(ns.teamStrings:ExportAll() or "", "Teams export ready — Ctrl+C to copy.")
+	end)
+	dialog.ExportTeams:SetPoint("LEFT", dialog.Import, "RIGHT", 6, 0)
+
+	dialog.ExportQueue = makeBtn("Export Queue", 110, function()
+		if dialog.importBusy then
+			return
+		end
+		showExportText(ns.teamStrings:ExportQueue() or "", "Queue export ready — Ctrl+C to copy.")
+	end)
+	dialog.ExportQueue:SetPoint("LEFT", dialog.ExportTeams, "RIGHT", 6, 0)
+
+	dialog.Close = makeBtn("Close", 80, function()
+		if dialog.importBusy then
+			dialog.Summary:SetText("Import still running — please wait before closing.")
+			return
+		end
+		dialog:Hide()
+	end)
+	dialog.Close:SetPoint("BOTTOMRIGHT", -24, 36)
+
+	dialog:Hide()
+	return dialog
+end
+
+function ns.rematchMigrate:ShowImportDialog(presetText)
+	local d = ensureDialog()
+	if d.importBusy then
+		chat("An import is already running — wait for it to finish.")
+		d:Show()
+		return
+	end
+	d.Title:SetText("Import / Export")
+	d.exportMode = false
+	if presetText and presetText ~= "" then
+		d.pasteText = presetText
+		d.Edit:SetMaxBytes(2500)
+		local preview = presetText
+		if #preview > 2500 then
+			preview = preview:sub(1, 2480) .. "\n…(truncated)…"
+		end
+		d.Edit:SetText(preview)
+		d.Summary:SetText(format("Loaded %d characters — click Import once.", #presetText))
+	else
+		d.pasteText = ""
+		d.Edit:SetMaxBytes(2500)
+		d.Edit:SetText("")
+		d.Summary:SetText("Click the box and Ctrl+V to paste.")
+	end
+	d:Show()
+	d.Edit:SetFocus()
+end
+
+--[[ Migration prompt ]]
+
+local migrateFrame
+
+local function ensureMigrateFrame()
+	if migrateFrame then
+		return migrateFrame
+	end
+	migrateFrame = CreateFrame("Frame", "FightClubRematchMigrateDialog", UIParent, "BackdropTemplate")
+	migrateFrame:SetSize(440, 250)
+	migrateFrame:SetPoint("CENTER")
+	migrateFrame:SetFrameStrata("DIALOG")
+	migrateFrame:SetBackdrop({
+		bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
+		edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
+		tile = true,
+		tileSize = 32,
+		edgeSize = 32,
+		insets = { left = 8, right = 8, top = 8, bottom = 8 },
+	})
+	migrateFrame:EnableMouse(true)
+	tinsert(UISpecialFrames, "FightClubRematchMigrateDialog")
+
+	migrateFrame.Title = migrateFrame:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
+	migrateFrame.Title:SetPoint("TOP", 0, -18)
+	migrateFrame.Title:SetText("Rematch Data Found")
+
+	migrateFrame.Text = migrateFrame:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+	migrateFrame.Text:SetPoint("TOPLEFT", 24, -48)
+	migrateFrame.Text:SetPoint("TOPRIGHT", -24, -48)
+	migrateFrame.Text:SetJustifyH("LEFT")
+	migrateFrame.Text:SetText(
+		"Fight Club found Rematch teams/queue in memory.\n\nImport them now?\n\nIf any team names already exist, you will choose whether to keep Fight Club, use Rematch, or keep both.\n\nAutobattle scripts live in Pet Battle Scripts and are copied onto matching Fight Club teams when PBS is loaded (or use Import > Import Scripts from Rematch)."
+	)
+
+	local function makeBtn(text, width, onClick)
+		local button = CreateFrame("Button", nil, migrateFrame, "UIPanelButtonTemplate")
+		button:SetSize(width, 24)
+		button:SetText(text)
+		button:SetScript("OnClick", onClick)
+		return button
+	end
+
+	migrateFrame.Import = makeBtn("Import", 100, function()
+		migrateFrame:Hide()
+		local conflicts = ns.rematchMigrate:CountRematchConflicts()
+		ns.rematchMigrate:PromptConflictMode(conflicts, function(mode)
+			ns.rematchMigrate:ImportFromRematch({ conflictMode = mode })
+		end)
+	end)
+	migrateFrame.Import:SetPoint("BOTTOMLEFT", 24, 24)
+
+	migrateFrame.Later = makeBtn("Not Now", 100, function()
+		migrateFrame:Hide()
+	end)
+	migrateFrame.Later:SetPoint("LEFT", migrateFrame.Import, "RIGHT", 8, 0)
+
+	migrateFrame.DontAsk = makeBtn("Don't Ask Again", 140, function()
+		ns.settings.rematchMigrationDontAsk = true
+		ns.settings.rematchMigrationDone = true
+		migrateFrame:Hide()
+		chat("Won't ask about Rematch import again. Use Teams → Import from Rematch to run manually.")
+	end)
+	migrateFrame.DontAsk:SetPoint("BOTTOMRIGHT", -24, 24)
+
+	migrateFrame:Hide()
+	return migrateFrame
+end
+
+function ns.rematchMigrate:ShowMigratePrompt()
+	ensureMigrateFrame():Show()
+end
+
+function ns.rematchMigrate:MaybePromptOnReady()
+	if ns.settings.rematchMigrationDontAsk or ns.settings.rematchMigrationDone then
+		return
+	end
+	if not self:HasRematchData() then
+		return
+	end
+
+	-- Already have Fight Club teams (e.g. paste import) — don't nag on every reload.
+	local existing = ns.savedTeams:GetNumTeams() or 0
+	if existing > 0 then
+		ns.settings.rematchMigrationDone = true
+		return
+	end
+
+	local prompted = false
+	local function tryPrompt()
+		if prompted then
+			return
+		end
+		if ns.settings.rematchMigrationDontAsk or ns.settings.rematchMigrationDone then
+			return
+		end
+		if not self:HasRematchData() then
+			return
+		end
+		if (ns.savedTeams:GetNumTeams() or 0) > 0 then
+			ns.settings.rematchMigrationDone = true
+			return
+		end
+		prompted = true
+		self:ShowMigratePrompt()
+	end
+
+	-- Wait for roster so pet-tag matching works, with a fallback timer.
+	ns.events:Register(self, "FIGHTCLUB_ROSTER_UPDATED", function()
+		tryPrompt()
+	end)
+	C_Timer.After(2, tryPrompt)
+end
+
+function ns.rematchMigrate:ConfirmClearTeams()
+	StaticPopup_Show("FIGHTCLUB_CLEAR_TEAMS")
+end
+
+function ns.rematchMigrate:ConfirmClearQueue()
+	StaticPopup_Show("FIGHTCLUB_CLEAR_QUEUE")
+end
+
+StaticPopupDialogs["FIGHTCLUB_CLEAR_TEAMS"] = {
+	text = "Clear all Fight Club teams and custom groups?\n\nThis also resets the Rematch migration flag so the next /reload can prompt again.",
+	button1 = YES,
+	button2 = NO,
+	OnAccept = function()
+		ns.rematchMigrate:ClearTeams()
+	end,
+	timeout = 0,
+	whileDead = true,
+	hideOnEscape = true,
+	preferredIndex = 3,
+}
+
+StaticPopupDialogs["FIGHTCLUB_CLEAR_QUEUE"] = {
+	text = "Clear the Fight Club leveling queue?",
+	button1 = YES,
+	button2 = NO,
+	OnAccept = function()
+		ns.rematchMigrate:ClearQueue()
+	end,
+	timeout = 0,
+	whileDead = true,
+	hideOnEscape = true,
+	preferredIndex = 3,
+}
+
+StaticPopupDialogs["FIGHTCLUB_REMATCH_NEEDED"] = {
+	text = "Rematch must be enabled for Fight Club to read its saved teams.\n\n1) Esc > AddOns > enable Rematch\n2) /reload\n3) Teams > Import > Import from Rematch\n\nFight Club will not enable Rematch for you. You can disable Rematch again afterward.",
+	button1 = OKAY,
+	timeout = 0,
+	whileDead = true,
+	hideOnEscape = true,
+	preferredIndex = 3,
+}
+
+StaticPopupDialogs["FIGHTCLUB_REMATCH_NEEDED_QUEUE"] = {
+	text = "Rematch must be enabled for Fight Club to read its leveling queue.\n\n1) Esc > AddOns > enable Rematch\n2) /reload\n3) Queue > Import from Rematch\n\nFight Club will not enable Rematch for you. You can disable Rematch again afterward.",
+	button1 = OKAY,
+	timeout = 0,
+	whileDead = true,
+	hideOnEscape = true,
+	preferredIndex = 3,
+}
+
+ns.events:Register(ns.rematchMigrate, "FIGHTCLUB_READY", function()
+	-- Always clear sticky pending-import state from older builds.
+	ns.rematchMigrate:FinishPendingRematchImport()
+	ns.rematchMigrate:MaybePromptOnReady()
+end)

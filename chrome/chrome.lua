@@ -1,0 +1,815 @@
+local _, ns = ...
+local C = ns.constants
+
+ns.chrome = {
+	loadedFromTarget = false,
+	safariShine = false,
+}
+
+local chrome = ns.chrome
+local strip
+local healBtn
+local bandageBtn
+local safariBtn
+local lesserTreatBtn
+local petTreatBtn
+local levelingStoneBtn
+local rarityStoneBtn
+local felTouchedStoneBtn
+local findBattleBtn
+local battleDatesBtn
+local totalsBtn
+
+local function isSecretValue(value)
+	return issecretvalue and issecretvalue(value)
+end
+
+local function publicNumber(value)
+	if isSecretValue(value) or type(value) ~= "number" then
+		return nil
+	end
+	return value
+end
+
+local function getSpellTexture(spellID)
+	if C_Spell and C_Spell.GetSpellTexture then
+		return C_Spell.GetSpellTexture(spellID)
+	end
+	return GetSpellTexture and GetSpellTexture(spellID)
+end
+
+local function getItemIcon(itemID)
+	if C_Item and C_Item.GetItemIconByID then
+		return C_Item.GetItemIconByID(itemID)
+	end
+	return GetItemIcon and GetItemIcon(itemID)
+end
+
+local function getItemCount(itemID)
+	local count
+	if C_Item and C_Item.GetItemCount then
+		count = C_Item.GetItemCount(itemID)
+	elseif GetItemCount then
+		count = GetItemCount(itemID)
+	end
+	return publicNumber(count) or 0
+end
+
+function chrome:GetSafariBuffName()
+	local itemID = C.SAFARI_HAT_ITEM_ID
+	local buffName, spellID
+	if C_Item and C_Item.GetItemSpell then
+		buffName, spellID = C_Item.GetItemSpell(itemID)
+	end
+	if isSecretValue(buffName) or isSecretValue(spellID) then
+		return nil
+	end
+	if buffName and spellID and C_UnitAuras and C_UnitAuras.GetPlayerAuraBySpellID then
+		if C_UnitAuras.GetPlayerAuraBySpellID(spellID) then
+			return buffName, spellID
+		end
+	end
+	return nil
+end
+
+function chrome:IsPetInjured(petID)
+	if type(petID) ~= "string" or not petID:find("^BattlePet%-") then
+		return false
+	end
+	local info = ns.petInfo:Get(petID)
+	if not info or not info.valid then
+		return false
+	end
+	local health = publicNumber(info.health)
+	local maxHealth = publicNumber(info.maxHealth)
+	return health and maxHealth and maxHealth > 0 and health < maxHealth
+end
+
+function chrome:AnyPetInjured()
+	if not ns.roster then
+		return false
+	end
+	for petID in ns.roster:AllPets() do
+		if type(petID) == "string" and petID:find("^BattlePet%-") then
+			local info = ns.petInfo:Get(petID)
+			if info and info.valid and info.isOwned and info.canBattle and self:IsPetInjured(petID) then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+-- Only pets on this team (or the live loadout for leveling/random slots).
+function chrome:TeamHasInjuredPets(teamID)
+	local team = teamID and ns.savedTeams[teamID]
+	if not team or not team.pets then
+		return false
+	end
+	for slot = 1, 3 do
+		local petID = team.pets[slot]
+		local special = ns.tags and ns.tags:IsSpecial(petID)
+		if special == "ignored" then
+			-- skip
+		elseif special then
+			local ok, loaded = pcall(C_PetJournal.GetPetLoadOutInfo, slot)
+			if ok and self:IsPetInjured(loaded) then
+				return true
+			end
+		elseif self:IsPetInjured(petID) then
+			return true
+		end
+	end
+	return false
+end
+
+-- True when Revive is usable (not on CD) or at least one bandage is available.
+function chrome:CanOfferHeal()
+	local itemID = C.BANDAGE_ITEM_ID
+	local count = (C_Item and C_Item.GetItemCount and C_Item.GetItemCount(itemID))
+		or (GetItemCount and GetItemCount(itemID))
+		or 0
+	if type(count) == "number" and count > 0 then
+		return true
+	end
+	local spellID = C.REVIVE_SPELL_ID
+	if C_Spell and C_Spell.IsSpellUsable then
+		local usable = C_Spell.IsSpellUsable(spellID)
+		if type(usable) == "boolean" and usable then
+			return true
+		end
+	elseif IsUsableSpell then
+		local usable = IsUsableSpell(spellID)
+		if type(usable) == "boolean" and usable then
+			return true
+		end
+	end
+	local start, duration
+	if C_Spell and C_Spell.GetSpellCooldown then
+		local info = C_Spell.GetSpellCooldown(spellID)
+		if type(info) == "table" then
+			start = publicNumber(info.startTime)
+			duration = publicNumber(info.duration)
+		end
+	elseif GetSpellCooldown then
+		local s, d = GetSpellCooldown(spellID)
+		start, duration = publicNumber(s), publicNumber(d)
+	end
+	-- On cooldown (or secret/unreadable in restricted instances): treat as unavailable.
+	if start and duration and duration > 1.5 then
+		return false
+	end
+	-- Usability API unavailable but no CD readout — allow the warn so heal still surfaces outside instances.
+	return true
+end
+
+function chrome:TeamCanLevel(teamID)
+	local team = teamID and ns.savedTeams[teamID]
+	if team then
+		for slot = 1, 3 do
+			local petID = team.pets and team.pets[slot]
+			local special = ns.tags:IsSpecial(petID)
+			if special == "leveling" then
+				return true
+			end
+			if type(petID) == "string" and petID:find("^BattlePet%-") then
+				local info = ns.petInfo:Get(petID)
+				if info and info.valid and (info.level or 25) < 25 then
+					return true
+				end
+			end
+		end
+	end
+	-- Journal loadout after resolve (random → lowbie).
+	for slot = 1, 3 do
+		local ok, loaded = pcall(C_PetJournal.GetPetLoadOutInfo, slot)
+		if ok and type(loaded) == "string" then
+			local info = ns.petInfo:Get(loaded)
+			if info and info.valid and (info.level or 25) < 25 then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+local function createSecureButton(parent, name)
+	local btn = CreateFrame("Button", name, parent, "SecureActionButtonTemplate")
+	btn:SetSize(28, 28)
+	btn:RegisterForClicks("AnyUp", "AnyDown")
+
+	btn.Icon = btn:CreateTexture(nil, "ARTWORK")
+	btn.Icon:SetAllPoints()
+	btn.Icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+
+	btn.Border = btn:CreateTexture(nil, "OVERLAY")
+	btn.Border:SetAllPoints()
+	btn.Border:SetTexture("Interface\\Buttons\\UI-Quickslot2")
+	btn.Border:SetTexCoord(0.2, 0.8, 0.2, 0.8)
+	btn.Border:SetVertexColor(0.65, 0.65, 0.65, 0.9)
+
+	btn.Count = btn:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
+	btn.Count:SetPoint("BOTTOMRIGHT", 1, 1)
+
+	btn.Cooldown = CreateFrame("Cooldown", nil, btn, "CooldownFrameTemplate")
+	btn.Cooldown:SetAllPoints()
+
+	btn.Shine = btn:CreateTexture(nil, "OVERLAY", nil, 7)
+	btn.Shine:SetAllPoints()
+	btn.Shine:SetTexture("Interface\\Buttons\\UI-ActionButton-Border")
+	btn.Shine:SetBlendMode("ADD")
+	btn.Shine:SetVertexColor(1, 0.85, 0.2, 0.85)
+	btn.Shine:Hide()
+
+	-- Shown while Safari Hat buff is active (click cancels).
+	btn.Cancel = btn:CreateTexture(nil, "OVERLAY", nil, 6)
+	btn.Cancel:SetSize(16, 16)
+	btn.Cancel:SetPoint("TOPRIGHT", 2, 2)
+	btn.Cancel:SetTexture("Interface\\Buttons\\UI-GroupLoot-Pass-Up")
+	btn.Cancel:Hide()
+
+	btn:SetScript("OnLeave", GameTooltip_Hide)
+	return btn
+end
+
+local function createClickButton(parent, name)
+	local btn = CreateFrame("Button", name, parent)
+	btn:SetSize(C.CHROME_ICON_SIZE or 28, C.CHROME_ICON_SIZE or 28)
+	-- LeftButtonUp only — AnyUp+AnyDown double-fires OnClick (popup open then instant close).
+	btn:RegisterForClicks("LeftButtonUp")
+
+	btn.Icon = btn:CreateTexture(nil, "ARTWORK")
+	btn.Icon:SetAllPoints()
+	btn.Icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+
+	btn.Border = btn:CreateTexture(nil, "OVERLAY")
+	btn.Border:SetAllPoints()
+	btn.Border:SetTexture("Interface\\Buttons\\UI-Quickslot2")
+	btn.Border:SetTexCoord(0.2, 0.8, 0.2, 0.8)
+	btn.Border:SetVertexColor(0.65, 0.65, 0.65, 0.9)
+
+	btn.Count = btn:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
+	btn.Count:SetPoint("BOTTOMRIGHT", 1, 1)
+
+	btn.Cancel = btn:CreateTexture(nil, "OVERLAY", nil, 6)
+	btn.Cancel:SetSize(16, 16)
+	btn.Cancel:SetPoint("TOPRIGHT", 2, 2)
+	btn.Cancel:SetTexture("Interface\\Buttons\\UI-GroupLoot-Pass-Up")
+	btn.Cancel:Hide()
+
+	btn:SetScript("OnLeave", GameTooltip_Hide)
+	return btn
+end
+
+function chrome:PickBestStone(stoneList, defaultStone)
+	local petID = C_PetJournal.GetSummonedPetGUID and C_PetJournal.GetSummonedPetGUID()
+	local numTypes = (C_PetJournal.GetNumPetTypes and C_PetJournal.GetNumPetTypes()) or 10
+	if type(petID) == "string" then
+		local info = ns.petInfo:Get(petID)
+		if info and info.valid and info.petType and stoneList[info.petType] then
+			local itemID = stoneList[info.petType]
+			if getItemCount(itemID) > 0 then
+				return itemID
+			end
+		end
+	end
+	for i = numTypes + 1, #stoneList do
+		local itemID = stoneList[i]
+		if getItemCount(itemID) > 0 then
+			return itemID
+		end
+	end
+	return defaultStone
+end
+
+function chrome:UpdateItemButton(btn, itemID, fallbackIcon)
+	if not btn or not itemID then
+		return
+	end
+	-- Request icon data; until cached, SetTexture(nil) would leave the previous art
+	-- stuck on the button (looked like satchel "needed a mouseover to stick").
+	if C_Item and C_Item.RequestLoadItemDataByID then
+		pcall(C_Item.RequestLoadItemDataByID, itemID)
+	end
+	local icon = getItemIcon(itemID)
+	if not icon or icon == 0 then
+		icon = fallbackIcon or "Interface\\Icons\\INV_Misc_QuestionMark"
+	end
+	btn.Icon:SetTexture(icon)
+	local count = getItemCount(itemID)
+	btn.Count:SetText(count > 0 and count or "")
+	local dim = count == 0
+	btn.Icon:SetDesaturated(false)
+	btn.Icon:SetVertexColor(dim and 0.5 or 1, dim and 0.5 or 1, dim and 0.5 or 1)
+	if not InCombatLockdown() then
+		btn:SetAttribute("type", count > 0 and "item" or nil)
+		btn:SetAttribute("item", count > 0 and ("item:" .. itemID) or nil)
+	end
+end
+
+function chrome:UpdateHealButton()
+	if not healBtn then
+		return
+	end
+	local spellID = C.REVIVE_SPELL_ID
+	healBtn.Icon:SetTexture(getSpellTexture(spellID) or "Interface\\Icons\\Spell_Holy_DivineSpirit")
+	local injured = self:AnyPetInjured()
+	if not InCombatLockdown() then
+		if injured then
+			healBtn:SetAttribute("type", "spell")
+			healBtn:SetAttribute("spell", spellID)
+		else
+			healBtn:SetAttribute("type", nil)
+		end
+	end
+	healBtn.Icon:SetDesaturated(not injured)
+	healBtn.Icon:SetVertexColor(injured and 1 or 0.5, injured and 1 or 0.5, injured and 1 or 0.5)
+	-- Cooldown numbers can be secret in restricted instances; never compare/taint on them.
+	local start, duration, modRate
+	if C_Spell and C_Spell.GetSpellCooldown then
+		local info = C_Spell.GetSpellCooldown(spellID)
+		if type(info) == "table" then
+			start = publicNumber(info.startTime)
+			duration = publicNumber(info.duration)
+			modRate = publicNumber(info.modRate)
+		else
+			start = publicNumber(info)
+		end
+	elseif GetSpellCooldown then
+		local s, d = GetSpellCooldown(spellID)
+		start, duration = publicNumber(s), publicNumber(d)
+	end
+	if start and duration and duration > 1.5 then
+		healBtn.Cooldown:SetCooldown(start, duration, modRate)
+	else
+		healBtn.Cooldown:Clear()
+	end
+end
+
+function chrome:UpdateBandageButton()
+	if not bandageBtn then
+		return
+	end
+	local itemID = C.BANDAGE_ITEM_ID
+	bandageBtn.Icon:SetTexture(getItemIcon(itemID) or "Interface\\Icons\\INV_Misc_Bandage_01")
+	local count = getItemCount(itemID)
+	bandageBtn.Count:SetText(count > 0 and count or "")
+	local injured = self:AnyPetInjured()
+	if not InCombatLockdown() then
+		if injured and count > 0 then
+			bandageBtn:SetAttribute("type", "item")
+			bandageBtn:SetAttribute("item", "item:" .. itemID)
+		else
+			bandageBtn:SetAttribute("type", nil)
+		end
+	end
+	local dim = (not injured) or count == 0
+	bandageBtn.Icon:SetVertexColor(dim and 0.5 or 1, dim and 0.5 or 1, dim and 0.5 or 1)
+end
+
+function chrome:GetSafariHatIcon()
+	local itemID = C.SAFARI_HAT_ITEM_ID
+	if C_Item and C_Item.RequestLoadItemDataByID then
+		pcall(C_Item.RequestLoadItemDataByID, itemID)
+	end
+	local icon = getItemIcon(itemID)
+	if (not icon or icon == 0) and C_ToyBox and C_ToyBox.GetToyInfo then
+		local _, _, toyIcon = C_ToyBox.GetToyInfo(itemID)
+		if toyIcon and toyIcon ~= 0 then
+			icon = toyIcon
+		end
+	end
+	-- Stable fallbacks — never leave the chrome slot blank.
+	if not icon or icon == 0 then
+		icon = "Interface\\Icons\\INV_Helm_Cloth_PetSafari_A_01"
+	end
+	return icon
+end
+
+function chrome:RefreshSafariShine(teamID)
+	self.safariShine = false
+	if ns.settings.safariHatReminder == false then
+		return
+	end
+	teamID = teamID or ns.settings.currentTeamID
+	if not teamID or not self:TeamCanLevel(teamID) then
+		return
+	end
+	local itemID = C.SAFARI_HAT_ITEM_ID
+	if not (PlayerHasToy and PlayerHasToy(itemID)) then
+		return
+	end
+	if self:GetSafariBuffName() then
+		return
+	end
+	self.safariShine = true
+end
+
+function chrome:UpdateSafariButton()
+	if not safariBtn then
+		return
+	end
+	local itemID = C.SAFARI_HAT_ITEM_ID
+	safariBtn.Icon:SetTexture(self:GetSafariHatIcon())
+	safariBtn.Icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+	local hasHat = PlayerHasToy and PlayerHasToy(itemID)
+	local buffName = self:GetSafariBuffName()
+	if not InCombatLockdown() then
+		if buffName then
+			safariBtn:SetAttribute("type", "cancelaura")
+			safariBtn:SetAttribute("unit", "player")
+			safariBtn:SetAttribute("spell", buffName)
+		else
+			safariBtn:SetAttribute("type", "item")
+			safariBtn:SetAttribute("item", "item:" .. itemID)
+		end
+	end
+	if buffName then
+		-- Wearing: full color + cancel badge (click removes buff).
+		safariBtn.Icon:SetDesaturated(false)
+		safariBtn.Icon:SetVertexColor(0.45, 1, 0.45)
+		safariBtn.Border:SetVertexColor(0.2, 0.9, 0.3, 1)
+		safariBtn.Cancel:Show()
+		safariBtn.Shine:Hide()
+	elseif hasHat then
+		-- Owned, not wearing: normal hat icon (shine if reminder).
+		safariBtn.Icon:SetDesaturated(false)
+		safariBtn.Icon:SetVertexColor(1, 1, 1)
+		safariBtn.Border:SetVertexColor(0.65, 0.65, 0.65, 0.9)
+		safariBtn.Cancel:Hide()
+		safariBtn.Shine:SetShown(self.safariShine and true or false)
+	else
+		-- No toy: dimmed.
+		safariBtn.Icon:SetDesaturated(true)
+		safariBtn.Icon:SetVertexColor(0.5, 0.5, 0.5)
+		safariBtn.Border:SetVertexColor(0.65, 0.65, 0.65, 0.9)
+		safariBtn.Cancel:Hide()
+		safariBtn.Shine:Hide()
+	end
+end
+
+function chrome:UpdateConsumableButtons()
+	if lesserTreatBtn then
+		lesserTreatBtn.itemID = C.LESSER_PET_TREAT_ITEM_ID
+		self:UpdateItemButton(lesserTreatBtn, C.LESSER_PET_TREAT_ITEM_ID, "Interface\\Icons\\INV_Misc_Food_11")
+	end
+	if petTreatBtn then
+		petTreatBtn.itemID = C.PET_TREAT_ITEM_ID
+		self:UpdateItemButton(petTreatBtn, C.PET_TREAT_ITEM_ID, "Interface\\Icons\\INV_Misc_Food_71")
+	end
+	if levelingStoneBtn then
+		local itemID = self:PickBestStone(C.LEVELING_STONES, C.DEFAULT_LEVELING_STONE_ITEM_ID)
+		levelingStoneBtn.itemID = itemID
+		self:UpdateItemButton(levelingStoneBtn, itemID, "Interface\\Icons\\Icon_UpgradeStone_legendary")
+	end
+	if rarityStoneBtn then
+		local itemID = self:PickBestStone(C.RARITY_STONES, C.DEFAULT_RARITY_STONE_ITEM_ID)
+		rarityStoneBtn.itemID = itemID
+		self:UpdateItemButton(rarityStoneBtn, itemID, "Interface\\Icons\\Icon_UpgradeStone_Rare")
+	end
+	if felTouchedStoneBtn then
+		felTouchedStoneBtn.itemID = C.FEL_TOUCHED_STONE_ITEM_ID
+		self:UpdateItemButton(
+			felTouchedStoneBtn,
+			C.FEL_TOUCHED_STONE_ITEM_ID,
+			"Interface\\Icons\\inv_misc_enchantedpearlA"
+		)
+	end
+end
+
+function chrome:UpdateFindBattleButton()
+	if not findBattleBtn then
+		return
+	end
+	local queueState = C_PetBattles and C_PetBattles.GetPVPMatchmakingInfo and C_PetBattles.GetPVPMatchmakingInfo()
+	findBattleBtn.Cancel:SetShown(queueState and true or false)
+	findBattleBtn.Icon:SetTexture("Interface\\Icons\\PetBattle_Attack")
+end
+
+function chrome:UpdateTotalsButton()
+	if not totalsBtn or not totalsBtn.Text then
+		return
+	end
+	local unique = ns.roster and ns.roster.GetNumUniqueOwned and ns.roster:GetNumUniqueOwned() or 0
+	local owned = ns.roster and ns.roster.GetNumOwned and ns.roster:GetNumOwned() or 0
+	totalsBtn.Text:SetText(format("Unique %d", unique))
+	totalsBtn.owned = owned
+	totalsBtn.unique = unique
+end
+
+function chrome:Update()
+	if not strip then
+		return
+	end
+	-- Visibility is owned by ApplyLayout (ChromeBar:SetShown). Avoid SetShown here —
+	-- bag/cooldown events can run while secret values have tainted the path.
+	if ns.settings.showChromeStrip == false or ns.settings.minimized then
+		return
+	end
+	self:RefreshSafariShine(ns.settings.currentTeamID)
+	self:UpdateHealButton()
+	self:UpdateBandageButton()
+	self:UpdateSafariButton()
+	self:UpdateConsumableButtons()
+	self:UpdateFindBattleButton()
+	self:UpdateTotalsButton()
+end
+
+function chrome:HandleSafariReminder(teamID)
+	local fromTarget = self.loadedFromTarget
+	self.loadedFromTarget = false
+	self:RefreshSafariShine(teamID)
+	-- After a target load that needs the hat, bring Fight Club forward.
+	if fromTarget and self.safariShine and ns.ui and ns.ui.frame and not ns.ui.frame:IsShown() then
+		ns.ui:Show()
+	end
+	self:Update()
+end
+
+function chrome:OnBattleClose()
+	if ns.settings.chromeShowAfterBattleIfInjured == false then
+		self:Update()
+		return
+	end
+	if self:AnyPetInjured() then
+		if ns.ui and ns.ui.frame and not ns.ui.frame:IsShown() then
+			ns.ui:Show()
+		end
+	end
+	self:Update()
+end
+
+function chrome:Setup(parent)
+	if strip or not parent then
+		return
+	end
+
+	-- Icon bar: consumables + Find Battle + Battle Dates on the left; journal toggle on the right.
+	strip = parent
+	strip:EnableMouse(true)
+	local gap = C.CHROME_ICON_GAP or 4
+
+	healBtn = createSecureButton(strip, "FightClubChromeHeal")
+	healBtn:SetPoint("LEFT", 8, 0)
+	healBtn:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+		GameTooltip:SetSpellByID(C.REVIVE_SPELL_ID)
+		if not chrome:AnyPetInjured() then
+			GameTooltip:AddLine("All pets are at full health.", 0.7, 0.7, 0.7, true)
+		end
+		GameTooltip:Show()
+	end)
+	healBtn:SetScript("PreClick", function()
+		if InCombatLockdown() then
+			return
+		end
+		chrome:UpdateHealButton()
+	end)
+
+	bandageBtn = createSecureButton(strip, "FightClubChromeBandage")
+	bandageBtn:SetPoint("LEFT", healBtn, "RIGHT", gap, 0)
+	bandageBtn:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+		GameTooltip:SetItemByID(C.BANDAGE_ITEM_ID)
+		if not chrome:AnyPetInjured() then
+			GameTooltip:AddLine("All pets are at full health.", 0.7, 0.7, 0.7, true)
+		end
+		GameTooltip:Show()
+	end)
+	bandageBtn:SetScript("PreClick", function()
+		if InCombatLockdown() then
+			return
+		end
+		chrome:UpdateBandageButton()
+	end)
+
+	safariBtn = createSecureButton(strip, "FightClubChromeSafari")
+	safariBtn:SetPoint("LEFT", bandageBtn, "RIGHT", gap, 0)
+	safariBtn.Icon:SetTexture(self:GetSafariHatIcon())
+	safariBtn.Icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+	safariBtn:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+		GameTooltip:SetItemByID(C.SAFARI_HAT_ITEM_ID)
+		if chrome:GetSafariBuffName() then
+			GameTooltip:AddLine("Wearing — click to remove.", 0.45, 1, 0.45, true)
+		elseif chrome.safariShine then
+			GameTooltip:AddLine("Reminder: equip Safari Hat for leveling XP.", 1, 0.82, 0, true)
+		end
+		GameTooltip:Show()
+	end)
+
+	local function bindItemBtn(btn)
+		btn:SetScript("OnEnter", function(self)
+			GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+			if self.itemID then
+				GameTooltip:SetItemByID(self.itemID)
+			end
+			GameTooltip:Show()
+		end)
+		btn:SetScript("PreClick", function()
+			if InCombatLockdown() then
+				return
+			end
+			chrome:UpdateConsumableButtons()
+		end)
+	end
+
+	lesserTreatBtn = createSecureButton(strip, "FightClubChromeLesserTreat")
+	lesserTreatBtn:SetPoint("LEFT", safariBtn, "RIGHT", gap, 0)
+	bindItemBtn(lesserTreatBtn)
+
+	petTreatBtn = createSecureButton(strip, "FightClubChromePetTreat")
+	petTreatBtn:SetPoint("LEFT", lesserTreatBtn, "RIGHT", gap, 0)
+	bindItemBtn(petTreatBtn)
+
+	levelingStoneBtn = createSecureButton(strip, "FightClubChromeLevelingStone")
+	levelingStoneBtn:SetPoint("LEFT", petTreatBtn, "RIGHT", gap, 0)
+	bindItemBtn(levelingStoneBtn)
+
+	rarityStoneBtn = createSecureButton(strip, "FightClubChromeRarityStone")
+	rarityStoneBtn:SetPoint("LEFT", levelingStoneBtn, "RIGHT", gap, 0)
+	bindItemBtn(rarityStoneBtn)
+
+	felTouchedStoneBtn = createSecureButton(strip, "FightClubChromeFelTouchedStone")
+	felTouchedStoneBtn:SetPoint("LEFT", rarityStoneBtn, "RIGHT", gap, 0)
+	bindItemBtn(felTouchedStoneBtn)
+
+	findBattleBtn = createClickButton(strip, "FightClubChromeFindBattle")
+	findBattleBtn:SetPoint("LEFT", felTouchedStoneBtn, "RIGHT", gap, 0)
+	findBattleBtn.Icon:SetTexture("Interface\\Icons\\PetBattle_Attack")
+	findBattleBtn:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+		GameTooltip:SetText("Find Battle", 1, 1, 1)
+		local queueState = C_PetBattles and C_PetBattles.GetPVPMatchmakingInfo and C_PetBattles.GetPVPMatchmakingInfo()
+		if queueState == "proposal" then
+			GameTooltip:AddLine("Click to decline the match.", 1, 0.82, 0, true)
+		elseif queueState then
+			GameTooltip:AddLine("Click to leave the queue.", 1, 0.82, 0, true)
+		else
+			GameTooltip:AddLine("Queue for a PvP pet battle.", nil, nil, nil, true)
+		end
+		GameTooltip:Show()
+	end)
+	findBattleBtn:SetScript("OnClick", function()
+		if not C_PetBattles then
+			return
+		end
+		local queueState = C_PetBattles.GetPVPMatchmakingInfo and C_PetBattles.GetPVPMatchmakingInfo()
+		if queueState == "proposal" then
+			C_PetBattles.DeclineQueuedPVPMatch()
+		elseif queueState then
+			C_PetBattles.StopPVPMatchmaking()
+		else
+			C_PetBattles.StartPVPMatchmaking()
+		end
+		chrome:UpdateFindBattleButton()
+	end)
+
+	battleDatesBtn = createClickButton(strip, "FightClubChromeBattleDates")
+	battleDatesBtn:SetPoint("LEFT", findBattleBtn, "RIGHT", gap, 0)
+	-- Drawn calendar face (header + day number). Blizzard calendar sheet/atlas
+	-- crops kept resolving to blank or unrelated art on modern clients.
+	do
+		local btn = battleDatesBtn
+		btn.Icon:Hide()
+
+		btn.CalBack = btn:CreateTexture(nil, "ARTWORK")
+		btn.CalBack:SetPoint("TOPLEFT", 2, -2)
+		btn.CalBack:SetPoint("BOTTOMRIGHT", -2, 2)
+		btn.CalBack:SetColorTexture(0.92, 0.88, 0.78, 1)
+
+		btn.CalHeader = btn:CreateTexture(nil, "ARTWORK", nil, 1)
+		btn.CalHeader:SetPoint("TOPLEFT", btn.CalBack, "TOPLEFT", 0, 0)
+		btn.CalHeader:SetPoint("TOPRIGHT", btn.CalBack, "TOPRIGHT", 0, 0)
+		btn.CalHeader:SetHeight(7)
+		btn.CalHeader:SetColorTexture(0.75, 0.18, 0.14, 1)
+
+		btn.CalDay = btn:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+		btn.CalDay:SetPoint("CENTER", btn.CalBack, "CENTER", 0, -2)
+		btn.CalDay:SetTextColor(0.15, 0.12, 0.1, 1)
+		local function refreshCalDay()
+			local day = tonumber(date("%d")) or 1
+			if C_DateAndTime and C_DateAndTime.GetCurrentCalendarTime then
+				local t = C_DateAndTime.GetCurrentCalendarTime()
+				if t and t.monthDay then
+					day = t.monthDay
+				end
+			end
+			btn.CalDay:SetText(tostring(day))
+		end
+		refreshCalDay()
+		btn:HookScript("OnShow", refreshCalDay)
+	end
+	battleDatesBtn:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+		GameTooltip:SetText("Battle Dates", 1, 1, 1)
+		GameTooltip:AddLine("Squirt, Super Squirt, and Pet Battle Bonus days.", nil, nil, nil, true)
+		GameTooltip:Show()
+	end)
+	battleDatesBtn:SetScript("OnClick", function()
+		if ns.battleDates then
+			ns.battleDates:TogglePopup()
+		end
+	end)
+
+	totalsBtn = CreateFrame("Button", "FightClubChromeTotals", strip)
+	totalsBtn:SetSize(90, 28)
+	totalsBtn:SetPoint("LEFT", battleDatesBtn, "RIGHT", 8, 0)
+	totalsBtn.Text = totalsBtn:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+	totalsBtn.Text:SetPoint("LEFT", 2, 0)
+	totalsBtn.Text:SetJustifyH("LEFT")
+	totalsBtn:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+		GameTooltip:SetText("Pet Totals", 1, 1, 1)
+		GameTooltip:AddLine(format("Unique: %d", self.unique or 0), 1, 1, 1)
+		GameTooltip:AddLine(format("Owned: %d", self.owned or 0), 1, 1, 1)
+		GameTooltip:Show()
+	end)
+	totalsBtn:SetScript("OnLeave", GameTooltip_Hide)
+	totalsBtn:SetScript("OnClick", function()
+		if ns.ui and ns.ui.SetPanel then
+			ns.ui:SetPanel(C.PANEL_PETS)
+			ns.ui:Show()
+		end
+	end)
+
+	self:Update()
+end
+
+function chrome:ApplyLayout()
+	local frame = ns.ui and ns.ui.frame
+	if not frame or not frame.ChromeBar or not frame.Content or not frame.TabBar then
+		return
+	end
+	local show = ns.settings.showChromeStrip ~= false and not ns.settings.minimized
+	frame.ChromeBar:SetShown(show)
+	frame.Content:ClearAllPoints()
+	-- Match left/right margins: Content tracks ChromeBar's full width (under the
+	-- portrait, same as Rematch). PortraitContainer stays above; inset wells sit
+	-- inside PanelHost so we don't paint over the frame bezel.
+	local edge = 8
+	if show then
+		frame.ChromeBar:SetHeight(C.CHROME_HEIGHT or 32)
+		frame.Content:SetPoint("TOPLEFT", frame.ChromeBar, "BOTTOMLEFT", 0, -4)
+	else
+		frame.Content:SetPoint("TOPLEFT", frame.TabBar, "BOTTOMLEFT", -44, -4)
+	end
+	-- Embedded journal needs room for Summon + Fight Club checkbox footer.
+	local bottomPad = (ns.ui and ns.ui.IsEmbedded and ns.ui:IsEmbedded()) and 28 or edge
+	frame.Content:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -edge, bottomPad)
+	if frame.Content.SetClipsChildren then
+		frame.Content:SetClipsChildren(true)
+	end
+	if frame.PanelHost and frame.PanelHost.SetClipsChildren then
+		frame.PanelHost:SetClipsChildren(true)
+	end
+	self:Update()
+	if ns.journal and ns.journal.UpdateCheckboxes then
+		ns.journal:UpdateCheckboxes()
+	end
+end
+
+ns.events:Register(chrome, "FIGHTCLUB_READY", function(self)
+	if ns.ui and ns.ui.frame and ns.ui.frame.ChromeBar then
+		self:Setup(ns.ui.frame.ChromeBar)
+		self:ApplyLayout()
+	end
+end)
+
+ns.events:Register(chrome, "FIGHTCLUB_TEAM_LOADED", function(self, teamID)
+	self:HandleSafariReminder(teamID)
+	self:Update()
+end)
+
+ns.events:Register(chrome, "BAG_UPDATE_DELAYED", function(self)
+	self:Update()
+end)
+
+ns.events:Register(chrome, "SPELL_UPDATE_COOLDOWN", function(self)
+	self:UpdateHealButton()
+end)
+
+ns.events:Register(chrome, "UNIT_AURA", function(self, unit)
+	if unit == "player" then
+		self:UpdateSafariButton()
+	end
+end)
+
+ns.events:Register(chrome, "COMPANION_UPDATE", function(self)
+	self:UpdateConsumableButtons()
+end)
+
+ns.events:Register(chrome, "PET_BATTLE_QUEUE_STATUS", function(self)
+	self:UpdateFindBattleButton()
+end)
+
+ns.events:Register(chrome, "PET_BATTLE_CLOSE", function(self)
+	-- Defer so journal health has a moment to update.
+	C_Timer.After(0.5, function()
+		chrome:OnBattleClose()
+	end)
+end)
+
+ns.events:Register(chrome, "FIGHTCLUB_ROSTER_UPDATED", function(self)
+	self:Update()
+end)

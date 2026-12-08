@@ -1,0 +1,80 @@
+## Interface: 120105, 120107
+## Title: Fight Club
+## Notes: Personal pet journal for collections, teams, targets, and leveling
+## Author: Logandros, with help from Cursor
+## Version: 1.0.0
+## SavedVariables: FightClubSettings, FightClubSavedTeams, FightClubSavedGroups, FightClubSavedTargets
+## OptionalDeps: Rematch, tdBattlePetScript
+## IconTexture: Interface\AddOns\FightClub\media\icon
+## AddonCompartmentFunc: FightClub_ToggleWindow
+## Category-enUS: Pet Battles
+## Category-deDE: Haustierkämpfe
+## Category-esES: Duelos de mascotas
+## Category-esMX: Duelos de mascotas
+## Category-frFR: Combats de mascottes
+## Category-itIT: Mostra allenatori di mascotte
+## Category-koKR: 애완동물 대전
+## Category-ptBR: Batalhas de mascotes
+## Category-ruRU: Битвы питомцев
+## Category-zhCN: 宠物对战
+## Category-zhTW: 寵物對戰
+
+core\init.lua
+core\constants.lua
+core\events.lua
+core\settings.lua
+core\main.lua
+core\slash.lua
+
+collection\typeChart.lua
+collection\petInfo.lua
+collection\roster.lua
+collection\sort.lua
+collection\filters.lua
+
+cards\abilityTooltip.lua
+cards\notes.lua
+cards\petCard.lua
+
+teams\tags.lua
+teams\rematchTags.lua
+teams\savedTeams.lua
+teams\savedGroups.lua
+teams\teamStrings.lua
+teams\rematchMigrate.lua
+teams\loadouts.lua
+teams\loadTeam.lua
+
+targets\notableData.lua
+targets\savedTargets.lua
+targets\targetInfo.lua
+targets\npcModel.lua
+targets\interact.lua
+
+queue\queue.lua
+queue\toast.xml
+queue\toast.lua
+
+battle\battle.lua
+battle\keybinds.lua
+battle\enemyAbilities.lua
+battle\pbsPlugin.lua
+battle\abilityBar.lua
+battle\petSwitcher.lua
+battle\battleData.lua
+
+chrome\battleDates.lua
+chrome\chrome.lua
+
+ui\menu.lua
+ui\panelSurface.lua
+ui\frame.xml
+ui\frame.lua
+ui\journal.lua
+ui\tabs.lua
+
+panels\pets.lua
+panels\teams.lua
+panels\targets.lua
+panels\queue.lua
+panels\options.lua

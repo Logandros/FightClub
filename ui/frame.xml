@@ -1,0 +1,50 @@
+<Ui xmlns="http://www.blizzard.com/wow/ui/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.blizzard.com/wow/ui/ https://raw.githubusercontent.com/Gethe/wow-ui-source/live/Interface/FrameXML/UI_shared.xsd">
+
+	<Frame name="FightClubFrame" parent="UIParent" inherits="PortraitFrameTemplate" movable="true" enableMouse="true" clampedToScreen="true" hidden="true" frameStrata="MEDIUM" toplevel="true">
+		<Size x="720" y="580"/>
+		<Anchors>
+			<Anchor point="CENTER"/>
+		</Anchors>
+		<Frames>
+			<Frame parentKey="TabBar" inherits="InsetFrameTemplate">
+				<Size x="0" y="32"/>
+				<Anchors>
+					<!-- Clear circular portrait; content below uses full width. -->
+					<Anchor point="TOPLEFT" x="52" y="-26"/>
+					<Anchor point="TOPRIGHT" x="-8" y="-26"/>
+				</Anchors>
+			</Frame>
+			<Frame parentKey="ChromeBar">
+				<Size x="0" y="32"/>
+				<Anchors>
+					<Anchor point="TOPLEFT" relativeKey="$parent.TabBar" relativePoint="BOTTOMLEFT" x="-44" y="-2"/>
+					<Anchor point="TOPRIGHT" relativeKey="$parent.TabBar" relativePoint="BOTTOMRIGHT" x="0" y="-2"/>
+				</Anchors>
+			</Frame>
+			<!-- Plain host: each panel's list/detail owns InsetFrameTemplate (the black scroll well). -->
+			<Frame parentKey="Content">
+				<Anchors>
+					<!-- Flush with ChromeBar (includes under-portrait width) for equal L/R margins. -->
+					<Anchor point="TOPLEFT" relativeKey="$parent.ChromeBar" relativePoint="BOTTOMLEFT" x="0" y="-4"/>
+					<Anchor point="BOTTOMRIGHT" x="-8" y="24"/>
+				</Anchors>
+				<Layers>
+					<Layer level="ARTWORK">
+						<FontString parentKey="Placeholder" inherits="GameFontHighlight" justifyH="CENTER" justifyV="MIDDLE" text="Fight Club shell.">
+							<Anchors>
+								<Anchor point="CENTER"/>
+							</Anchors>
+						</FontString>
+					</Layer>
+				</Layers>
+			</Frame>
+			<Frame parentKey="PanelHost">
+				<Anchors>
+					<Anchor point="TOPLEFT" relativeKey="$parent.Content" relativePoint="TOPLEFT" x="0" y="0"/>
+					<Anchor point="BOTTOMRIGHT" relativeKey="$parent.Content" relativePoint="BOTTOMRIGHT" x="0" y="0"/>
+				</Anchors>
+			</Frame>
+		</Frames>
+	</Frame>
+
+</Ui>

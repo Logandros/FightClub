@@ -1,0 +1,5 @@
+<Bindings>
+	<Binding name="FIGHTCLUB_TOGGLE" header="FIGHTCLUB" category="ADDONS">
+		FightClub_ToggleWindow()
+	</Binding>
+</Bindings>

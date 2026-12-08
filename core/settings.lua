@@ -1,0 +1,102 @@
+local _, ns = ...
+local C = ns.constants
+
+-- Account-wide tables owned by this addon. Rematch savedvars are never written.
+FightClubSettings = {}
+FightClubSavedTeams = {}
+FightClubSavedGroups = {}
+FightClubSavedTargets = {}
+
+local defaults = {
+	currentPanel = C.DEFAULT_PANEL,
+	framePoint = "CENTER",
+	frameRelativePoint = "CENTER",
+	frameX = 0,
+	frameY = 0,
+	frameScale = C.DEFAULT_SCALE,
+	minimized = false,
+	useJournalReplacement = false,
+	showMinimapButton = true,
+	cardSpeed = 0.2,
+	tooltipSpeed = 0.2,
+	confirmDeletes = true,
+	autobattleKey = "A",
+	PetNotes = {},
+	GroupOrder = { "group:favorites", "group:none" },
+	currentTeamID = nil,
+	SpecialSlots = {},
+	interactMode = "prompt", -- none | prompt | window | autoload
+	LevelingQueue = {},
+	queueSortMode = "manual", -- manual | asc | median | desc (level order)
+	queueSortRaresFirst = false,
+	queueSortFavoritesFirst = false,
+	queueActiveSort = false,
+	queuePreferLiving = true,
+	queuePreferFullHealth = false,
+	hideLevelingToast = false,
+	lastToastedPetID = nil,
+	showAfterBattle = false,
+	showAfterPveOnly = true,
+	showEnemyAbilityBar = true,
+	enemyAbilityBarX = nil,
+	enemyAbilityBarY = nil,
+	showChromeStrip = true,
+	chromeShowAfterBattleIfInjured = true,
+	safariHatReminder = true,
+	notifySquirtDay = false,
+	notifySuperSquirtDay = false,
+	notifyPetBattleBonus = false,
+	warnInjuredOnTarget = true,
+	rematchMigrationDone = false,
+	rematchMigrationDontAsk = false,
+	-- Set when Rematch must be enabled + /reload to expose its SavedVariables.
+	rematchImportPendingReload = false,
+	-- If true, disable Rematch again after a successful pending import.
+	rematchImportDisableAfter = false,
+	-- Pending import after reload should only pull the leveling queue.
+	rematchImportQueueOnly = false,
+	importConflictOverwrite = false,
+}
+
+local function copyDefaults(target, source)
+	for key, value in pairs(source) do
+		if target[key] == nil then
+			if type(value) == "table" then
+				target[key] = CopyTable(value)
+			else
+				target[key] = value
+			end
+		elseif type(value) == "table" and type(target[key]) == "table" then
+			copyDefaults(target[key], value)
+		end
+	end
+end
+
+-- Proxy always reads/writes the live global so PLAYER_LOGIN sees loaded SavedVariables.
+local settings = {}
+ns.settings = setmetatable(settings, {
+	__index = function(_, key)
+		return FightClubSettings[key]
+	end,
+	__newindex = function(_, key, value)
+		FightClubSettings[key] = value
+	end,
+})
+
+-- Methods must use rawset so they are not written into SavedVariables.
+rawset(settings, "ApplyDefaults", function()
+	copyDefaults(FightClubSettings, defaults)
+	-- Older builds defaulted Target Interact to "none", which silently skips load prompts
+	-- inside dungeons. Promote once to Rematch-like "prompt" unless the player already
+	-- chose window/autoload.
+	if FightClubSettings.interactModePromoted == nil then
+		FightClubSettings.interactModePromoted = true
+		if FightClubSettings.interactMode == nil or FightClubSettings.interactMode == "none" then
+			FightClubSettings.interactMode = "prompt"
+		end
+	end
+end)
+
+rawset(settings, "GetDefaults", function()
+	return defaults
+end)
