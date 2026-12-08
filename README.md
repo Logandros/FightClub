@@ -1,60 +1,106 @@
 # Fight Club
 
-A World of Warcraft retail pet battle journal for collections, teams, targets, and leveling — with battle UI polish and optional Rematch / Pet Battle Scripts hooks.
+A World of Warcraft retail pet journal alternative for managing battle pet teams, targets, and leveling — with battle UI polish, Squirt/bonus date tracking, and optional Rematch / Pet Battle Scripts hooks.
 
 **Author:** Logandros, with help from Cursor  
-**Version:** 1.0.0
+**Version:** 1.0.0  
+**Repo:** https://github.com/Logandros/FightClub
+
+Fight Club can replace the default pet journal (checkbox on the Collections footer) or run as its own window. Open it with `/fc`, a key binding, or the addon compartment button.
 
 ## Features
 
-### Journal
-- **Pets** — browse and filter your collection with type chart awareness.
-- **Teams** — build, group, note, and load teams; multiple teams can share one target.
-- **Targets** — link teams to trainers/NPCs; preferred team loads first, then the next healthy team if pets on the preferred one are hurt or dead (classic Growing Ectoplasm 1 → 2 style).
-- **Queue** — leveling queue with sort options, living/full-health preference, and an optional toast when a leveling pet is slotted.
+### Teams & targets
+- Save loaded pets into teams and organize them into groups
+- Link teams to targets so you can load the right lineup when you fight that NPC again
+- Multiple teams per target: preferred team loads first; if pets on that team are hurt or dead, Fight Club offers the next healthy team (Growing Ectoplasm 1 → 2 style)
+- Team notes for reminders; notes also appear during battles
+- Leveling / random / ignored slot types when building teams
+- Random Team helper for a quick counter-oriented loadout
+- Import / export team strings; full Rematch teams + groups + queue import when Rematch data is available
 
-### Target interact & chrome
-- Hard-target an NPC with saved teams to prompt, open Targets, or autoload (configurable).
-- Heal / Bandage / Safari Hat strip, with Safari reminder when a loaded target team can still level.
-- Injured-team warning on target when Revive/bandages matter (skips mid-run noise when you can’t heal).
+### Pets
+- Collection list with filters (type, rarity, source, level, favorites, and more)
+- Type / Strong Vs / Tough Vs style filtering via the type chart
+- Pet card for abilities, stats, and details
+- Drag pets into loadout slots, favorites, summon, and queue from context menus
 
-### Battle UI
-- Larger ability icons with centered cooldown turn counts (hotkeys stay in the corner).
-- Pet switcher cards show ability icons and strong/weak arrows vs the active enemy.
-- Optional enemy ability bar; Notes and Battle Data on the battle bar (Notes movable).
-- Autobattle keybind (`+`) when Rematch isn’t owning it; Autobattle itself stays with Pet Battle Scripts.
+### Leveling queue
+- Queue pets you want to level and slot them into leveling slots on saved teams
+- Queue menu sorting, Active Sort, and prefer living / full-health pets
+- Optional toast when a leveling pet is promoted into your loadout
+- Pets leave the flow as they finish leveling; fill and manage the queue from the Queue panel
 
-### Squirt & bonus dates
+### Target interact & toolbar
+- On hard-target of an NPC with saved teams: do nothing, prompt to load, open Targets, or autoload (Options)
+- Heal / Bandage / Safari Hat strip
+- Safari Hat reminder after loading a target team that can still level
+- Injured-team warning when the preferred team’s pets are hurt (stays quiet when you can’t heal — e.g. mid-instance)
+
+### Battle Dates (Squirt calendar)
 Toolbar calendar for NA pet-battle bonus windows:
-- **Squirt** — garrison Menagerie trainer rotation (~every 15 days).
-- **Pet Battle Bonus** — Sign of the Critter weeks.
-- **Super Squirt** — days that land on both.
+- **Squirt** — garrison Menagerie trainer rotation (~every 15 days)
+- **Pet Battle Bonus** — Sign of the Critter weeks
+- **Super Squirt** — days that land on both
 
-Schedules follow Squirt Calendar / Wowhead-style NA lists and extend forward from the seeded year.
+Optional login/day notifications per event type. Schedules follow Squirt Calendar / Wowhead-style NA lists and extend forward from the seeded year.
+
+### In battle
+- Larger ability icons with centered cooldown turn counts (hotkeys stay in the corner)
+- Pet switcher cards show ability icons and strong/weak arrows vs the active enemy
+- Optional enemy ability bar (Shift-drag to move)
+- Notes and Battle Data on the battle bar (Notes are movable; Battle Data is a copyable round/team snapshot)
+- Autobattle keybind (`+`) when Rematch isn’t owning it — Autobattle itself stays with [Pet Battle Scripts](https://www.curseforge.com/wow/addons/tdbattlepetscript)
 
 ### Rematch & scripts
-- Import Rematch teams, groups, and leveling queue (with name-conflict and target-preference prompts).
-- Autobattle scripts live in [Pet Battle Scripts](https://www.curseforge.com/wow/addons/tdbattlepetscript); Fight Club copies Rematch-plugin scripts onto matching teams when PBS is loaded (or via **Import → Import Scripts from Rematch**).
+- Prompt to import Rematch teams, groups, and leveling queue when both addons are loaded
+- Conflict prompts for duplicate team names and target preferences
+- Autobattle scripts live in PBS; Fight Club copies Rematch-plugin scripts onto matching teams when PBS is loaded, or via **Import > Import Scripts from Rematch**
 
-Optional deps: [Rematch](https://www.curseforge.com/wow/addons/rematch), [tdBattlePetScript](https://www.curseforge.com/wow/addons/tdbattlepetscript).
+Optional deps: [Rematch](https://www.curseforge.com/wow/addons/rematch), [tdBattlePetScript](https://www.curseforge.com/wow/addons/tdbattlepetscript). Disable Rematch’s target interact while testing Fight Club’s, or they will race.
+
+## How to use
+
+1. Install into `_retail_/Interface/AddOns/FightClub` and enable the addon.
+2. Open with `/fc` (or `/fightclub`). Optionally check **Fight Club** on the Collections journal footer to replace the default pet journal.
+3. Build or import teams, link them on the **Targets** tab, and fill the **Queue** with pets to level.
+4. Set **Options → Target Interact** to Prompt or Autoload if you want loadouts when you click a trainer.
+5. Click the toolbar calendar for Squirt / Super Squirt / Pet Battle Bonus dates.
+
+### Panels
+
+| Tab | Purpose |
+|-----|---------|
+| **Pets** | Collection, filters, loadout, current target load |
+| **Teams** | Saved teams and groups |
+| **Targets** | Notable/trainer NPCs and linked teams |
+| **Queue** | Leveling queue |
+| **Options** | Interact mode, battle extras, Safari / injured / toast toggles |
+
+Tooltips cover a lot of the UI — poke around the Filter, Sort, Teams, and Queue menus.
 
 ## Install
-
-Copy this folder to `_retail_/Interface/AddOns/FightClub`, or:
 
 ```bash
 git clone https://github.com/Logandros/FightClub.git "FightClub"
 ```
 
-into your `Interface/AddOns` directory.
+Place the `FightClub` folder in `World of Warcraft\_retail_\Interface\AddOns\`.
 
-## Slash
+## Slash & bindings
 
 | Command | Action |
 |--------|--------|
 | `/fc` or `/fightclub` | Open the journal |
 | `/fc pets\|teams\|targets\|queue\|options` | Jump to a panel |
+| `/fc minimize` | Minimize the window |
 | `/fc import` / `/fc rematch` | Rematch import helpers |
 | `/fc import scripts` | Sync Autobattle scripts from PBS/Rematch |
+| `/fc battledata` | Battle data utilities |
+| Key Binding → Fight Club | Toggle Fight Club |
 
-See `/fc` chat output for the full list.
+See `/fc` chat output for the full list (including clear/import test helpers).
+
+## Feedback
+
+Suggestions, bugs, and ideas welcome on [GitHub Issues](https://github.com/Logandros/FightClub/issues) or the CurseForge comments once the project is live.
