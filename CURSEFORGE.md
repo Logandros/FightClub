@@ -1,13 +1,15 @@
-# CurseForge project draft (Fight Club 1.0.0)
+# CurseForge project draft (Fight Club Pets 1.0.0)
 
 Paste these into **Create Project** on CurseForge (WoW → Addons). Upload a zip of the `FightClub` folder (include `FightClub.toc` at the zip root as `FightClub/FightClub.toc`).
+
+In-game name stays **Fight Club**; CurseForge listing name is **Fight Club Pets** because bare “Fight Club” is taken by an empty betting project.
 
 ## Project fields
 
 | Field | Value |
 |--------|--------|
-| **Name** | Fight Club |
-| **Slug** | fight-club (or curseforge suggestion) |
+| **Name** | Fight Club Pets |
+| **Slug** | fight-club-pets (or CurseForge suggestion) |
 | **Game** | World of Warcraft |
 | **Category** | Addons → **Pet Battles** (also: Miscellaneous if needed) |
 | **Summary** | Pet journal for teams, targets, leveling queue, Squirt dates, and battle UI — with Rematch import and PBS Autobattle. |
@@ -19,51 +21,46 @@ Paste these into **Create Project** on CurseForge (WoW → Addons). Upload a zip
 | **Game versions** | Retail (match TOC Interface: 12.0.x / current) |
 | **Release type** | Release · **File name** e.g. `FightClub-1.0.0.zip` |
 
-## Description (paste)
+## Description (Markdown — paste in Markdown mode)
 
-```html
-<p><b>Fight Club</b> is a retail pet journal alternative for managing battle pet teams, targets, and leveling — with battle UI polish, Squirt/bonus date tracking, and optional Rematch / Pet Battle Scripts integration.</p>
+```markdown
+**Fight Club Pets** (in-game: **Fight Club**) is a retail pet journal alternative for managing battle pet teams, targets, and leveling — with battle UI polish, Squirt/bonus date tracking, and optional Rematch / Pet Battle Scripts integration.
 
-<p><b>Author:</b> Logandros, with help from Cursor<br/>
-<b>Version:</b> 1.0.0<br/>
-<b>Source:</b> <a href="https://github.com/Logandros/FightClub">github.com/Logandros/FightClub</a></p>
+**Author:** Logandros, with help from Cursor  
+**Version:** 1.0.0  
+**Source:** https://github.com/Logandros/FightClub
 
-<h3>Features</h3>
-<ul>
-<li><b>Teams &amp; targets</b> — Save loadouts, organize groups, link teams to trainers. Multiple teams per target: preferred loads first; next healthy team if pets are hurt or dead.</li>
-<li><b>Pets</b> — Collection filters, type / Strong Vs / Tough Vs style filtering, pet cards, drag-to-slot loadouts, favorites and queue from menus.</li>
-<li><b>Leveling queue</b> — Queue pets to level into designated slots; sort / prefer living &amp; full health; optional toast when a leveling pet is slotted.</li>
-<li><b>Target interact</b> — Prompt, open Targets, or autoload on hard-target. Heal / Bandage / Safari strip, Safari reminder, injured-team warning.</li>
-<li><b>Battle Dates</b> — Toolbar calendar for NA <b>Squirt</b>, <b>Super Squirt</b>, and <b>Pet Battle Bonus</b> (Sign of the Critter) windows, with optional notifications.</li>
-<li><b>In battle</b> — Larger ability icons with centered cooldown turn counts; switcher abilities + strong/weak arrows; optional enemy ability bar; Notes and Battle Data; Autobattle keybind when Rematch isn’t owning it.</li>
-<li><b>Rematch import</b> — Import teams, groups, and leveling queue (name + target preference prompts). Autobattle scripts stay in Pet Battle Scripts and sync onto Fight Club teams when PBS is loaded.</li>
-</ul>
+**UI polish is a main focus right now.** This is the **1.0.0** baseline — fully usable for teams, targets, queue, import, and battles — but the look and layout will keep improving. Expect visual refinements in follow-up updates; feedback on what feels rough is welcome.
 
-<h3>How to use</h3>
-<ol>
-<li>Install to <code>_retail_/Interface/AddOns/FightClub</code> and enable the addon.</li>
-<li>Open with <code>/fc</code>. Optionally check <b>Fight Club</b> on the Collections journal footer to replace the default pet journal.</li>
-<li>Build or import teams, link them on <b>Targets</b>, fill the <b>Queue</b>.</li>
-<li>Set <b>Options → Target Interact</b> to Prompt or Autoload if desired.</li>
-<li>Use the toolbar calendar for Squirt / bonus dates.</li>
-</ol>
+### Features
 
-<p>Optional dependencies: <a href="https://www.curseforge.com/wow/addons/rematch">Rematch</a>, <a href="https://www.curseforge.com/wow/addons/tdbattlepetscript">Pet Battle Scripts (tdBattlePetScript)</a>. If both Rematch and Fight Club are set to autoload/prompt on target, disable one side’s interact options so they don’t race.</p>
+- **Teams & targets** — Save loadouts, organize groups, link teams to trainers. Multiple teams per target: preferred loads first; next healthy team if pets are hurt or dead.
+- **Pets** — Collection filters, type / Strong Vs / Tough Vs style filtering, pet cards, drag-to-slot loadouts, favorites and queue from menus.
+- **Leveling queue** — Queue pets to level into designated slots; sort / prefer living & full health; optional toast when a leveling pet is slotted.
+- **Target interact** — Prompt, open Targets, or autoload on hard-target. Heal / Bandage / Safari strip, Safari reminder, injured-team warning.
+- **Battle Dates** — Toolbar calendar for NA **Squirt**, **Super Squirt**, and **Pet Battle Bonus** (Sign of the Critter) windows, with optional notifications.
+- **In battle** — Larger ability icons with centered cooldown turn counts; switcher abilities + strong/weak arrows; optional enemy ability bar; Notes and Battle Data; Autobattle keybind when Rematch isn’t owning it.
+- **Rematch import** — Import teams, groups, and leveling queue. Autobattle scripts stay in Pet Battle Scripts and sync onto Fight Club teams when PBS is loaded.
 
-<h3>Slash</h3>
-<p><code>/fc</code> or <code>/fightclub</code> — open journal. Also: <code>/fc pets|teams|targets|queue|options</code>, <code>/fc import</code>, <code>/fc import scripts</code>, and more (see in-game <code>/fc</code> help).</p>
+### How to use
 
-<p>Feedback and bugs: GitHub Issues or comments here. More UI polish and features are planned after this 1.0.0 baseline.</p>
+1. Install to `_retail_/Interface/AddOns/FightClub` and enable the addon.
+2. Open with `/fc`. Optionally check **Fight Club** on the Collections journal footer to replace the default pet journal.
+3. Build or import teams, link them on **Targets**, fill the **Queue**.
+4. Set **Options → Target Interact** to Prompt or Autoload if desired.
+5. Use the toolbar calendar for Squirt / bonus dates.
+
+Optional dependencies: [Rematch](https://www.curseforge.com/wow/addons/rematch), [Pet Battle Scripts](https://www.curseforge.com/wow/addons/tdbattlepetscript). If both addons autoload/prompt on target, disable one side’s interact options so they don’t race.
+
+`/fc` or `/fightclub` opens the journal. See in-game `/fc` help for more commands.
+
+Feedback: [GitHub Issues](https://github.com/Logandros/FightClub/issues) or comments here.
 ```
 
 ## Zip checklist
 
 1. From the AddOns folder, zip the `FightClub` directory (not loose files).
 2. Confirm zip contains `FightClub/FightClub.toc`.
-3. Do **not** include `.git`, `.cursor`, or `CURSEFORGE.md` if you prefer a clean user zip (optional; harmless if included).
+3. Do **not** include `.git` or `.cursor` in the user zip.
 4. Upload as **Release** for current retail game version.
 5. After the project exists, link the GitHub repo in project settings.
-
-## Note
-
-CurseForge project creation and file upload must be done in the browser while logged in as **Logandros**. This file is the paste-ready content for that first submission.

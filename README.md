@@ -2,6 +2,8 @@
 
 A World of Warcraft retail pet journal alternative for managing battle pet teams, targets, and leveling — with battle UI polish, Squirt/bonus date tracking, and optional Rematch / Pet Battle Scripts hooks.
 
+Listed on CurseForge as **Fight Club Pets** (the name “Fight Club” alone was already taken). In-game the addon folder, title, and commands remain **Fight Club** / `/fc`.
+
 **Author:** Logandros, with help from Cursor  
 **Version:** 1.0.0  
 **Repo:** https://github.com/Logandros/FightClub
