@@ -103,6 +103,12 @@ Place the `FightClub` folder in `World of Warcraft\_retail_\Interface\AddOns\`.
 
 See `/fc` chat output for the full list (including clear/import test helpers).
 
+## FAQ
+
+### Can I uninstall Rematch?
+
+Yes — once you’re sure your teams and leveling queue are in Fight Club. Keep Rematch installed only while you import and visually compare. After you’ve settled on Fight Club, they aren’t meant to run side by side.
+
 ## Feedback
 
 Suggestions, bugs, and ideas welcome on [GitHub Issues](https://github.com/Logandros/FightClub/issues) or the CurseForge comments once the project is live.

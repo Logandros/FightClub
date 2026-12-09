@@ -54,6 +54,11 @@ Optional dependencies: [Rematch](https://www.curseforge.com/wow/addons/rematch),
 
 `/fc` or `/fightclub` opens the journal. See in-game `/fc` help for more commands.
 
+### FAQ
+
+**Can I uninstall Rematch?**  
+Yes — once you’re sure your teams and leveling queue are in Fight Club. Keep Rematch installed only while you import and visually compare. After you’ve settled on Fight Club, they aren’t meant to run side by side.
+
 Feedback: [GitHub Issues](https://github.com/Logandros/FightClub/issues) or comments here.
 ```
 
