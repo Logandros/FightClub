@@ -136,45 +136,24 @@ function ns.ink:ApplyFamilyRowWash(button, petType)
 	button.Back:SetColorTexture(c[1], c[2], c[3], 0.14)
 end
 
--- Thin cream-gold ink edge around a Current Team slot (B). Edge-only; no wash / no shrink.
-function ns.ink:EnsureTeamSlotBorder(slot)
+-- Quiet family wash behind a Current Team slot plate (A). No border/stroke; ~14% alpha.
+function ns.ink:ApplyTeamSlotWash(slot, petType)
 	if not slot then
 		return
 	end
-	if slot.TeamSlotBorder then
-		return slot.TeamSlotBorder
+	if not slot.FamilyWash then
+		local wash = slot:CreateTexture(nil, "BACKGROUND", nil, 1)
+		wash:SetAllPoints()
+		wash:Hide()
+		slot.FamilyWash = wash
 	end
-	local cream = self.COLOR.cream
-	local gold = self.COLOR.gold
-	local r = (cream[1] + gold[1]) * 0.5
-	local g = (cream[2] + gold[2]) * 0.5
-	local b = (cream[3] + gold[3]) * 0.5
-	local border = CreateFrame("Frame", nil, slot)
-	border:SetAllPoints(slot)
-	border:SetFrameLevel(math.max(1, (slot:GetFrameLevel() or 1) + 1))
-	border:EnableMouse(false)
-	local thick = 1
-	local function edge(w, h, p1, x1, y1, p2, x2, y2)
-		local t = border:CreateTexture(nil, "OVERLAY", nil, 7)
-		if w then
-			t:SetWidth(w)
-		end
-		if h then
-			t:SetHeight(h)
-		end
-		t:SetPoint(p1, border, p1, x1 or 0, y1 or 0)
-		if p2 then
-			t:SetPoint(p2, border, p2, x2 or 0, y2 or 0)
-		end
-		t:SetColorTexture(r, g, b, 0.88)
-		return t
+	local c = self:GetFamilyColor(petType)
+	if not c then
+		slot.FamilyWash:Hide()
+		return
 	end
-	edge(nil, thick, "TOPLEFT", 0, 0, "TOPRIGHT", 0, 0)
-	edge(nil, thick, "BOTTOMLEFT", 0, 0, "BOTTOMRIGHT", 0, 0)
-	edge(thick, nil, "TOPLEFT", 0, 0, "BOTTOMLEFT", 0, 0)
-	edge(thick, nil, "TOPRIGHT", 0, 0, "BOTTOMRIGHT", 0, 0)
-	slot.TeamSlotBorder = border
-	return border
+	slot.FamilyWash:SetColorTexture(c[1], c[2], c[3], 0.14)
+	slot.FamilyWash:Show()
 end
 
 -- Thick ink outline: edge textures ONLY (no BackdropTemplate / no full-rect fill).

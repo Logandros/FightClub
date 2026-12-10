@@ -446,10 +446,10 @@ local function createTeamSlot(parent, slotIndex)
 	slot.Background:SetAllPoints()
 	ns.panelSurface:ApplyRowBackground(slot.Background, "header")
 
-	-- B: thin cream-gold ink edge (no family wash; does not shrink workspace).
-	if ns.ink and ns.ink.EnsureTeamSlotBorder then
-		ns.ink:EnsureTeamSlotBorder(slot)
-	end
+	-- A: quiet family wash overlay (no border; does not shrink workspace).
+	slot.FamilyWash = slot:CreateTexture(nil, "BACKGROUND", nil, 1)
+	slot.FamilyWash:SetAllPoints()
+	slot.FamilyWash:Hide()
 
 	slot.Highlight = slot:CreateTexture(nil, "HIGHLIGHT")
 	slot.Highlight:SetAllPoints()
@@ -1043,6 +1043,7 @@ function panel:UpdateTeamPane()
 				slot.IconBorder:SetVertexColor(0.5, 0.5, 0.5, 0.8)
 			end
 			ns.ink:ShowRoundLevelBadge(slot, nil, false)
+			ns.ink:ApplyTeamSlotWash(slot, nil)
 			setTeamSlotHealth(slot, nil)
 			setTeamSlotXP(slot, nil)
 			clearAbilities()
@@ -1072,6 +1073,7 @@ function panel:UpdateTeamPane()
 					slot.IconBorder:SetVertexColor(info.qualityR or 0.5, info.qualityG or 0.5, info.qualityB or 0.5, 1)
 				end
 				ns.ink:ShowRoundLevelBadge(slot, info.level, info.level ~= nil)
+				ns.ink:ApplyTeamSlotWash(slot, info.petType)
 				slot.Sub:SetText("")
 				slot.Sub:Hide()
 				setTeamSlotHealth(slot, info)
@@ -1101,6 +1103,7 @@ function panel:UpdateTeamPane()
 					slot.IconBorder:SetVertexColor(0.5, 0.5, 0.5, 0.8)
 				end
 				ns.ink:ShowRoundLevelBadge(slot, nil, false)
+				ns.ink:ApplyTeamSlotWash(slot, nil)
 				setTeamSlotHealth(slot, nil)
 				setTeamSlotXP(slot, nil)
 				clearAbilities()
@@ -1138,6 +1141,7 @@ function panel:UpdateTeamPane()
 				slot.IconBorder:SetVertexColor(0.5, 0.5, 0.5, 0.8)
 			end
 			ns.ink:ShowRoundLevelBadge(slot, nil, false)
+			ns.ink:ApplyTeamSlotWash(slot, nil)
 			setTeamSlotHealth(slot, nil)
 			setTeamSlotXP(slot, nil)
 			clearAbilities()
