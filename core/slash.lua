@@ -14,7 +14,14 @@ SlashCmdList.FIGHTCLUB = function(msg)
 		return
 	end
 
-	if msg == "pets" or msg == "teams" or msg == "targets" or msg == "queue" or msg == "options" then
+	-- /fc queue opens Pets (queue lives in the Pets right pane only).
+	if msg == "queue" then
+		ns.ui:Show()
+		ns.ui:SetPanel(C.PANEL_PETS)
+		return
+	end
+
+	if msg == "pets" or msg == "teams" or msg == "targets" or msg == "options" then
 		ns.ui:Show()
 		ns.ui:SetPanel(msg)
 		return
@@ -119,7 +126,7 @@ SlashCmdList.FIGHTCLUB = function(msg)
 		return
 	end
 
-	print(C.CHAT_PREFIX .. " commands: /fc, /fightclub, /pl, /fc pets|teams|targets|queue|options, /fc minimize, /fc import, /fc rematch, /fc import scripts, /fc battledata, /fc clear teams, /fc clear queue, /fc importtest, /fc target")
+	print(C.CHAT_PREFIX .. " commands: /fc, /fightclub, /pl, /fc pets|teams|targets|options, /fc minimize, /fc import, /fc rematch, /fc import scripts, /fc battledata, /fc clear teams, /fc clear queue, /fc importtest, /fc target")
 end
 
 BINDING_HEADER_FIGHTCLUB = "Fight Club"

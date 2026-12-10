@@ -46,7 +46,7 @@ In-game name stays **Fight Club**; CurseForge listing name is **Fight Club Pets*
 
 1. Install to `_retail_/Interface/AddOns/FightClub` and enable the addon.
 2. Open with `/fc`. Optionally check **Fight Club** on the Collections journal footer to replace the default pet journal.
-3. Build or import teams, link them on **Targets**, fill the **Queue**.
+3. Build or import teams, link them on **Targets**, fill the **Queue** on the Pets tab (right pane).
 4. Set **Options → Target Interact** to Prompt or Autoload if desired.
 5. Use the toolbar calendar for Squirt / bonus dates.
 

@@ -31,7 +31,7 @@ Fight Club can replace the default pet journal (checkbox on the Collections foot
 - Queue pets you want to level and slot them into leveling slots on saved teams
 - Queue menu sorting, Active Sort, and prefer living / full-health pets
 - Optional toast when a leveling pet is promoted into your loadout
-- Pets leave the flow as they finish leveling; fill and manage the queue from the Queue panel
+- Pets leave the flow as they finish leveling; fill and manage the queue from the Pets right pane (Queue)
 
 ### Target interact & toolbar
 - On hard-target of an NPC with saved teams: do nothing, prompt to load, open Targets, or autoload (Options)
@@ -65,7 +65,7 @@ Optional deps: [Rematch](https://www.curseforge.com/wow/addons/rematch), [tdBatt
 
 1. Install into `_retail_/Interface/AddOns/FightClub` and enable the addon.
 2. Open with `/fc` (or `/fightclub`). Optionally check **Fight Club** on the Collections journal footer to replace the default pet journal.
-3. Build or import teams, link them on the **Targets** tab, and fill the **Queue** with pets to level.
+3. Build or import teams, link them on the **Targets** tab, and fill the **Queue** (Pets right pane) with pets to level.
 4. Set **Options → Target Interact** to Prompt or Autoload if you want loadouts when you click a trainer.
 5. Click the toolbar calendar for Squirt / Super Squirt / Pet Battle Bonus dates.
 
@@ -73,13 +73,12 @@ Optional deps: [Rematch](https://www.curseforge.com/wow/addons/rematch), [tdBatt
 
 | Tab | Purpose |
 |-----|---------|
-| **Pets** | Collection, filters, loadout, current target load |
+| **Pets** | Collection, filters, loadout, current team, leveling queue (three panes) |
 | **Teams** | Saved teams and groups |
 | **Targets** | Notable/trainer NPCs and linked teams |
-| **Queue** | Leveling queue |
 | **Options** | Interact mode, battle extras, Safari / injured / toast toggles |
 
-Tooltips cover a lot of the UI — poke around the Filter, Sort, Teams, and Queue menus.
+Tooltips cover a lot of the UI — poke around the Filter, Sort, Teams, and Pets → Queue menus.
 
 ## Install
 

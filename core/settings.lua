@@ -95,6 +95,10 @@ rawset(settings, "ApplyDefaults", function()
 			FightClubSettings.interactMode = "prompt"
 		end
 	end
+	-- Standalone Queue tab removed; queue lives on Pets right pane.
+	if FightClubSettings.currentPanel == "queue" then
+		FightClubSettings.currentPanel = C.DEFAULT_PANEL
+	end
 end)
 
 rawset(settings, "GetDefaults", function()

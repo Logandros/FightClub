@@ -181,8 +181,8 @@ end
 
 function ns.rematchMigrate:ClearQueue()
 	ns.queue:Empty()
-	if ns.panels.queue and ns.panels.queue.Refresh then
-		ns.panels.queue:Refresh()
+	if ns.panels.queue and ns.panels.queue.RefreshSidePane then
+		ns.panels.queue:RefreshSidePane()
 	end
 	chat("Leveling queue cleared.")
 end
@@ -470,8 +470,8 @@ function ns.rematchMigrate:ImportFromRematch(opts)
 	if ns.panels.teams and ns.panels.teams.Refresh then
 		ns.panels.teams:Refresh()
 	end
-	if ns.panels.queue and ns.panels.queue.Refresh then
-		ns.panels.queue:Refresh()
+	if ns.panels.queue and ns.panels.queue.RefreshSidePane then
+		ns.panels.queue:RefreshSidePane()
 	end
 	if ns.panels.targets and ns.panels.targets.Refresh then
 		ns.panels.targets:Refresh()
@@ -909,8 +909,8 @@ local function ensureDialog()
 		if ns.panels.teams and ns.panels.teams.Refresh then
 			ns.panels.teams:Refresh()
 		end
-		if ns.panels.queue and ns.panels.queue.Refresh then
-			ns.panels.queue:Refresh()
+		if ns.panels.queue and ns.panels.queue.RefreshSidePane then
+			ns.panels.queue:RefreshSidePane()
 		end
 		if ns.panels.targets and ns.panels.targets.Refresh then
 			ns.panels.targets:Refresh()

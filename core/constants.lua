@@ -10,7 +10,6 @@ ns.constants = {
 	PANEL_PETS = "pets",
 	PANEL_TEAMS = "teams",
 	PANEL_TARGETS = "targets",
-	PANEL_QUEUE = "queue",
 	PANEL_OPTIONS = "options",
 
 	DEFAULT_PANEL = "pets",
@@ -46,7 +45,6 @@ ns.panelOrder = {
 	ns.constants.PANEL_PETS,
 	ns.constants.PANEL_TEAMS,
 	ns.constants.PANEL_TARGETS,
-	ns.constants.PANEL_QUEUE,
 	ns.constants.PANEL_OPTIONS,
 }
 
@@ -54,6 +52,5 @@ ns.panelTitles = {
 	[ns.constants.PANEL_PETS] = "Pets",
 	[ns.constants.PANEL_TEAMS] = "Teams",
 	[ns.constants.PANEL_TARGETS] = "Targets",
-	[ns.constants.PANEL_QUEUE] = "Queue",
 	[ns.constants.PANEL_OPTIONS] = "Options",
 }

@@ -136,7 +136,7 @@ function panel:Setup(frame)
 	queueNote:SetPoint("RIGHT", child, "RIGHT", -8, 0)
 	queueNote:SetJustifyH("LEFT")
 	queueNote:SetWordWrap(true)
-	queueNote:SetText("Queue sort, Active Sort, and prefer living/full-health are under the Queue panel’s Queue menu.")
+	queueNote:SetText("Queue sort, Active Sort, and prefer living/full-health are under Pets → Queue (right pane) → Queue menu. Add pets from the Pets list (Queue Pet).")
 
 	local battleTitle = child:CreateFontString(nil, "ARTWORK", "GameFontNormal")
 	battleTitle:SetPoint("TOPLEFT", queueNote, "BOTTOMLEFT", 0, -24)
