@@ -136,7 +136,7 @@ function ui:ConfigureEmbed()
 		frame.TitleContainer.CloseButton:EnableMouse(true)
 	end
 
-	-- Widen CollectionsJournal so Pets | Team | Queue (3×~406) fit. Embed
+	-- Widen CollectionsJournal so Pets | Team | Queue (3×375) fit. Embed
 	-- ignores FRAME_WIDTH; without this, left-stacked Queue is clipped off.
 	if ns.journal and ns.journal.EnsureWideCollections then
 		ns.journal:EnsureWideCollections()

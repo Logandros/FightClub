@@ -14,10 +14,9 @@ ns.constants = {
 
 	DEFAULT_PANEL = "pets",
 
-	-- Pets three panes at equal width: each matches the Pets-list width from the
-	-- prior 860 layout (content = width-16; list was content-210-220-8 = 406).
-	-- Frame = 16 + 3*406 + 2*4 gaps.
-	FRAME_WIDTH = 1242,
+	-- Pets three panes @ 375 each + 2×4 gutters; Content = FRAME_WIDTH−16.
+	-- Frame = 16 + 3*375 + 2*4.
+	FRAME_WIDTH = 1149,
 	FRAME_HEIGHT = 580,
 	FRAME_MINIMIZED_HEIGHT = 58,
 	DEFAULT_SCALE = 1,

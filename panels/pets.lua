@@ -10,8 +10,8 @@ local ICON_PAD = 2
 local BACK_LEFT = ICON_SIZE + ICON_PAD + 3
 local HEADER_HEIGHT = 52
 local LIST_EDGE_PAD = 2
--- Keep Pets list at its pre-equalize width; Team + Queue match that (don't shrink left).
-local PANE_WIDTH = 406
+-- Pets | Current Team | Queue — equal fixed columns (Vito: 375 each).
+local PANE_WIDTH = 375
 local PANE_GAP = 4
 local SLOT_HEIGHT = 72
 local MODEL_HEIGHT = 120
@@ -931,9 +931,8 @@ function panel:Setup(frame)
 	count:SetText("Loading pets...")
 	frame.CountLabel = count
 
-	-- Three panes: Queue pinned RIGHT (always visible), Team beside it, Pets fills left.
-	-- At FRAME_WIDTH / widened journal, left ≈ PANE_WIDTH too. Left-stack pushed Queue
-	-- off-screen in journal embed (CollectionsJournal ignores FRAME_WIDTH).
+	-- Three panes @ PANE_WIDTH: Queue pinned RIGHT, Team beside it, Pets fills left
+	-- (≈PANE_WIDTH when FRAME_WIDTH / journal widen fit).
 	local body = CreateFrame("Frame", nil, frame)
 	body:SetPoint("TOPLEFT", top, "BOTTOMLEFT", 0, 0)
 	body:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
