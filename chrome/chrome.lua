@@ -18,8 +18,6 @@ local rarityStoneBtn
 local felTouchedStoneBtn
 local findBattleBtn
 local battleDatesBtn
-local totalsBtn
-
 local function isSecretValue(value)
 	return issecretvalue and issecretvalue(value)
 end
@@ -486,17 +484,6 @@ function chrome:UpdateFindBattleButton()
 	findBattleBtn.Icon:SetTexture("Interface\\Icons\\PetBattle_Attack")
 end
 
-function chrome:UpdateTotalsButton()
-	if not totalsBtn or not totalsBtn.Text then
-		return
-	end
-	local unique = ns.roster and ns.roster.GetNumUniqueOwned and ns.roster:GetNumUniqueOwned() or 0
-	local owned = ns.roster and ns.roster.GetNumOwned and ns.roster:GetNumOwned() or 0
-	totalsBtn.Text:SetText(format("Unique %d", unique))
-	totalsBtn.owned = owned
-	totalsBtn.unique = unique
-end
-
 function chrome:Update()
 	if not strip then
 		return
@@ -512,7 +499,6 @@ function chrome:Update()
 	self:UpdateSafariButton()
 	self:UpdateConsumableButtons()
 	self:UpdateFindBattleButton()
-	self:UpdateTotalsButton()
 end
 
 function chrome:HandleSafariReminder(teamID)
@@ -712,26 +698,8 @@ function chrome:Setup(parent)
 		end
 	end)
 
-	totalsBtn = CreateFrame("Button", "FightClubChromeTotals", strip)
-	totalsBtn:SetSize(90, 28)
-	totalsBtn:SetPoint("LEFT", battleDatesBtn, "RIGHT", 8, 0)
-	totalsBtn.Text = totalsBtn:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-	totalsBtn.Text:SetPoint("LEFT", 2, 0)
-	totalsBtn.Text:SetJustifyH("LEFT")
-	totalsBtn:SetScript("OnEnter", function(self)
-		GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
-		GameTooltip:SetText("Pet Totals", 1, 1, 1)
-		GameTooltip:AddLine(format("Unique: %d", self.unique or 0), 1, 1, 1)
-		GameTooltip:AddLine(format("Owned: %d", self.owned or 0), 1, 1, 1)
-		GameTooltip:Show()
-	end)
-	totalsBtn:SetScript("OnLeave", GameTooltip_Hide)
-	totalsBtn:SetScript("OnClick", function()
-		if ns.ui and ns.ui.SetPanel then
-			ns.ui:SetPanel(C.PANEL_PETS)
-			ns.ui:Show()
-		end
-	end)
+	-- Totals ("Unique N") used to sit beside the chrome icon strip; removed —
+	-- Pets count bar already shows Owned / unique.
 
 	self:Update()
 end
