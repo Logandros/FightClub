@@ -393,16 +393,10 @@ function panel:AttachSidePane(parent)
 	self.sidePane = pane
 	self.sideOffset = 0
 
-	local title = pane:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-	title:SetPoint("TOPLEFT", 8, -8)
-	title:SetText("Queue")
-	title:SetTextColor(0.91, 0.78, 0.47)
-	self.sideTitle = title
-
 	local menuBtn = CreateFrame("Button", nil, pane, "UIPanelButtonTemplate")
 	menuBtn:SetSize(56, 18)
-	menuBtn:SetPoint("TOPRIGHT", -8, -6)
-	menuBtn:SetText("Menu")
+	menuBtn:SetPoint("TOPLEFT", 8, -6)
+	menuBtn:SetText("Queue")
 	menuBtn:SetScript("OnClick", function(btn)
 		panel:OpenQueueMenu(btn)
 	end)
@@ -412,14 +406,14 @@ function panel:AttachSidePane(parent)
 	self.sideMenu = menuBtn
 
 	local status = pane:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
-	status:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -2)
-	status:SetPoint("RIGHT", menuBtn, "LEFT", -6, 0)
+	status:SetPoint("LEFT", menuBtn, "RIGHT", 8, 0)
+	status:SetPoint("RIGHT", pane, "RIGHT", -8, 0)
 	status:SetJustifyH("LEFT")
 	status:SetWordWrap(false)
 	self.sideStatus = status
 
 	local list = CreateFrame("Frame", nil, pane)
-	list:SetPoint("TOPLEFT", 4, -36)
+	list:SetPoint("TOPLEFT", 4, -28)
 	list:SetPoint("BOTTOMRIGHT", -4, 4)
 	if list.SetClipsChildren then
 		list:SetClipsChildren(true)
