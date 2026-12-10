@@ -99,63 +99,64 @@ function ns.ink:ApplySpeciesGlow(button, petType)
 	glow:Show()
 end
 
--- Thick ink outline around a frame (outer black + inner cream hairline).
+-- Thick ink outline: edge textures ONLY (no BackdropTemplate / no full-rect fill).
+-- Never raise frame level above siblings — that covered PanelHost on every tab.
 function ns.ink:Stroke(frame, opts)
 	if not frame or frame.FightClubInkStroke then
 		return frame and frame.FightClubInkStroke
 	end
 	opts = opts or {}
 	local thick = opts.thick or 3
-	local stroke = CreateFrame("Frame", nil, frame, "BackdropTemplate")
+	local ink = ns.ink.COLOR.ink
+	local cream = ns.ink.COLOR.creamDim
+
+	local stroke = CreateFrame("Frame", nil, frame)
 	stroke:SetAllPoints(frame)
+	-- Stay at/under parent level so we never paint over Content / PanelHost.
 	stroke:SetFrameLevel(math.max(1, (frame:GetFrameLevel() or 1) + (opts.levelDelta or 0)))
 	stroke:EnableMouse(false)
-	stroke:SetBackdrop({
-		edgeFile = "Interface\\Buttons\\WHITE8X8",
-		edgeSize = thick,
-		insets = { left = thick, right = thick, top = thick, bottom = thick },
-	})
-	local ink = ns.ink.COLOR.ink
-	stroke:SetBackdropBorderColor(ink[1], ink[2], ink[3], 1)
-	stroke:SetBackdropColor(0, 0, 0, 0)
 
-	local hair = stroke:CreateTexture(nil, "BORDER", nil, 1)
-	hair:SetPoint("TOPLEFT", thick, -thick)
-	hair:SetPoint("BOTTOMRIGHT", -thick, thick)
-	hair:SetColorTexture(0.35, 0.31, 0.27, 0.85)
-	hair:SetDrawLayer("BORDER", 1)
-	-- Hollow hairline: use 4 edges instead of full fill.
-	hair:Hide()
-	local cream = ns.ink.COLOR.creamDim
-	local function edge(point, relPoint, w, h, x, y)
-		local t = stroke:CreateTexture(nil, "BORDER", nil, 2)
-		if w then
-			t:SetSize(w, thick > 2 and 1 or 1)
+	local function inkEdge(layerSub, w, h, point, x, y, point2, x2, y2)
+		local t = stroke:CreateTexture(nil, "OVERLAY", nil, layerSub)
+		if w and h then
+			t:SetSize(w, h)
+		elseif w then
+			t:SetWidth(w)
+		elseif h then
+			t:SetHeight(h)
 		end
-		if h then
-			t:SetSize(thick > 2 and 1 or 1, h)
+		t:SetPoint(point, stroke, point, x or 0, y or 0)
+		if point2 then
+			t:SetPoint(point2, stroke, point2, x2 or 0, y2 or 0)
 		end
-		t:SetPoint(point, stroke, relPoint or point, x or 0, y or 0)
-		t:SetColorTexture(cream[1], cream[2], cream[3], 0.55)
+		t:SetColorTexture(ink[1], ink[2], ink[3], 1)
 		return t
 	end
+
+	-- Outer ink rim (four sides only).
+	inkEdge(1, nil, thick, "TOPLEFT", 0, 0, "TOPRIGHT", 0, 0)
+	inkEdge(1, nil, thick, "BOTTOMLEFT", 0, 0, "BOTTOMRIGHT", 0, 0)
+	inkEdge(1, thick, nil, "TOPLEFT", 0, 0, "BOTTOMLEFT", 0, 0)
+	inkEdge(1, thick, nil, "TOPRIGHT", 0, 0, "BOTTOMRIGHT", 0, 0)
+
+	-- Inner cream hairline.
 	local inset = thick
-	local top = stroke:CreateTexture(nil, "BORDER", nil, 2)
+	local top = stroke:CreateTexture(nil, "OVERLAY", nil, 2)
 	top:SetHeight(1)
 	top:SetPoint("TOPLEFT", inset, -inset)
 	top:SetPoint("TOPRIGHT", -inset, -inset)
 	top:SetColorTexture(cream[1], cream[2], cream[3], 0.5)
-	local bottom = stroke:CreateTexture(nil, "BORDER", nil, 2)
+	local bottom = stroke:CreateTexture(nil, "OVERLAY", nil, 2)
 	bottom:SetHeight(1)
 	bottom:SetPoint("BOTTOMLEFT", inset, inset)
 	bottom:SetPoint("BOTTOMRIGHT", -inset, inset)
 	bottom:SetColorTexture(cream[1], cream[2], cream[3], 0.5)
-	local left = stroke:CreateTexture(nil, "BORDER", nil, 2)
+	local left = stroke:CreateTexture(nil, "OVERLAY", nil, 2)
 	left:SetWidth(1)
 	left:SetPoint("TOPLEFT", inset, -inset)
 	left:SetPoint("BOTTOMLEFT", inset, inset)
 	left:SetColorTexture(cream[1], cream[2], cream[3], 0.5)
-	local right = stroke:CreateTexture(nil, "BORDER", nil, 2)
+	local right = stroke:CreateTexture(nil, "OVERLAY", nil, 2)
 	right:SetWidth(1)
 	right:SetPoint("TOPRIGHT", -inset, -inset)
 	right:SetPoint("BOTTOMRIGHT", -inset, inset)
@@ -170,6 +171,13 @@ function ns.ink:PaintWash(frame, color)
 		return
 	end
 	color = color or ns.ink.COLOR.wash
+	-- Fully transparent: hide any prior wash (reload-safe cleanup).
+	if color[4] == 0 then
+		if frame.FightClubInkWash then
+			frame.FightClubInkWash:Hide()
+		end
+		return
+	end
 	if not frame.FightClubInkWash then
 		local wash = frame:CreateTexture(nil, "BACKGROUND", nil, -7)
 		wash:SetAllPoints(frame)
@@ -361,6 +369,7 @@ function ns.ink:StylePillTab(tab, selected)
 end
 
 -- Apply ink wash + stroke to the main Fight Club window chrome.
+-- Never wash/stroke Content or PanelHost — that painted a dark sheet over every tab.
 function ns.ink:ApplyMainWindow(frame)
 	if not frame then
 		return
@@ -377,22 +386,28 @@ function ns.ink:ApplyMainWindow(frame)
 		frame.TopTileStreaks:SetVertexColor(0.2, 0.18, 0.14, 0.5)
 	end
 
-	self:Stroke(frame, { thick = 3, levelDelta = 20 })
+	-- Outer rim only; levelDelta 0 so we stay under PanelHost / Content children.
+	self:Stroke(frame, { thick = 3, levelDelta = 0 })
 
 	if frame.TabBar then
 		self:PaintWash(frame.TabBar, ns.ink.COLOR.wash)
-		self:Stroke(frame.TabBar, { thick = 2, levelDelta = 5 })
+		self:Stroke(frame.TabBar, { thick = 2, levelDelta = 0 })
 	end
 	if frame.ChromeBar then
 		self:PaintWash(frame.ChromeBar, { 0.12, 0.11, 0.09, 0.9 })
 	end
+	-- Clear any prior Content/PanelHost wash or stroke from earlier builds.
 	if frame.Content then
-		self:PaintWash(frame.Content, ns.ink.COLOR.well)
-		self:Stroke(frame.Content, { thick = 2, levelDelta = 3 })
+		self:PaintWash(frame.Content, { 0, 0, 0, 0 })
+		if frame.Content.FightClubInkStroke then
+			frame.Content.FightClubInkStroke:Hide()
+		end
 	end
 	if frame.PanelHost then
-		-- PanelHost sits on Content; light wash only if no children cover it.
 		self:PaintWash(frame.PanelHost, { 0, 0, 0, 0 })
+		if frame.PanelHost.FightClubInkStroke then
+			frame.PanelHost.FightClubInkStroke:Hide()
+		end
 	end
 end
 
