@@ -27,6 +27,7 @@ core\main.lua
 core\slash.lua
 
 collection\typeChart.lua
+collection\speciesInfo.lua
 collection\petInfo.lua
 collection\roster.lua
 collection\sort.lua

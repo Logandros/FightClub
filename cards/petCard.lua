@@ -276,8 +276,14 @@ function ns.petCard:Create()
 
 	frame.Flags = frame:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
 	frame.Flags:SetPoint("TOPLEFT", frame.Level, "BOTTOMLEFT", 0, -6)
-	frame.Flags:SetPoint("RIGHT", -16, 0)
 	frame.Flags:SetJustifyH("LEFT")
+
+	-- Same row as Flags: expansion name right-aligned (omit when unknown).
+	frame.Expansion = frame:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+	frame.Expansion:SetPoint("RIGHT", -16, 0)
+	frame.Expansion:SetPoint("TOP", frame.Flags, "TOP", 0, 0)
+	frame.Expansion:SetJustifyH("RIGHT")
+	frame.Flags:SetPoint("RIGHT", frame.Expansion, "LEFT", -8, 0)
 
 	-- Model stage (right of stats) — fills the empty visual mass Rematch uses.
 	frame.ModelStage = CreateFrame("Frame", nil, frame, "BackdropTemplate")
@@ -636,6 +642,21 @@ function ns.petCard:Update(petKey)
 		flagBits[#flagBits + 1] = "Wild"
 	end
 	frame.Flags:SetText(table.concat(flagBits, "  ·  "))
+
+	local expansionName = info.expansionName
+	if expansionName and expansionName ~= "" then
+		frame.Expansion:SetText(expansionName)
+		frame.Expansion:Show()
+		frame.Flags:ClearAllPoints()
+		frame.Flags:SetPoint("TOPLEFT", frame.Level, "BOTTOMLEFT", 0, -6)
+		frame.Flags:SetPoint("RIGHT", frame.Expansion, "LEFT", -8, 0)
+	else
+		frame.Expansion:SetText("")
+		frame.Expansion:Hide()
+		frame.Flags:ClearAllPoints()
+		frame.Flags:SetPoint("TOPLEFT", frame.Level, "BOTTOMLEFT", 0, -6)
+		frame.Flags:SetPoint("RIGHT", -16, 0)
+	end
 
 	if info.isOwned then
 		frame.Level:SetText(format("Level %d", info.level or 1))

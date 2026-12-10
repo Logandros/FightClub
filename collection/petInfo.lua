@@ -290,6 +290,13 @@ function ns.petInfo:Get(petKey)
 	info.strongFamily = ns.typeChart:GetStrongVsFamily(info.petType)
 	info.toughFamily = ns.typeChart:GetToughVsFamily(info.petType)
 	info.qualityR, info.qualityG, info.qualityB = qualityColor(info.quality)
+	if ns.speciesInfo and info.speciesID then
+		info.expansionID = ns.speciesInfo:GetExpansion(info.speciesID)
+		info.expansionName = info.expansionID ~= nil and _G["EXPANSION_NAME" .. info.expansionID] or nil
+	else
+		info.expansionID = nil
+		info.expansionName = nil
+	end
 	fillAbilities(info, info.speciesID)
 	fillBreed(info)
 	return info
