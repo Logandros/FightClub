@@ -17,9 +17,9 @@ local PANE_GAP = 4
 -- Blizzard-style loadout plates (icon/HP/XP/abilities/model); Target chrome stays above.
 local SLOT_HEIGHT = 104
 local SLOT_ICON = 36
+-- LOCKED (Vito): team slot 3D size + cam (Target host/cam separate).
 local SLOT_MODEL = 80
 local SLOT_ABILITY = 22
--- Team slot cam closer than Target (Target keeps default 2.0 via npcModel).
 local SLOT_MODEL_CAM = 1.0
 -- Smaller Target model so all 3 team slots fit (proportional Target vs Team).
 local MODEL_HEIGHT = 72
