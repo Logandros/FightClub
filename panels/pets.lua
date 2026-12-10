@@ -1045,15 +1045,38 @@ function panel:UpdateTeamPane()
 			end
 		end
 
+		local function styleTeamSlotBreed(breedName)
+			local fs = slot.Breed
+			if not fs then
+				return
+			end
+			if not slot.FightClubTeamBreedStyled then
+				local font = fs:GetFont()
+				if font then
+					fs:SetFont(font, 10, "OUTLINE")
+				end
+				fs:SetTextColor(0.94, 0.84, 0.55)
+				fs:SetJustifyH("RIGHT")
+				fs:SetDrawLayer("OVERLAY", 6)
+				slot.FightClubTeamBreedStyled = true
+			end
+			-- Top-right of the slot (over model corner). Overlay only — no layout shift.
+			fs:ClearAllPoints()
+			fs:SetPoint("TOPRIGHT", slot, "TOPRIGHT", -4, -4)
+			if breedName and breedName ~= "" then
+				fs:SetText(breedName)
+				fs:Show()
+			else
+				fs:SetText("")
+				fs:Hide()
+			end
+		end
+
 		local function clearFamilyMark()
 			if slot.TypeDecal then
 				slot.TypeDecal:Hide()
 			end
-			if ns.ink and ns.ink.StyleBreedOnEmblem then
-				ns.ink:StyleBreedOnEmblem(slot, nil)
-			elseif slot.Breed then
-				slot.Breed:Hide()
-			end
+			styleTeamSlotBreed(nil)
 		end
 
 		local function setFamilyMark(info)
@@ -1070,13 +1093,7 @@ function panel:UpdateTeamPane()
 			else
 				slot.TypeDecal:Hide()
 			end
-			if ns.ink and ns.ink.StyleBreedOnEmblem then
-				ns.ink:StyleBreedOnEmblem(slot, info.breedName)
-			end
-			-- Keep breed with the quiet watermark under the 3D model (not over it).
-			if slot.Breed then
-				slot.Breed:SetDrawLayer("ARTWORK", 1)
-			end
+			styleTeamSlotBreed(info.breedName)
 		end
 
 		local special = ns.tags and ns.tags.IsSpecial and select(1, ns.tags:IsSpecial(displayID))
