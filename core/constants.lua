@@ -14,9 +14,9 @@ ns.constants = {
 
 	DEFAULT_PANEL = "pets",
 
-	-- Pets three panes @ 300 each + 2×4 gutters; Content = FRAME_WIDTH−16.
-	-- Frame = 16 + 3*300 + 2*4.
-	FRAME_WIDTH = 924,
+	-- Pets three panes @ 290 each + 2×4 gutters; Content = FRAME_WIDTH−16.
+	-- Frame = 16 + 3*290 + 2*4.
+	FRAME_WIDTH = 894,
 	FRAME_HEIGHT = 580,
 	FRAME_MINIMIZED_HEIGHT = 58,
 	DEFAULT_SCALE = 1,
