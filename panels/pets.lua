@@ -733,14 +733,9 @@ function panel:LayoutRows()
 	end
 
 	local height = math.max(0, math.floor((viewport:GetHeight() or 0) + 0.5))
-	local scrap = height % ROW_HEIGHT
-	-- After FRAME_HEIGHT grow, nudge journal once so scrap becomes a full row (0 remainder).
-	if scrap > 0 and ns.journal and ns.journal.NudgeHeightForListScrap then
-		ns.journal:NudgeHeightForListScrap(ROW_HEIGHT - scrap)
-		height = math.max(0, math.floor((viewport:GetHeight() or 0) + 0.5))
-	end
 	local numVisible = math.max(1, math.floor(height / ROW_HEIGHT))
-	-- Keep rows flush to the top; scrap should be ~0 after height nudge.
+	-- Flush to top; leftover < one row stays as a thin bottom edge (do not
+	-- scrap-nudge FRAME/CJ — that overshot Pets by a second row).
 	frame.listTopOffset = 0
 	frame.numVisible = numVisible
 

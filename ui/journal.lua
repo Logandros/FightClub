@@ -10,7 +10,6 @@ local setupDone = false
 -- CollectionsJournal stock size before Fight Club widens/tallens for three panes.
 local collectionsOrigWidth
 local collectionsOrigHeight
-local listScrapNudgeApplied
 
 function journal:EnsureWideCollections()
 	self:EnsureCollectionsSize()
@@ -33,26 +32,12 @@ function journal:EnsureCollectionsSize()
 		CollectionsJournal:SetWidth(wantW)
 	end
 	-- Embed uses TOPLEFT y=+5 / BOTTOMRIGHT y=-5 → FC height = CJ height + 10.
+	-- Keep CJ at FRAME_HEIGHT−10 only (no scrap nudge — that gave Pets +2 rows).
 	local wantH = (C.FRAME_HEIGHT or 624) - 10
-	if (CollectionsJournal:GetHeight() or 0) + 0.5 < wantH then
+	local curH = CollectionsJournal:GetHeight() or 0
+	if math.abs(curH - wantH) > 0.5 then
 		CollectionsJournal:SetHeight(wantH)
 	end
-end
-
--- One-shot: grow CJ by (44−scrap) so list viewports land on a whole row (kills bottom scrap).
-function journal:NudgeHeightForListScrap(extra)
-	if not CollectionsJournal or listScrapNudgeApplied then
-		return
-	end
-	extra = math.floor(tonumber(extra) or 0)
-	if extra <= 0 or extra >= 44 then
-		return
-	end
-	listScrapNudgeApplied = true
-	if not collectionsOrigHeight then
-		collectionsOrigHeight = CollectionsJournal:GetHeight() or 0
-	end
-	CollectionsJournal:SetHeight((CollectionsJournal:GetHeight() or 0) + extra)
 end
 
 function journal:RestoreCollectionsWidth()
@@ -69,7 +54,6 @@ function journal:RestoreCollectionsSize()
 	if collectionsOrigHeight and collectionsOrigHeight > 0 then
 		CollectionsJournal:SetHeight(collectionsOrigHeight)
 	end
-	listScrapNudgeApplied = false
 end
 
 local function setCollectionsBackdropHidden(hidden)
