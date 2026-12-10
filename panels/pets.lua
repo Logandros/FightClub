@@ -501,6 +501,12 @@ local function createTeamSlot(parent, slotIndex)
 	slot.HealthBar:SetPoint("TOPLEFT", slot.Heart, "BOTTOMLEFT", 0, -2)
 	slot.HealthBar:SetPoint("RIGHT", slot.Model, "LEFT", -4, 0)
 	slot.HealthBar:Hide()
+	slot.HealthBar:SetScript("OnSizeChanged", function(self)
+		layoutBarFill(self, self._ratio)
+		if slot.AbilityRow and slot.AbilityRow:IsShown() then
+			layoutAbilityRow(slot)
+		end
+	end)
 
 	slot.XPBar = createLoadoutBar(slot, 0.25, 0.55, 0.95)
 	slot.XPBar:SetPoint("TOPLEFT", slot.HealthBar, "BOTTOMLEFT", 0, -2)
