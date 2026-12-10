@@ -10,7 +10,9 @@ local ICON_PAD = 2
 local BACK_LEFT = ICON_SIZE + ICON_PAD + 3
 local HEADER_HEIGHT = 52
 local LIST_EDGE_PAD = 2
-local PANE_GAP = 4 -- gutters between Pets | Team | Queue (equal columns)
+-- Keep Pets list at its pre-equalize width; Team + Queue match that (don't shrink left).
+local PANE_WIDTH = 406
+local PANE_GAP = 4
 local SLOT_HEIGHT = 72
 local MODEL_HEIGHT = 120
 local C = ns.constants
@@ -929,54 +931,40 @@ function panel:Setup(frame)
 	count:SetText("Loading pets...")
 	frame.CountLabel = count
 
-	-- Three equal panes: Pets list | Current Team | Queue.
+	-- Three panes at Pets-list width: Pets | Current Team | Queue (frame widened to fit).
 	local body = CreateFrame("Frame", nil, frame)
 	body:SetPoint("TOPLEFT", top, "BOTTOMLEFT", 0, 0)
 	body:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
 	frame.BodyPane = body
 
 	local listHolder = ns.panelSurface:Create(body)
+	listHolder:SetPoint("TOPLEFT", 0, 0)
+	listHolder:SetPoint("BOTTOMLEFT", 0, 0)
+	listHolder:SetWidth(PANE_WIDTH)
 	if listHolder.SetClipsChildren then
 		listHolder:SetClipsChildren(true)
 	end
 	frame.ListHolder = listHolder
 
 	local teamPane = ns.panelSurface:Create(body)
+	teamPane:SetPoint("TOPLEFT", listHolder, "TOPRIGHT", PANE_GAP, 0)
+	teamPane:SetPoint("BOTTOMLEFT", listHolder, "BOTTOMRIGHT", PANE_GAP, 0)
+	teamPane:SetWidth(PANE_WIDTH)
 	if teamPane.SetClipsChildren then
 		teamPane:SetClipsChildren(true)
 	end
 	frame.TeamPane = teamPane
 
 	local queuePane = ns.panelSurface:Create(body)
+	queuePane:SetPoint("TOPLEFT", teamPane, "TOPRIGHT", PANE_GAP, 0)
+	queuePane:SetPoint("BOTTOMLEFT", teamPane, "BOTTOMRIGHT", PANE_GAP, 0)
+	queuePane:SetWidth(PANE_WIDTH)
 	if queuePane.SetClipsChildren then
 		queuePane:SetClipsChildren(true)
 	end
 	frame.QueuePane = queuePane
 
-	local function layoutEqualPanes()
-		local width = body:GetWidth() or 0
-		if width <= 0 then
-			return
-		end
-		-- Three equal columns; Pets list absorbs 0–2px leftover from floor().
-		local col = math.max(160, math.floor((width - PANE_GAP * 2) / 3))
-		queuePane:ClearAllPoints()
-		queuePane:SetPoint("TOPRIGHT", 0, 0)
-		queuePane:SetPoint("BOTTOMRIGHT", 0, 0)
-		queuePane:SetWidth(col)
-
-		teamPane:ClearAllPoints()
-		teamPane:SetPoint("TOPRIGHT", queuePane, "TOPLEFT", -PANE_GAP, 0)
-		teamPane:SetPoint("BOTTOMRIGHT", queuePane, "BOTTOMLEFT", -PANE_GAP, 0)
-		teamPane:SetWidth(col)
-
-		listHolder:ClearAllPoints()
-		listHolder:SetPoint("TOPLEFT", 0, 0)
-		listHolder:SetPoint("BOTTOMLEFT", 0, 0)
-		listHolder:SetPoint("RIGHT", teamPane, "LEFT", -PANE_GAP, 0)
-	end
 	body:SetScript("OnSizeChanged", function()
-		layoutEqualPanes()
 		if ns.panels.queue and ns.panels.queue.RefreshSidePane then
 			ns.panels.queue:RefreshSidePane()
 		end
@@ -984,7 +972,6 @@ function panel:Setup(frame)
 			panel:LayoutRows()
 		end
 	end)
-	layoutEqualPanes()
 
 	-- Top: Target title + Random Team / Load tucked in the top-right (no full-width button row).
 	local randomBtn = CreateFrame("Button", nil, teamPane, "UIPanelButtonTemplate")

@@ -14,8 +14,10 @@ ns.constants = {
 
 	DEFAULT_PANEL = "pets",
 
-	-- Wide enough for Pets three equal panes: list | current team | queue.
-	FRAME_WIDTH = 1200,
+	-- Pets three panes at equal width: each matches the Pets-list width from the
+	-- prior 860 layout (content = width-16; list was content-210-220-8 = 406).
+	-- Frame = 16 + 3*406 + 2*4 gaps.
+	FRAME_WIDTH = 1242,
 	FRAME_HEIGHT = 580,
 	FRAME_MINIMIZED_HEIGHT = 58,
 	DEFAULT_SCALE = 1,
