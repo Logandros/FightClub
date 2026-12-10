@@ -404,7 +404,7 @@ function chrome:RefreshSafariShine(teamID)
 end
 
 -- Bump when Safari overlay layout changes so /reload rebuilds mid-session frames.
-local SAFARI_VISUAL_VER = 3
+local SAFARI_VISUAL_VER = 4
 
 local function ensureSafariVisuals(btn)
 	if not btn then
@@ -421,7 +421,8 @@ local function ensureSafariVisuals(btn)
 	if btn.PulseGlow then
 		btn.PulseGlow:Hide()
 	end
-	if btn.RemoveArrow then
+	-- Old RemoveArrow was a Texture (collapse button → red square); hide any leftover.
+	if btn.RemoveArrow and btn.RemoveArrow.Hide then
 		btn.RemoveArrow:Hide()
 	end
 	if btn.RemoveArrowBg then
@@ -468,14 +469,25 @@ local function ensureSafariVisuals(btn)
 		btn.PulseAnim = ag
 	end
 
-	-- Wearing: small transparent red down-arrow centered on the hat (no black badge).
-	local arrow = btn.RemoveArrow or btn:CreateTexture(nil, "OVERLAY", nil, 6)
+	-- Wearing: real down-chevron FontString (~45% of icon), red semi-transparent, centered.
+	-- ASCII "v" + OUTLINE — Friz often lacks ▼ and collapse-button textures read as squares.
+	local iconW = (btn.Icon and btn.Icon:GetWidth()) or (btn:GetWidth()) or 28
+	local fontSize = math.max(12, math.floor(iconW * 0.48))
+	local arrow = btn.RemoveArrowFS
+	if not arrow then
+		arrow = btn:CreateFontString(nil, "OVERLAY")
+		btn.RemoveArrowFS = arrow
+	end
+	local fontPath = (GameFontNormalLarge and GameFontNormalLarge:GetFont()) or (GameFontNormal and GameFontNormal:GetFont())
+	if fontPath then
+		arrow:SetFont(fontPath, fontSize, "OUTLINE")
+	else
+		arrow:SetFontObject(GameFontNormalLarge)
+	end
 	arrow:ClearAllPoints()
-	arrow:SetSize(16, 16)
-	arrow:SetPoint("CENTER", btn.Icon, "CENTER", 0, 0)
-	arrow:SetTexture("Interface\\Buttons\\UI-Panel-CollapseButton-Up")
-	arrow:SetVertexColor(1, 0.22, 0.18, 0.9)
-	arrow:SetAlpha(0.88)
+	arrow:SetPoint("CENTER", btn.Icon, "CENTER", 0, -1)
+	arrow:SetText("v")
+	arrow:SetTextColor(1, 0.22, 0.18, 0.85)
 	arrow:Hide()
 	btn.RemoveArrow = arrow
 end
