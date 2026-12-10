@@ -868,6 +868,33 @@ local function isPublicString(value)
 	return type(value) == "string" and value ~= ""
 end
 
+local function resolveTargetPetKey(speciesID, npcID)
+	local function keyForSpecies(sid)
+		if not sid or sid <= 0 then
+			return nil, nil
+		end
+		local owned = ns.roster and ns.roster.GetSpeciesPetIDs and ns.roster:GetSpeciesPetIDs(sid)
+		if owned and owned[1] then
+			local info = ns.petInfo:Get(owned[1])
+			return owned[1], info and info.petType or nil
+		end
+		local info = ns.petInfo:Get(sid)
+		return sid, info and info.petType or nil
+	end
+
+	if speciesID then
+		return keyForSpecies(speciesID)
+	end
+	if npcID and ns.notableData and ns.notableData.GetPets then
+		local pets = ns.notableData:GetPets(npcID) or {}
+		local display = pets[1] and ns.notableData:GetEnemyDisplay(pets[1])
+		if display and display.speciesID then
+			return keyForSpecies(display.speciesID)
+		end
+	end
+	return nil, nil
+end
+
 function panel:UpdateTargetPane()
 	local frame = self.frame
 	if not frame or not frame.TargetName then
@@ -927,6 +954,17 @@ function panel:UpdateTargetPane()
 		frame.TargetTitle:SetPoint("RIGHT", titleRight, "LEFT", -8, 0)
 	end
 	frame._targetNpcID = npcID
+
+	-- Quiet family wash (A) on Target area; None → clear.
+	local petKey, petType = resolveTargetPetKey(speciesID, npcID)
+	frame._targetPetKey = petKey
+	frame._targetSpeciesID = speciesID
+	if frame.TargetHost and ns.ink and ns.ink.ApplyTeamSlotWash then
+		ns.ink:ApplyTeamSlotWash(frame.TargetHost, petType)
+	end
+	if not petKey and ns.petCard and ns.petCard.HideFromTarget then
+		ns.petCard:HideFromTarget()
+	end
 
 	-- 3D model only for pet-battle trainers / wild battle pets.
 	if frame.TargetModel and ns.npcModel then
@@ -1418,14 +1456,69 @@ function panel:Setup(frame)
 	modelHost:SetPoint("TOPRIGHT", teamPane, "TOPRIGHT", -8, 0)
 	frame.ModelHost = modelHost
 
+	-- Target chrome host: quiet family wash (A) behind name + model only.
+	local targetHost = CreateFrame("Frame", nil, teamPane)
+	targetHost:SetPoint("TOPLEFT", 4, -4)
+	targetHost:SetPoint("TOPRIGHT", -4, -4)
+	targetHost:SetPoint("BOTTOMLEFT", modelHost, "BOTTOMLEFT", -2, -4)
+	targetHost:SetPoint("BOTTOMRIGHT", modelHost, "BOTTOMRIGHT", 2, -4)
+	targetHost:SetFrameLevel(math.max(1, (teamPane:GetFrameLevel() or 1)))
+	frame.TargetHost = targetHost
+	if ns.ink and ns.ink.ApplyTeamSlotWash then
+		ns.ink:ApplyTeamSlotWash(targetHost, nil)
+	end
+
+	-- Hover hit over name + model (not Load / Random Team). Model stays above for drag-rotate.
+	local targetHit = CreateFrame("Button", nil, teamPane)
+	targetHit:SetPoint("TOPLEFT", targetName, "TOPLEFT", -6, 10)
+	targetHit:SetPoint("TOPRIGHT", modelHost, "TOPRIGHT", 4, 10)
+	targetHit:SetPoint("BOTTOMLEFT", modelHost, "BOTTOMLEFT", -2, -2)
+	targetHit:SetPoint("BOTTOMRIGHT", modelHost, "BOTTOMRIGHT", 4, -2)
+	targetHit:SetFrameLevel((teamPane:GetFrameLevel() or 1) + 2)
+	targetHit:EnableMouse(true)
+	frame.TargetHit = targetHit
+
+	local function enterTargetHover()
+		frame._targetHovering = true
+		frame._targetHoverGen = (frame._targetHoverGen or 0) + 1
+		local key = frame._targetPetKey
+		if key and ns.petCard and ns.petCard.ShowFromTarget then
+			ns.petCard:ShowFromTarget(key)
+		end
+	end
+
+	local function leaveTargetHover()
+		frame._targetHovering = false
+		local gen = (frame._targetHoverGen or 0) + 1
+		frame._targetHoverGen = gen
+		C_Timer.After(0.08, function()
+			if frame._targetHoverGen == gen and not frame._targetHovering and ns.petCard and ns.petCard.HideFromTarget then
+				ns.petCard:HideFromTarget()
+			end
+		end)
+	end
+
+	targetHit:SetScript("OnEnter", enterTargetHover)
+	targetHit:SetScript("OnLeave", leaveTargetHover)
+
 	local targetModel = CreateFrame("PlayerModel", nil, modelHost)
 	targetModel:SetAllPoints()
-	targetModel:SetFrameLevel(teamPane:GetFrameLevel() + 1)
+	targetModel:SetFrameLevel(targetHit:GetFrameLevel() + 2)
 	targetModel:Hide()
 	if ns.npcModel then
 		ns.npcModel:AttachDragRotate(targetModel)
 	end
+	targetModel:HookScript("OnEnter", enterTargetHover)
+	targetModel:HookScript("OnLeave", leaveTargetHover)
 	frame.TargetModel = targetModel
+
+	-- Keep Load / Random above the Target hit so clicks still work.
+	if frame.RandomTeamButton then
+		frame.RandomTeamButton:SetFrameLevel(targetHit:GetFrameLevel() + 3)
+	end
+	if frame.LoadTargetButton then
+		frame.LoadTargetButton:SetFrameLevel(targetHit:GetFrameLevel() + 3)
+	end
 
 	-- Keep Current Team parked under the model host (not stretched across leftover height).
 	teamTitle:ClearAllPoints()

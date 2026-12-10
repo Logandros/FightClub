@@ -836,6 +836,7 @@ function ns.petCard:Update(petKey)
 end
 
 function ns.petCard:Show(petKey)
+	self._shownFromTarget = false
 	self:Create()
 	local frame = self.frame
 	if frame:GetParent() ~= FightClubFrame and FightClubFrame then
@@ -848,7 +849,25 @@ function ns.petCard:Show(petKey)
 	frame:Raise()
 end
 
+-- Target-pane hover: same floating card, but leave must not clear Pets list selection.
+function ns.petCard:ShowFromTarget(petKey)
+	self:Show(petKey)
+	self._shownFromTarget = true
+end
+
+function ns.petCard:HideFromTarget()
+	if not self._shownFromTarget then
+		return
+	end
+	self._shownFromTarget = false
+	if self.frame then
+		self.frame:Hide()
+	end
+	ns.abilityTooltip:Hide()
+end
+
 function ns.petCard:Hide()
+	self._shownFromTarget = false
 	ns.notes:Hide()
 	if self.frame then
 		self.frame:Hide()
