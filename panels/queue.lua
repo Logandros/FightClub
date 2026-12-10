@@ -380,56 +380,60 @@ function panel:AttachSidePane(parent)
 	if not parent then
 		return
 	end
-	if self.sideRoot and self.sideRoot:GetParent() == parent then
+	if self.sidePane then
+		self.sidePane:SetParent(parent)
+		self.sidePane:ClearAllPoints()
+		self.sidePane:SetAllPoints(parent)
 		self:RefreshSidePane()
-		return
+		return self.sidePane
 	end
 
-	local root = CreateFrame("Frame", nil, parent)
-	root:SetAllPoints()
-	self.sideRoot = root
+	local pane = CreateFrame("Frame", nil, parent)
+	pane:SetAllPoints(parent)
+	self.sidePane = pane
+	self.sideOffset = 0
 
-	local top = CreateFrame("Frame", nil, root)
-	top:SetPoint("TOPLEFT", 4, -4)
-	top:SetPoint("TOPRIGHT", -4, -4)
-	top:SetHeight(28)
+	local title = pane:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+	title:SetPoint("TOPLEFT", 8, -8)
+	title:SetText("Queue")
+	title:SetTextColor(0.91, 0.78, 0.47)
+	self.sideTitle = title
 
-	local queueBtn = CreateFrame("Button", nil, top)
-	queueBtn:SetSize(72, 24)
-	queueBtn:SetPoint("LEFT", 0, 0)
-	queueBtn:SetText("Queue")
-	queueBtn:SetNormalFontObject("GameFontNormalSmall")
-	queueBtn:SetHighlightFontObject("GameFontHighlightSmall")
-	queueBtn:SetScript("OnClick", function(btn)
+	local menuBtn = CreateFrame("Button", nil, pane, "UIPanelButtonTemplate")
+	menuBtn:SetSize(56, 18)
+	menuBtn:SetPoint("TOPRIGHT", -8, -6)
+	menuBtn:SetText("Menu")
+	menuBtn:SetScript("OnClick", function(btn)
 		panel:OpenQueueMenu(btn)
 	end)
-	ns.ink:StylePill(queueBtn, { padX = 10, height = 22 })
-	self.sideQueueBtn = queueBtn
+	if ns.ink and ns.ink.StylePillTab then
+		ns.ink:StylePillTab(menuBtn, false)
+	end
+	self.sideMenu = menuBtn
 
-	local status = top:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-	status:SetPoint("LEFT", queueBtn, "RIGHT", 8, 0)
-	status:SetPoint("RIGHT", top, "RIGHT", -4, 0)
+	local status = pane:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+	status:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -2)
+	status:SetPoint("RIGHT", menuBtn, "LEFT", -6, 0)
 	status:SetJustifyH("LEFT")
 	status:SetWordWrap(false)
 	self.sideStatus = status
 
-	local list = CreateFrame("Frame", nil, root)
-	list:SetPoint("TOPLEFT", top, "BOTTOMLEFT", 0, -4)
-	list:SetPoint("BOTTOMRIGHT", root, "BOTTOMRIGHT", -4, 4)
+	local list = CreateFrame("Frame", nil, pane)
+	list:SetPoint("TOPLEFT", 4, -36)
+	list:SetPoint("BOTTOMRIGHT", -4, 4)
+	if list.SetClipsChildren then
+		list:SetClipsChildren(true)
+	end
 	list.buttons = {}
 	self.sideList = list
 
-	local scroll = CreateFrame("Slider", nil, list, "BackdropTemplate")
-	scroll:SetPoint("TOPRIGHT", 0, -2)
-	scroll:SetPoint("BOTTOMRIGHT", 0, 2)
-	scroll:SetWidth(12)
-	scroll:SetOrientation("VERTICAL")
-	scroll:SetThumbTexture("Interface\\Buttons\\UI-ScrollBar-Knob")
-	scroll:SetMinMaxValues(0, 0)
-	scroll:SetValueStep(1)
-	scroll:SetObeyStepOnDrag(true)
-	scroll:Hide()
-	scroll:SetScript("OnValueChanged", function(_, value)
+	list.Scroll = ns.panelSurface:CreateSlimScrollBar(list, 12)
+	list.Scroll:SetPoint("TOPRIGHT", -2, -2)
+	list.Scroll:SetPoint("BOTTOMRIGHT", -2, 2)
+	list.Scroll:SetMinMaxValues(0, 0)
+	list.Scroll:SetValueStep(1)
+	list.Scroll:SetObeyStepOnDrag(true)
+	list.Scroll:SetScript("OnValueChanged", function(_, value)
 		panel.sideOffset = math.floor(value + 0.5)
 		panel:UpdateSideList()
 	end)
@@ -444,26 +448,29 @@ function panel:AttachSidePane(parent)
 		end
 		panel:UpdateSideList()
 	end)
-	list.Scroll = scroll
-	self.sideOffset = 0
+	list:SetScript("OnSizeChanged", function()
+		panel:LayoutSideList()
+		panel:UpdateSideList()
+	end)
 
 	if not self._sideEvents then
 		self._sideEvents = true
-		ns.events:Register("PET_JOURNAL_LIST_UPDATE", function()
+		ns.events:Register(panel, "PET_JOURNAL_LIST_UPDATE", function()
 			panel:RefreshSidePane()
 		end)
-		ns.events:Register("FIGHTCLUB_QUEUE_CHANGED", function()
+		ns.events:Register(panel, "FIGHTCLUB_QUEUE_CHANGED", function()
 			panel:RefreshSidePane()
 		end)
-		ns.events:Register("FIGHTCLUB_SETTINGS_CHANGED", function()
+		ns.events:Register(panel, "FIGHTCLUB_SETTINGS_CHANGED", function()
 			panel:RefreshSidePane()
 		end)
-		ns.events:Register("FIGHTCLUB_TEAMS_CHANGED", function()
+		ns.events:Register(panel, "FIGHTCLUB_TEAMS_CHANGED", function()
 			panel:RefreshSidePane()
 		end)
 	end
 
 	self:RefreshSidePane()
+	return pane
 end
 
 function panel:LayoutSideList()

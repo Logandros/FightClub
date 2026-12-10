@@ -1087,7 +1087,10 @@ function panel:Setup(frame)
 	end
 
 	if ns.panels.queue and ns.panels.queue.AttachSidePane then
-		ns.panels.queue:AttachSidePane(queuePane)
+		local ok, err = pcall(ns.panels.queue.AttachSidePane, ns.panels.queue, queuePane)
+		if not ok then
+			print((ns.constants and ns.constants.CHAT_PREFIX or "Fight Club") .. " queue side pane error:", err)
+		end
 	end
 
 	local viewport = CreateFrame("Frame", nil, listHolder)
