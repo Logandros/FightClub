@@ -502,6 +502,42 @@ function ns.ink:SetExpandDisc(button, expanded, show)
 	button.ExpandGlyph:Show()
 end
 
+-- Breed overlay A: gold/cream text + hard black outline on the species emblem
+-- (not a dark pill). Anchors to TypeDecal when present.
+function ns.ink:StyleBreedOnEmblem(button, breedName)
+	if not button then
+		return
+	end
+	local fs = button.Breed
+	if not fs then
+		return
+	end
+	if not button.FightClubBreedStyled then
+		local font = fs:GetFont()
+		if font then
+			fs:SetFont(font, 10, "OUTLINE")
+		end
+		-- #f0d58c cream-gold from breed mock A.
+		fs:SetTextColor(0.94, 0.84, 0.55)
+		fs:SetJustifyH("RIGHT")
+		fs:SetDrawLayer("OVERLAY", 5)
+		button.FightClubBreedStyled = true
+	end
+	fs:ClearAllPoints()
+	if button.TypeDecal then
+		fs:SetPoint("BOTTOMRIGHT", button.TypeDecal, "BOTTOMRIGHT", 1, -1)
+	else
+		fs:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -4, 4)
+	end
+	if breedName and breedName ~= "" then
+		fs:SetText(breedName)
+		fs:Show()
+	else
+		fs:SetText("")
+		fs:Hide()
+	end
+end
+
 -- Ink sketched checkbox: gold rim + dark well; gold fill when checked.
 function ns.ink:StyleMenuCheck(button, checked)
 	if not button then

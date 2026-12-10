@@ -129,10 +129,9 @@ local function createRow(parent)
 		button.Name:SetFont(font, 12, flags)
 	end
 
-	button.Breed = button:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-	button.Breed:SetPoint("BOTTOMRIGHT", -6, 6)
-	button.Breed:SetJustifyH("RIGHT")
-	button.Breed:SetTextColor(0.8, 0.8, 0.8)
+	-- Breed sits on the species emblem (overlay A: outlined gold) — styled in fillRow.
+	button.Breed = button:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	button.Breed:Hide()
 
 	button.Favorite = button:CreateTexture(nil, "OVERLAY")
 	button.Favorite:SetSize(20, 20)
@@ -180,7 +179,7 @@ local function fillRow(button, petKey, index)
 		button.Icon:SetTexture(nil)
 		button.Border:SetVertexColor(0.5, 0.5, 0.5)
 		button.TypeDecal:Hide()
-		button.Breed:Hide()
+		ns.ink:StyleBreedOnEmblem(button, nil)
 		ns.ink:ShowRoundLevelBadge(button, nil, false)
 		ns.ink:ApplySpeciesGlow(button, nil)
 		ns.ink:ApplyFamilyRowWash(button, nil)
@@ -224,16 +223,9 @@ local function fillRow(button, petKey, index)
 	end
 
 	button.Name:SetText(info.name)
-	local breedWidth = 0
-	if info.breedName then
-		button.Breed:SetText(info.breedName)
-		button.Breed:Show()
-		breedWidth = 32
-	else
-		button.Breed:SetText("")
-		button.Breed:Hide()
-	end
-	button.Name:SetPoint("RIGHT", -(4 + breedWidth), 0)
+	-- Breed overlays the emblem; name only needs room for TypeDecal.
+	button.Name:SetPoint("RIGHT", -44, 0)
+	ns.ink:StyleBreedOnEmblem(button, info.breedName)
 
 	if not info.isOwned then
 		button.Name:SetTextColor(0.55, 0.55, 0.55)

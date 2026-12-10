@@ -67,10 +67,9 @@ local function createQueueRow(parent)
 		button.Name:SetFont(font, 12, flags)
 	end
 
-	button.Breed = button:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-	button.Breed:SetPoint("BOTTOMRIGHT", -6, 6)
-	button.Breed:SetJustifyH("RIGHT")
-	button.Breed:SetTextColor(0.8, 0.8, 0.8)
+	-- Breed sits on the species emblem (overlay A: outlined gold) — styled in fillQueueRow.
+	button.Breed = button:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	button.Breed:Hide()
 
 	button.Favorite = button:CreateTexture(nil, "OVERLAY")
 	button.Favorite:SetSize(20, 20)
@@ -160,16 +159,8 @@ local function fillQueueRow(button, petID, selected)
 	end
 
 	button.Name:SetText((info and info.name) or petID)
-	local breedWidth = 0
-	if info and info.breedName then
-		button.Breed:SetText(info.breedName)
-		button.Breed:Show()
-		breedWidth = 32
-	else
-		button.Breed:SetText("")
-		button.Breed:Hide()
-	end
-	button.Name:SetPoint("RIGHT", -(4 + breedWidth), 0)
+	button.Name:SetPoint("RIGHT", -44, 0)
+	ns.ink:StyleBreedOnEmblem(button, info and info.breedName or nil)
 
 	-- Blizzard Pet Journal uses GameFontNormal gold for names; rarity stays on the icon border.
 	if dead then
