@@ -10,7 +10,8 @@ local ICON_PAD = 2
 local BACK_LEFT = ICON_SIZE + ICON_PAD + 3
 local HEADER_HEIGHT = 52
 local LIST_EDGE_PAD = 2
-local TEAM_PANE_WIDTH = 228
+local TEAM_PANE_WIDTH = 210
+local QUEUE_PANE_WIDTH = 220
 local SLOT_HEIGHT = 72
 local MODEL_HEIGHT = 120
 local C = ns.constants
@@ -929,15 +930,24 @@ function panel:Setup(frame)
 	count:SetText("Loading pets...")
 	frame.CountLabel = count
 
-	-- Split body: list left, current team right.
+	-- Three panes: Pets list | Current Team | Queue (mock: left → right).
 	local body = CreateFrame("Frame", nil, frame)
 	body:SetPoint("TOPLEFT", top, "BOTTOMLEFT", 0, 0)
 	body:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
 	frame.BodyPane = body
 
+	local queuePane = ns.panelSurface:Create(body)
+	queuePane:SetPoint("TOPRIGHT", 0, 0)
+	queuePane:SetPoint("BOTTOMRIGHT", 0, 0)
+	queuePane:SetWidth(QUEUE_PANE_WIDTH)
+	if queuePane.SetClipsChildren then
+		queuePane:SetClipsChildren(true)
+	end
+	frame.QueuePane = queuePane
+
 	local teamPane = ns.panelSurface:Create(body)
-	teamPane:SetPoint("TOPRIGHT", 0, 0)
-	teamPane:SetPoint("BOTTOMRIGHT", 0, 0)
+	teamPane:SetPoint("TOPRIGHT", queuePane, "TOPLEFT", -4, 0)
+	teamPane:SetPoint("BOTTOMRIGHT", queuePane, "BOTTOMLEFT", -4, 0)
 	teamPane:SetWidth(TEAM_PANE_WIDTH)
 	if teamPane.SetClipsChildren then
 		teamPane:SetClipsChildren(true)
@@ -1066,6 +1076,10 @@ function panel:Setup(frame)
 	end
 	frame.ListHolder = listHolder
 
+	if ns.panels.queue and ns.panels.queue.AttachSidePane then
+		ns.panels.queue:AttachSidePane(queuePane)
+	end
+
 	local viewport = CreateFrame("Frame", nil, listHolder)
 	viewport:SetPoint("TOPLEFT", 4, -LIST_EDGE_PAD)
 	viewport:SetPoint("BOTTOMRIGHT", -22, LIST_EDGE_PAD)
@@ -1162,6 +1176,9 @@ function panel:OnShow()
 	end
 	self:Refresh()
 	self:UpdateTeamPane()
+	if ns.panels.queue and ns.panels.queue.RefreshSidePane then
+		ns.panels.queue:RefreshSidePane()
+	end
 end
 
 function panel:Refresh()
@@ -1170,6 +1187,9 @@ function panel:Refresh()
 	end
 	if not self.frame.rows then
 		self:LayoutRows()
+	end
+	if ns.panels.queue and ns.panels.queue.RefreshSidePane then
+		ns.panels.queue:RefreshSidePane()
 	end
 
 	local ok, results = pcall(function()

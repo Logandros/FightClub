@@ -449,6 +449,159 @@ end
 function panel:Refresh()
 	self:LayoutList()
 	self:UpdateList()
+	self:RefreshSidePane()
+end
+
+-- Compact Queue column embedded on the Pets tab (Pets | Team | Queue).
+function panel:AttachSidePane(parent)
+	if not parent then
+		return
+	end
+	if self.sidePane then
+		self.sidePane:SetParent(parent)
+		self.sidePane:ClearAllPoints()
+		self.sidePane:SetAllPoints(parent)
+		return self.sidePane
+	end
+
+	local pane = CreateFrame("Frame", nil, parent)
+	pane:SetAllPoints(parent)
+	self.sidePane = pane
+	self.sideOffset = 0
+
+	local title = pane:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+	title:SetPoint("TOPLEFT", 8, -8)
+	title:SetText("Queue")
+	title:SetTextColor(0.91, 0.78, 0.47)
+	self.sideTitle = title
+
+	local menuBtn = CreateFrame("Button", nil, pane, "UIPanelButtonTemplate")
+	menuBtn:SetSize(56, 18)
+	menuBtn:SetPoint("TOPRIGHT", -8, -6)
+	menuBtn:SetText("Menu")
+	menuBtn:SetScript("OnClick", function(self)
+		panel:OpenQueueMenu(self)
+	end)
+	if ns.ink and ns.ink.StylePillTab then
+		ns.ink:StylePillTab(menuBtn, false)
+	end
+	self.sideMenu = menuBtn
+
+	local status = pane:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+	status:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -2)
+	status:SetPoint("RIGHT", menuBtn, "LEFT", -6, 0)
+	status:SetJustifyH("LEFT")
+	status:SetWordWrap(false)
+	self.sideStatus = status
+
+	local list = CreateFrame("Frame", nil, pane)
+	list:SetPoint("TOPLEFT", 4, -36)
+	list:SetPoint("BOTTOMRIGHT", -4, 4)
+	if list.SetClipsChildren then
+		list:SetClipsChildren(true)
+	end
+	self.sideList = list
+
+	list.Scroll = ns.panelSurface:CreateSlimScrollBar(list)
+	list.Scroll:SetPoint("TOPRIGHT", -2, -2)
+	list.Scroll:SetPoint("BOTTOMRIGHT", -2, 2)
+	list.Scroll:SetMinMaxValues(0, 0)
+	list.Scroll:SetValueStep(1)
+	list.Scroll:SetObeyStepOnDrag(true)
+	list.Scroll:SetScript("OnValueChanged", function(_, value)
+		panel.sideOffset = math.floor(value + 0.5)
+		panel:UpdateSideList()
+	end)
+	list:EnableMouseWheel(true)
+	list:SetScript("OnMouseWheel", function(_, delta)
+		panel.sideOffset = math.max(0, (panel.sideOffset or 0) - delta * 3)
+		panel:UpdateSideList()
+	end)
+	list:SetScript("OnSizeChanged", function()
+		panel:LayoutSideList()
+		panel:UpdateSideList()
+	end)
+
+	self:LayoutSideList()
+	self:UpdateSideList()
+	return pane
+end
+
+function panel:LayoutSideList()
+	local list = self.sideList
+	if not list then
+		return
+	end
+	local height = math.max(0, (list:GetHeight() or 200) - 4)
+	local need = math.max(1, math.floor(height / ROW_HEIGHT))
+	list.buttons = list.buttons or {}
+	list.visibleCount = need
+	while #list.buttons < need do
+		local i = #list.buttons + 1
+		local button = createQueueRow(list)
+		list.buttons[i] = button
+	end
+	for i = 1, need do
+		local button = list.buttons[i]
+		button:SetHeight(ROW_HEIGHT)
+		button:ClearAllPoints()
+		button:SetPoint("TOPLEFT", 2, -(i - 1) * ROW_HEIGHT)
+		button:SetPoint("TOPRIGHT", -16, -(i - 1) * ROW_HEIGHT)
+	end
+	for i = need + 1, #list.buttons do
+		list.buttons[i]:Hide()
+	end
+end
+
+function panel:UpdateSideList()
+	local list = self.sideList
+	if not list then
+		return
+	end
+	local q = ns.queue:GetQueue()
+	local visible = list.visibleCount or #(list.buttons or {})
+	local offset = self.sideOffset or 0
+	local maxOffset = math.max(0, #q - visible)
+	if offset > maxOffset then
+		offset = maxOffset
+		self.sideOffset = offset
+	end
+
+	if list.Scroll then
+		list.Scroll:SetMinMaxValues(0, maxOffset)
+		list.Scroll:SetValue(offset)
+		list.Scroll:SetShown(maxOffset > 0)
+	end
+
+	if self.sideStatus then
+		self.sideStatus:SetText(format("%d · %s", #q, ns.queue:DescribeSort()))
+	end
+
+	for i, button in ipairs(list.buttons or {}) do
+		if i > visible then
+			button:Hide()
+		else
+			local index = offset + i
+			local entry = q[index]
+			local petID = entry and entry.petID
+			button.petID = petID
+			button.queueIndex = index
+			if not petID then
+				button:Hide()
+			else
+				button:Show()
+				fillQueueRow(button, petID, self.selectedPetID == petID)
+			end
+		end
+	end
+end
+
+function panel:RefreshSidePane()
+	if not self.sideList then
+		return
+	end
+	self:LayoutSideList()
+	self:UpdateSideList()
 end
 
 function panel:Setup(frame)
@@ -585,11 +738,15 @@ function panel:Setup(frame)
 	ns.events:Register(panel, "FIGHTCLUB_QUEUE_CHANGED", function()
 		if panel.frame and panel.frame:IsShown() then
 			panel:Refresh()
+		elseif panel.sideList then
+			panel:RefreshSidePane()
 		end
 	end)
 	ns.events:Register(panel, "FIGHTCLUB_ROSTER_UPDATED", function()
 		if panel.frame and panel.frame:IsShown() then
 			panel:Refresh()
+		elseif panel.sideList then
+			panel:RefreshSidePane()
 		end
 		if panel.picker and panel.picker:IsShown() then
 			panel:UpdatePetPicker()
