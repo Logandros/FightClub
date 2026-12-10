@@ -1460,6 +1460,12 @@ function panel:OpenFilterMenu(anchor)
 			keepShownOnClick = true,
 		},
 		{
+			text = "Hide duplicates",
+			checked = filters.unique,
+			func = function() ns.filters:Toggle("unique") end,
+			keepShownOnClick = true,
+		},
+		{
 			text = "Family",
 			hasArrow = true,
 			submenu = typeFilterSubmenu("Family", "families"),
@@ -1491,12 +1497,6 @@ function panel:OpenFilterMenu(anchor)
 			hasArrow = true,
 			submenu = levelMenu,
 			submenuWidth = 130,
-		},
-		{
-			text = "Hide duplicates",
-			checked = filters.unique,
-			func = function() ns.filters:Toggle("unique") end,
-			keepShownOnClick = true,
 		},
 		{ text = "Expansion / Tags / Scripts: soon", disabled = true },
 		{
