@@ -404,8 +404,8 @@ function chrome:RefreshSafariShine(teamID)
 end
 
 -- Bump when Safari overlay layout changes so /reload rebuilds mid-session frames.
-local SAFARI_VISUAL_VER = 5
-local LEVELING_STAT_TEX = "Interface\\AddOns\\FightClub\\media\\levelingstat"
+local SAFARI_VISUAL_VER = 7
+local SAFARI_DOWN_ARROW_TEX = "Interface\\AddOns\\FightClub\\media\\safari-down-arrow"
 
 local function ensureSafariVisuals(btn)
 	if not btn then
@@ -472,7 +472,7 @@ local function ensureSafariVisuals(btn)
 		btn.PulseAnim = ag
 	end
 
-	-- Wearing: same levelingstat arrow as team slots, red-tinted + flipped down, centered.
+	-- Wearing: Vito's red down-arrow TGA, centered (no levelingstat flip/tint).
 	local iconW = (btn.Icon and btn.Icon:GetWidth()) or (btn:GetWidth()) or 28
 	local size = math.max(12, math.floor(iconW * 0.48))
 	local arrow = btn.RemoveArrowTex
@@ -483,16 +483,13 @@ local function ensureSafariVisuals(btn)
 	arrow:ClearAllPoints()
 	arrow:SetSize(size, size)
 	arrow:SetPoint("CENTER", btn.Icon, "CENTER", 0, 0)
-	arrow:SetTexture(LEVELING_STAT_TEX)
-	-- Flip up-arrow to down (rotation preferred; TexCoord fallback).
+	arrow:SetTexture(SAFARI_DOWN_ARROW_TEX)
 	if arrow.SetRotation then
-		arrow:SetRotation(math.pi)
-		arrow:SetTexCoord(0, 1, 0, 1)
-	else
-		arrow:SetTexCoord(0, 1, 1, 0)
+		arrow:SetRotation(0)
 	end
-	arrow:SetVertexColor(1, 0.22, 0.18, 1)
-	arrow:SetAlpha(0.9)
+	arrow:SetTexCoord(0, 1, 0, 1)
+	arrow:SetVertexColor(1, 1, 1, 1)
+	arrow:SetAlpha(1)
 	arrow:Hide()
 	btn.RemoveArrow = arrow
 end
@@ -539,7 +536,7 @@ function chrome:UpdateSafariButton()
 		end
 	end
 	if buffName then
-		-- Wearing: natural icon + centered transparent red down-arrow (no badge), no pulse.
+		-- Wearing: natural icon + centered safari-down-arrow TGA, no pulse.
 		safariBtn.Icon:SetDesaturated(false)
 		safariBtn.Icon:SetVertexColor(1, 1, 1)
 		safariBtn.Border:SetVertexColor(0.75, 0.55, 0.2, 1)
