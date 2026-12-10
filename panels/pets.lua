@@ -962,6 +962,7 @@ function panel:UpdateTargetPane()
 	if frame.TargetHost and ns.ink and ns.ink.ApplyTeamSlotWash then
 		ns.ink:ApplyTeamSlotWash(frame.TargetHost, petType)
 	end
+
 	-- If target cleared while its card is open, dismiss like other pet-card closes.
 	if not petKey and ns.petCard and ns.petCard.frame and ns.petCard.frame:IsShown() then
 		local shownKey = ns.petCard.frame.petKey
@@ -972,14 +973,27 @@ function panel:UpdateTargetPane()
 	frame._lastTargetPetKey = petKey
 
 	-- 3D model only for pet-battle trainers / wild battle pets.
+	local modelShown = false
 	if frame.TargetModel and ns.npcModel then
-		local shown = ns.npcModel:Apply(frame.TargetModel, npcID, { speciesID = speciesID })
+		modelShown = ns.npcModel:Apply(frame.TargetModel, npcID, { speciesID = speciesID }) and true or false
 		if frame.ModelHost then
-			frame.ModelHost:SetHeight(shown and MODEL_HEIGHT or 1)
+			frame.ModelHost:SetHeight(modelShown and MODEL_HEIGHT or 1)
 			frame.ModelHost:SetShown(true)
 		end
 	elseif frame.ModelHost then
 		frame.ModelHost:SetHeight(1)
+	end
+
+	-- Species silhouette behind Target model (same asset/alpha as petCard.ModelType).
+	if frame.TargetSilhouette then
+		local typeIcon = modelShown and petType and ns.petInfo and ns.petInfo:GetTypeIcon(petType)
+		if typeIcon then
+			frame.TargetSilhouette:SetTexture(typeIcon)
+			frame.TargetSilhouette:SetTexCoord(ns.petInfo:GetTypeIconTexCoords(petType))
+			frame.TargetSilhouette:Show()
+		else
+			frame.TargetSilhouette:Hide()
+		end
 	end
 end
 
@@ -1460,6 +1474,14 @@ function panel:Setup(frame)
 	modelHost:SetPoint("TOPLEFT", targetName, "BOTTOMLEFT", 4, -4)
 	modelHost:SetPoint("TOPRIGHT", teamPane, "TOPRIGHT", -8, 0)
 	frame.ModelHost = modelHost
+
+	-- Quiet family silhouette behind the 3D model (mirrors petCard.ModelType; not on team slots).
+	local targetSilhouette = modelHost:CreateTexture(nil, "ARTWORK", nil, 0)
+	targetSilhouette:SetSize(64, 64)
+	targetSilhouette:SetPoint("CENTER", 0, 0)
+	targetSilhouette:SetAlpha(0.18)
+	targetSilhouette:Hide()
+	frame.TargetSilhouette = targetSilhouette
 
 	-- Target chrome host: quiet family wash (A) behind name + model only.
 	local targetHost = CreateFrame("Frame", nil, teamPane)
