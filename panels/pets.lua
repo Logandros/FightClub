@@ -1284,17 +1284,28 @@ function panel:Setup(frame)
 	frame.Title:Hide()
 	frame.Body:Hide()
 
-	-- Slim top bar keeps Showing / Owned / Journal counts (full width).
+	-- Slim top bar: centered Showing / Owned / Journal (ink cream, quiet outline).
 	local top = CreateFrame("Frame", nil, frame)
 	top:SetPoint("TOPLEFT", 0, -2)
 	top:SetPoint("TOPRIGHT", 0, -2)
 	top:SetHeight(COUNT_BAR_HEIGHT)
 
-	local count = top:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-	count:SetPoint("TOPLEFT", 8, -4)
-	count:SetPoint("TOPRIGHT", -8, -4)
-	count:SetJustifyH("LEFT")
+	local count = top:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
+	count:SetPoint("LEFT", top, "LEFT", 8, 0)
+	count:SetPoint("RIGHT", top, "RIGHT", -8, 0)
+	count:SetJustifyH("CENTER")
+	count:SetJustifyV("MIDDLE")
 	count:SetWordWrap(false)
+	local fontPath, fontSize = count:GetFont()
+	if fontPath then
+		count:SetFont(fontPath, fontSize or 11, "OUTLINE")
+	end
+	local cream = ns.ink and ns.ink.COLOR and ns.ink.COLOR.cream
+	if cream then
+		count:SetTextColor(cream[1], cream[2], cream[3])
+	else
+		count:SetTextColor(0.95, 0.92, 0.86)
+	end
 	count:SetText("Loading pets...")
 	frame.CountLabel = count
 
@@ -1696,11 +1707,23 @@ function panel:Refresh()
 	self:UpdateList()
 	self:UpdateTeamPane()
 
+	-- Quiet gold pipes between cream labels (ink chrome, not loud).
+	local gold = "|cffc9b07a"
+	local soft = "|cffefe6d4"
 	self.frame.CountLabel:SetText(format(
-		"Showing %d  |  Owned %d (%d unique)  |  Journal %d",
+		"%sShowing|r %s%d|r  %s·|r  %sOwned|r %s%d|r %s(%d unique)|r  %s·|r  %sJournal|r %s%d|r",
+		gold,
+		soft,
 		#self.results,
+		gold,
+		gold,
+		soft,
 		ns.roster:GetNumOwned(),
+		"|cffb8ad96",
 		ns.roster:GetNumUniqueOwned(),
+		gold,
+		gold,
+		soft,
 		ns.roster:GetNumPets()
 	))
 end
