@@ -295,7 +295,25 @@ function ns.petInfo:Get(petKey)
 	return info
 end
 
+-- Ink-sketch circular family badges (media/types/*.tga). Index = pet type 1-10.
+local CUSTOM_TYPE_ICON = {
+	"humanoid",
+	"dragonkin",
+	"flying",
+	"undead",
+	"critter",
+	"magic",
+	"elemental",
+	"beast",
+	"aquatic",
+	"mechanical",
+}
+
 function ns.petInfo:GetTypeIcon(petType)
+	local key = petType and CUSTOM_TYPE_ICON[petType]
+	if key then
+		return "Interface\\AddOns\\FightClub\\media\\types\\" .. key
+	end
 	local suffix = petType and PET_TYPE_SUFFIX and PET_TYPE_SUFFIX[petType]
 	if not suffix then
 		return nil
@@ -303,7 +321,14 @@ function ns.petInfo:GetTypeIcon(petType)
 	return "Interface\\PetBattles\\PetIcon-" .. suffix
 end
 
--- PetIcon-* sheets are tall. The bright family badge lives in this region.
-function ns.petInfo:GetTypeIconTexCoords()
+function ns.petInfo:UsesCustomTypeIcon(petType)
+	return petType and CUSTOM_TYPE_ICON[petType] ~= nil
+end
+
+-- Custom badges are full 0-1 textures; Blizzard PetIcon-* sheets use a crop.
+function ns.petInfo:GetTypeIconTexCoords(petType)
+	if self:UsesCustomTypeIcon(petType) then
+		return 0, 1, 0, 1
+	end
 	return 0.4921875, 0.796875, 0.50390625, 0.65625
 end

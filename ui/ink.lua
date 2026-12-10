@@ -53,50 +53,70 @@ function ns.ink:GetFamilyColor(petType)
 	return petType and self.FAMILY_RGB[petType] or nil
 end
 
--- #3 Glow toward species: family color blooms from the type icon leftward.
+-- #3 Glow toward species: family color blooms leftward AND continues behind
+-- the type icon (BACKGROUND under TypeDecal ARTWORK/BORDER).
 function ns.ink:EnsureSpeciesGlow(button)
-	if not button or button.SpeciesGlow then
-		return button and button.SpeciesGlow
+	if not button then
+		return
 	end
-	local glow = button:CreateTexture(nil, "BACKGROUND", nil, 0)
-	glow:SetHeight(28)
-	glow:Hide()
-	button.SpeciesGlow = glow
-	return glow
+	if not button.SpeciesGlow then
+		local glow = button:CreateTexture(nil, "BACKGROUND", nil, 0)
+		glow:Hide()
+		button.SpeciesGlow = glow
+	end
+	if not button.SpeciesGlowCore then
+		-- Soft circular wash centered on the species badge, still under the art.
+		local core = button:CreateTexture(nil, "BACKGROUND", nil, 1)
+		core:SetTexture(CIRCLE)
+		core:Hide()
+		button.SpeciesGlowCore = core
+	end
+	return button.SpeciesGlow, button.SpeciesGlowCore
 end
 
 function ns.ink:ApplySpeciesGlow(button, petType)
 	if not button then
 		return
 	end
-	local glow = self:EnsureSpeciesGlow(button)
+	local glow, core = self:EnsureSpeciesGlow(button)
 	local c = self:GetFamilyColor(petType)
 	if not c or not button.TypeDecal or not button.TypeDecal:IsShown() then
 		glow:Hide()
+		if core then
+			core:Hide()
+		end
 		return
 	end
+	-- Mid-gap bloom that keeps going under the species icon (RIGHT past TypeDecal).
 	glow:ClearAllPoints()
-	glow:SetPoint("TOP", button, "TOP", 0, -6)
-	glow:SetPoint("BOTTOM", button, "BOTTOM", 0, 6)
-	glow:SetPoint("RIGHT", button.TypeDecal, "LEFT", 2, 0)
-	-- Span the mid strip under the name; gradient is nearly clear on the left
-	-- so name glyphs stay readable while color blooms toward the species icon.
+	glow:SetPoint("TOP", button, "TOP", 0, -4)
+	glow:SetPoint("BOTTOM", button, "BOTTOM", 0, 4)
+	glow:SetPoint("RIGHT", button.TypeDecal, "RIGHT", 10, 0)
 	if button.Icon then
-		glow:SetPoint("LEFT", button.Icon, "RIGHT", 6, 0)
+		glow:SetPoint("LEFT", button.Icon, "RIGHT", 4, 0)
 	else
-		glow:SetWidth(120)
+		glow:SetWidth(140)
 	end
 	if glow.SetGradient and CreateColor then
 		glow:SetColorTexture(1, 1, 1, 1)
 		glow:SetGradient(
 			"HORIZONTAL",
 			CreateColor(c[1], c[2], c[3], 0.02),
-			CreateColor(c[1], c[2], c[3], 0.55)
+			CreateColor(c[1], c[2], c[3], 0.65)
 		)
 	else
-		glow:SetColorTexture(c[1], c[2], c[3], 0.28)
+		glow:SetColorTexture(c[1], c[2], c[3], 0.32)
 	end
 	glow:Show()
+
+	if core then
+		local w = (button.TypeDecal:GetWidth() or 36) * 1.55
+		core:ClearAllPoints()
+		core:SetSize(w, w)
+		core:SetPoint("CENTER", button.TypeDecal, "CENTER", 0, 0)
+		core:SetVertexColor(c[1], c[2], c[3], 0.55)
+		core:Show()
+	end
 end
 
 -- Thick ink outline: edge textures ONLY (no BackdropTemplate / no full-rect fill).
@@ -193,7 +213,8 @@ end
 function ns.ink:CreateRoundLevelBadge(parent, anchorIcon, opts)
 	opts = opts or {}
 	local size = opts.size or 18
-	local ringSize = size + 4
+	-- Thin gold stroke: only ~1px beyond the fill (was size+4 / bulky).
+	local ringSize = opts.ringSize or (size + 2)
 
 	local ring = parent:CreateTexture(nil, "OVERLAY", nil, 1)
 	ring:SetSize(ringSize, ringSize)
@@ -415,14 +436,85 @@ function ns.ink:StyleMenuFrame(frame)
 	if not frame or not frame.SetBackdrop then
 		return
 	end
+	-- Opaque panel fill only — edge via Stroke (WHITE8X8 edgeFile fills the rect).
 	frame:SetBackdrop({
 		bgFile = "Interface\\Buttons\\WHITE8X8",
-		edgeFile = "Interface\\Buttons\\WHITE8X8",
-		edgeSize = 2,
-		insets = { left = 2, right = 2, top = 2, bottom = 2 },
+		insets = { left = 3, right = 3, top = 3, bottom = 3 },
 	})
-	local panel = ns.ink.COLOR.panel
-	local ink = ns.ink.COLOR.ink
-	frame:SetBackdropColor(panel[1], panel[2], panel[3], 0.98)
-	frame:SetBackdropBorderColor(ink[1], ink[2], ink[3], 1)
+	-- Warm ink wash (#1a1712-ish), matching Filter mock “Full ink sketch”.
+	frame:SetBackdropColor(0.10, 0.09, 0.07, 0.98)
+	self:Stroke(frame, { thick = 3, levelDelta = 0 })
+end
+
+-- Cream/gold filled disc with dark + / − (expand mock option D).
+function ns.ink:EnsureExpandDisc(button)
+	if not button or button.ExpandDisc then
+		return button and button.ExpandDisc
+	end
+	local disc = button:CreateTexture(nil, "ARTWORK", nil, 1)
+	disc:SetSize(14, 14)
+	disc:SetTexture(CIRCLE)
+	local cream = ns.ink.COLOR.gold
+	disc:SetVertexColor(cream[1], cream[2], cream[3], 1)
+	disc:SetPoint("LEFT", 6, 0)
+	disc:Hide()
+
+	local glyph = button:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+	glyph:SetPoint("CENTER", disc, "CENTER", 0, 0)
+	glyph:SetJustifyH("CENTER")
+	glyph:SetTextColor(0.08, 0.07, 0.05, 1)
+	glyph:Hide()
+
+	button.ExpandDisc = disc
+	button.ExpandGlyph = glyph
+	return disc
+end
+
+function ns.ink:SetExpandDisc(button, expanded, show)
+	if not button then
+		return
+	end
+	self:EnsureExpandDisc(button)
+	if not show then
+		button.ExpandDisc:Hide()
+		button.ExpandGlyph:Hide()
+		return
+	end
+	button.ExpandDisc:Show()
+	button.ExpandGlyph:SetText(expanded and "-" or "+")
+	button.ExpandGlyph:Show()
+end
+
+-- Ink sketched checkbox: gold rim + dark well; gold fill when checked.
+function ns.ink:StyleMenuCheck(button, checked)
+	if not button then
+		return
+	end
+	if not button.CheckEdge then
+		local edge = button:CreateTexture(nil, "ARTWORK", nil, 1)
+		edge:SetSize(12, 12)
+		edge:SetPoint("LEFT", 5, 0)
+		edge:SetColorTexture(0.91, 0.78, 0.47, 0.9)
+		button.CheckEdge = edge
+
+		local rim = button:CreateTexture(nil, "ARTWORK", nil, 2)
+		rim:SetSize(10, 10)
+		rim:SetPoint("CENTER", edge, "CENTER", 0, 0)
+		rim:SetColorTexture(0.06, 0.05, 0.04, 1)
+		button.CheckRim = rim
+
+		if button.Check then
+			button.Check:ClearAllPoints()
+			button.Check:SetSize(7, 7)
+			button.Check:SetPoint("CENTER", edge, "CENTER", 0, 0)
+			button.Check:SetTexture(nil)
+			button.Check:SetColorTexture(0.91, 0.78, 0.47, 1)
+			button.Check:SetDrawLayer("ARTWORK", 3)
+		end
+	end
+	button.CheckEdge:Show()
+	button.CheckRim:Show()
+	if button.Check then
+		button.Check:SetShown(not not checked)
+	end
 end

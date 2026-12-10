@@ -50,11 +50,11 @@ local function createQueueRow(parent)
 	button.Status:SetColorTexture(1, 0.1, 0.1, 0.35)
 	button.Status:Hide()
 
-	-- Large family watermark on the right.
-	button.TypeDecal = button:CreateTexture(nil, "BORDER")
-	button.TypeDecal:SetSize(58, 41)
-	button.TypeDecal:SetPoint("RIGHT", -1, 0)
-	button.TypeDecal:SetAlpha(0.4)
+	-- Custom ink family badge sits above SpeciesGlow (BACKGROUND).
+	button.TypeDecal = button:CreateTexture(nil, "ARTWORK", nil, 2)
+	button.TypeDecal:SetSize(36, 36)
+	button.TypeDecal:SetPoint("RIGHT", -4, 0)
+	button.TypeDecal:SetAlpha(0.95)
 
 	button.Name = button:CreateFontString(nil, "ARTWORK", "GameFontNormal")
 	button.Name:SetJustifyH("LEFT")
@@ -153,7 +153,7 @@ local function fillQueueRow(button, petID, selected)
 	local typeIcon = info and ns.petInfo:GetTypeIcon(info.petType)
 	if typeIcon then
 		button.TypeDecal:SetTexture(typeIcon)
-		button.TypeDecal:SetTexCoord(ns.petInfo:GetTypeIconTexCoords())
+		button.TypeDecal:SetTexCoord(ns.petInfo:GetTypeIconTexCoords(info.petType))
 		button.TypeDecal:Show()
 	else
 		button.TypeDecal:Hide()

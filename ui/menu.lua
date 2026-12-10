@@ -10,10 +10,9 @@ local buttons = {}
 local ROW = 24
 local WIDTH = 280
 local ICON = 18
-local PAD = 6
+local PAD = 8
 local SCROLL_GUTTER = 16
 local MAX_MENU_RATIO = 0.65 -- of UIParent height
-local CHECK_TEX = "Interface\\Buttons\\UI-CheckBox-Check"
 
 local function ensureCatcher()
 	if catcherFrame then
@@ -56,14 +55,14 @@ local function styleSlimScrollBar(bar)
 	if not bar.Track then
 		local track = bar:CreateTexture(nil, "BACKGROUND")
 		track:SetAllPoints()
-		track:SetColorTexture(0.08, 0.08, 0.1, 0.9)
+		track:SetColorTexture(0.08, 0.07, 0.05, 0.95)
 		bar.Track = track
 	end
 
 	if not bar.Thumb then
 		local thumb = bar:CreateTexture(nil, "ARTWORK")
 		thumb:SetSize(SCROLL_GUTTER - 2, 28)
-		thumb:SetColorTexture(0.42, 0.42, 0.48, 1)
+		thumb:SetColorTexture(0.55, 0.48, 0.32, 1)
 		bar:SetThumbTexture(thumb)
 		bar.Thumb = thumb
 	end
@@ -153,15 +152,23 @@ local function getButton(index)
 	button:SetPoint("TOPLEFT", 0, -(index - 1) * ROW)
 	button:SetPoint("TOPRIGHT", 0, -(index - 1) * ROW)
 
+	-- Title wash strip (shown only for isTitle rows).
+	button.TitleWash = button:CreateTexture(nil, "BACKGROUND")
+	button.TitleWash:SetAllPoints()
+	button.TitleWash:SetColorTexture(0.16, 0.14, 0.11, 0.95)
+	button.TitleWash:Hide()
+
+	-- Soft gold hover (Full ink sketch).
 	button.Highlight = button:CreateTexture(nil, "HIGHLIGHT")
 	button.Highlight:SetAllPoints()
-	button.Highlight:SetColorTexture(0.85, 0.70, 0.12, 0.16)
+	button.Highlight:SetColorTexture(0.91, 0.78, 0.47, 0.18)
 
-	button.Check = button:CreateTexture(nil, "ARTWORK")
-	button.Check:SetSize(14, 14)
-	button.Check:SetPoint("LEFT", 4, 0)
-	button.Check:SetTexture(CHECK_TEX)
+	button.Check = button:CreateTexture(nil, "ARTWORK", nil, 3)
+	button.Check:SetSize(8, 8)
 	button.Check:Hide()
+	if ns.ink and ns.ink.StyleMenuCheck then
+		ns.ink:StyleMenuCheck(button, false)
+	end
 
 	button.Icon = button:CreateTexture(nil, "ARTWORK")
 	button.Icon:SetSize(ICON, ICON)
@@ -178,10 +185,15 @@ local function getButton(index)
 	return button
 end
 
-local function layoutButtonLabel(button, hasIcon)
+local function layoutButtonLabel(button, hasIcon, isTitle)
 	button.Label:ClearAllPoints()
-	local leftAnchor = button.Check
-	local leftOff = 4
+	if isTitle then
+		button.Label:SetPoint("LEFT", 8, 0)
+		button.Label:SetPoint("RIGHT", -6, 0)
+		return
+	end
+	local leftAnchor = button.CheckRim or button.Check
+	local leftOff = 6
 	if hasIcon then
 		button.Icon:ClearAllPoints()
 		button.Icon:SetPoint("LEFT", leftAnchor, "RIGHT", leftOff, 0)
@@ -194,11 +206,29 @@ local function layoutButtonLabel(button, hasIcon)
 	button.Label:SetPoint("RIGHT", -6, 0)
 end
 
-local function setChecked(button, checked)
-	if checked then
-		button.Check:Show()
+local function setChecked(button, checked, showBox)
+	if ns.ink and ns.ink.StyleMenuCheck and showBox then
+		ns.ink:StyleMenuCheck(button, checked)
+		if button.CheckRim then
+			button.CheckRim:Show()
+		end
+		if button.CheckEdge then
+			button.CheckEdge:Show()
+		end
+	elseif showBox == false then
+		if button.CheckRim then
+			button.CheckRim:Hide()
+		end
+		if button.CheckEdge then
+			button.CheckEdge:Hide()
+		end
+		if button.Check then
+			button.Check:Hide()
+		end
 	else
-		button.Check:Hide()
+		if button.Check then
+			button.Check:SetShown(checked and true or false)
+		end
 	end
 end
 
@@ -230,17 +260,14 @@ function ns.menu:Show(items, anchor)
 			local button = getButton(count)
 			button:Show()
 			button.Label:SetText(item.text)
-			if item.icon then
-				button.Icon:SetTexture(item.icon)
-				layoutButtonLabel(button, true)
-			else
-				layoutButtonLabel(button, false)
-			end
+			local hasCheck = item.checked ~= nil
 
 			if item.isTitle then
-				setChecked(button, false)
-				button.Label:SetFontObject(GameFontNormalSmall)
-				button.Label:SetTextColor(1, 0.82, 0)
+				setChecked(button, false, false)
+				button.TitleWash:Show()
+				button.Label:SetFontObject(GameFontNormal)
+				button.Label:SetTextColor(0.91, 0.78, 0.47)
+				layoutButtonLabel(button, false, true)
 				button.Highlight:SetAlpha(0)
 				button:SetScript("OnClick", nil)
 				button:SetScript("OnEnter", nil)
@@ -248,9 +275,16 @@ function ns.menu:Show(items, anchor)
 				button:EnableMouse(false)
 				button:SetAlpha(1)
 			elseif item.disabled then
-				setChecked(button, false)
+				setChecked(button, false, hasCheck)
+				button.TitleWash:Hide()
 				button.Label:SetFontObject(GameFontDisableSmall)
 				button.Label:SetTextColor(0.5, 0.5, 0.5)
+				if item.icon then
+					button.Icon:SetTexture(item.icon)
+					layoutButtonLabel(button, true, false)
+				else
+					layoutButtonLabel(button, false, false)
+				end
 				button.Highlight:SetAlpha(0)
 				button:SetScript("OnClick", nil)
 				button:SetScript("OnEnter", nil)
@@ -258,13 +292,26 @@ function ns.menu:Show(items, anchor)
 				button:EnableMouse(false)
 				button:SetAlpha(0.85)
 			else
+				button.TitleWash:Hide()
 				button.Label:SetFontObject(GameFontHighlightSmall)
-				button.Label:SetTextColor(1, 1, 1)
+				button.Label:SetTextColor(0.95, 0.92, 0.86)
+				setChecked(button, item.checked and true or false, hasCheck)
+				if item.icon then
+					button.Icon:SetTexture(item.icon)
+					layoutButtonLabel(button, true, false)
+				elseif hasCheck then
+					layoutButtonLabel(button, false, false)
+				else
+					-- Submenu / action rows (Family >, Cancel) — no checkbox.
+					button.Icon:Hide()
+					button.Label:ClearAllPoints()
+					button.Label:SetPoint("LEFT", 8, 0)
+					button.Label:SetPoint("RIGHT", -6, 0)
+				end
 				button.Highlight:SetAlpha(1)
 				button:EnableMouse(true)
 				button:Enable()
 				button:SetAlpha(1)
-				setChecked(button, item.checked and true or false)
 				button:SetScript("OnEnter", function(self)
 					if item.onEnter then
 						item.onEnter(self)
@@ -287,7 +334,7 @@ function ns.menu:Show(items, anchor)
 						end
 						if item.checked ~= nil then
 							item.checked = not item.checked
-							setChecked(button, item.checked)
+							setChecked(button, item.checked, true)
 						end
 					else
 						ns.menu:Hide()

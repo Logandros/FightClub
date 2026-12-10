@@ -111,10 +111,11 @@ local function createRow(parent)
 	button.Status:SetColorTexture(1, 0.1, 0.1, 0.35)
 	button.Status:Hide()
 
-	button.TypeDecal = button:CreateTexture(nil, "BORDER")
-	button.TypeDecal:SetSize(58, 41)
-	button.TypeDecal:SetPoint("RIGHT", -1, 0)
-	button.TypeDecal:SetAlpha(0.55)
+	-- Custom ink family badge sits above SpeciesGlow (BACKGROUND).
+	button.TypeDecal = button:CreateTexture(nil, "ARTWORK", nil, 2)
+	button.TypeDecal:SetSize(36, 36)
+	button.TypeDecal:SetPoint("RIGHT", -4, 0)
+	button.TypeDecal:SetAlpha(0.95)
 
 	button.Name = button:CreateFontString(nil, "ARTWORK", "GameFontNormal")
 	button.Name:SetJustifyH("LEFT")
@@ -215,7 +216,7 @@ local function fillRow(button, petKey, index)
 	local typeIcon = ns.petInfo:GetTypeIcon(info.petType)
 	if typeIcon then
 		button.TypeDecal:SetTexture(typeIcon)
-		button.TypeDecal:SetTexCoord(ns.petInfo:GetTypeIconTexCoords())
+		button.TypeDecal:SetTexCoord(ns.petInfo:GetTypeIconTexCoords(info.petType))
 		button.TypeDecal:Show()
 	else
 		button.TypeDecal:Hide()
@@ -914,6 +915,10 @@ function panel:Setup(frame)
 	filterButton:SetScript("OnClick", function(button)
 		panel:OpenFilterMenu(button)
 	end)
+	if ns.ink and ns.ink.StylePillTab then
+		-- Gold “hot” Filter control (Full ink sketch toolbar).
+		ns.ink:StylePillTab(filterButton, true)
+	end
 
 	local sortButton = CreateFrame("Button", nil, top, "UIPanelButtonTemplate")
 	sortButton:SetSize(70, 22)
@@ -922,6 +927,9 @@ function panel:Setup(frame)
 	sortButton:SetScript("OnClick", function(button)
 		panel:OpenSortMenu(button)
 	end)
+	if ns.ink and ns.ink.StylePillTab then
+		ns.ink:StylePillTab(sortButton, false)
+	end
 
 	local count = top:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
 	count:SetPoint("TOPLEFT", search, "BOTTOMLEFT", 0, -8)

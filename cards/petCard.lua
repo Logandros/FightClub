@@ -585,7 +585,7 @@ function ns.petCard:UpdateModel(info)
 	local typeIcon = ns.petInfo:GetTypeIcon(info.petType)
 	if typeIcon then
 		frame.ModelType:SetTexture(typeIcon)
-		frame.ModelType:SetTexCoord(ns.petInfo:GetTypeIconTexCoords())
+		frame.ModelType:SetTexCoord(ns.petInfo:GetTypeIconTexCoords(info.petType))
 		frame.ModelType:Show()
 	else
 		frame.ModelType:Hide()
@@ -658,7 +658,7 @@ function ns.petCard:Update(petKey)
 	local typeIcon = ns.petInfo:GetTypeIcon(info.petType)
 	if typeIcon then
 		frame.FamilyIcon:SetTexture(typeIcon)
-		frame.FamilyIcon:SetTexCoord(ns.petInfo:GetTypeIconTexCoords())
+		frame.FamilyIcon:SetTexCoord(ns.petInfo:GetTypeIconTexCoords(info.petType))
 		frame.FamilyIcon:Show()
 	else
 		frame.FamilyIcon:Hide()
@@ -698,7 +698,7 @@ function ns.petCard:Update(petKey)
 		end
 		local name = familyName(petType)
 		button.Icon:SetTexture(icon)
-		button.Icon:SetTexCoord(ns.petInfo:GetTypeIconTexCoords())
+		button.Icon:SetTexCoord(ns.petInfo:GetTypeIconTexCoords(petType))
 		button.Icon:SetVertexColor(1, 1, 1, 1)
 		button.Label:SetText(name)
 		button.petType = petType
@@ -743,7 +743,7 @@ function ns.petCard:Update(petKey)
 			local aTypeIcon = ns.petInfo:GetTypeIcon(abilityType)
 			if aTypeIcon then
 				button.TypeDecal:SetTexture(aTypeIcon)
-				button.TypeDecal:SetTexCoord(ns.petInfo:GetTypeIconTexCoords())
+				button.TypeDecal:SetTexCoord(ns.petInfo:GetTypeIconTexCoords(abilityType))
 				button.TypeDecal:Show()
 			else
 				button.TypeDecal:Hide()
