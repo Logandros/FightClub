@@ -1482,7 +1482,7 @@ function panel:OpenFilterMenu(anchor)
 			func = function() showMenu(levelMenu, anchor) end,
 		},
 		{
-			text = "Unique (one per species)",
+			text = "Hide duplicates",
 			checked = filters.unique,
 			func = function() ns.filters:Toggle("unique") end,
 			keepShownOnClick = true,

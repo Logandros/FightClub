@@ -550,15 +550,15 @@ function ns.queue:ExplainFilteredFill(printReport)
 		printNames("skipped not owned/missing", stats.notOwned, examples.notOwned)
 		printNames("skipped can't level (25 / no battle / invalid)", stats.cantLevel, examples.cantLevel)
 		printNames("skipped already in queue", stats.alreadyQueued, examples.alreadyQueued)
-		printNames("skipped species already in queue", stats.speciesInQueue, examples.speciesInQueue)
-		printNames("skipped species already has a 25", stats.hasLevel25, examples.hasLevel25)
-		printNames("skipped extra copy of species in list", stats.duplicateInList, examples.duplicateInList)
+		printNames("skipped - same pet already in queue", stats.speciesInQueue, examples.speciesInQueue)
+		printNames("skipped - already have a level 25 of this pet", stats.hasLevel25, examples.hasLevel25)
+		printNames("skipped duplicate in filtered list", stats.duplicateInList, examples.duplicateInList)
 	end
 
 	return stats
 end
 
--- Add levelable pets from current Pets filters (one per species; skip if species has a 25).
+-- Add levelable pets from current Pets filters (one per speciesID; skip if that species has a 25).
 function ns.queue:FillFromFiltered()
 	local stats = self:ExplainFilteredFill(true)
 	local added = 0
