@@ -14,8 +14,8 @@ ns.constants = {
 
 	DEFAULT_PANEL = "pets",
 
-	-- Wide enough for Pets three-pane: list | current team | queue.
-	FRAME_WIDTH = 860,
+	-- Wide enough for Pets three equal panes: list | current team | queue.
+	FRAME_WIDTH = 1200,
 	FRAME_HEIGHT = 580,
 	FRAME_MINIMIZED_HEIGHT = 58,
 	DEFAULT_SCALE = 1,
