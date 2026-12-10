@@ -136,6 +136,26 @@ function ns.ink:ApplyFamilyRowWash(button, petType)
 	button.Back:SetColorTexture(c[1], c[2], c[3], 0.14)
 end
 
+-- Quiet family wash behind a Current Team slot plate (A). No border/stroke; ~14% alpha.
+function ns.ink:ApplyTeamSlotWash(slot, petType)
+	if not slot then
+		return
+	end
+	if not slot.FamilyWash then
+		local wash = slot:CreateTexture(nil, "BACKGROUND", nil, 1)
+		wash:SetAllPoints()
+		wash:Hide()
+		slot.FamilyWash = wash
+	end
+	local c = self:GetFamilyColor(petType)
+	if not c then
+		slot.FamilyWash:Hide()
+		return
+	end
+	slot.FamilyWash:SetColorTexture(c[1], c[2], c[3], 0.14)
+	slot.FamilyWash:Show()
+end
+
 -- Thick ink outline: edge textures ONLY (no BackdropTemplate / no full-rect fill).
 -- Never raise frame level above siblings — that covered PanelHost on every tab.
 function ns.ink:Stroke(frame, opts)
