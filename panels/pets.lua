@@ -482,6 +482,12 @@ local function createTeamSlot(parent, slotIndex)
 	slot.Breed = slot:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	slot.Breed:Hide()
 
+	-- Blue leveling arrow (media/levelingstat.blp), left of breed when level 1-24.
+	slot.LevelingArrow = slot:CreateTexture(nil, "OVERLAY", nil, 5)
+	slot.LevelingArrow:SetSize(14, 14)
+	slot.LevelingArrow:SetTexture("Interface\\AddOns\\FightClub\\media\\levelingstat")
+	slot.LevelingArrow:Hide()
+
 	slot.Model = CreateFrame("PlayerModel", nil, slot)
 	slot.Model:SetSize(SLOT_MODEL, SLOT_MODEL)
 	slot.Model:SetPoint("TOPRIGHT", -6, -6)
@@ -1130,11 +1136,33 @@ function panel:UpdateTeamPane()
 			end
 		end
 
+		local function styleLevelingArrow(info)
+			local arrow = slot.LevelingArrow
+			if not arrow then
+				return
+			end
+			local level = info and tonumber(info.level) or nil
+			local canLevel = info and info.valid and level and level >= 1 and level < 25
+			if not canLevel then
+				arrow:Hide()
+				return
+			end
+			arrow:ClearAllPoints()
+			-- A little left of the breed letters (or breed anchor if breed hidden).
+			if slot.Breed and slot.Breed:IsShown() then
+				arrow:SetPoint("RIGHT", slot.Breed, "LEFT", -3, 0)
+			else
+				arrow:SetPoint("TOPRIGHT", slot, "TOPRIGHT", -28, -4)
+			end
+			arrow:Show()
+		end
+
 		local function clearFamilyMark()
 			if slot.TypeDecal then
 				slot.TypeDecal:Hide()
 			end
 			styleTeamSlotBreed(nil)
+			styleLevelingArrow(nil)
 		end
 
 		local function setFamilyMark(info)
@@ -1152,6 +1180,7 @@ function panel:UpdateTeamPane()
 				slot.TypeDecal:Hide()
 			end
 			styleTeamSlotBreed(info.breedName)
+			styleLevelingArrow(info)
 		end
 
 		local special = ns.tags and ns.tags.IsSpecial and select(1, ns.tags:IsSpecial(displayID))
