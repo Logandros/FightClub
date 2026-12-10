@@ -33,14 +33,6 @@ SlashCmdList.FIGHTCLUB = function(msg)
 		return
 	end
 
-	-- TEMP DEBUG: remove with ExplainFilteredFill once fill skips are confirmed.
-	if msg == "queuewhy" or msg == "queue why" then
-		if ns.queue and ns.queue.ExplainFilteredFill then
-			ns.queue:ExplainFilteredFill(true)
-		end
-		return
-	end
-
 	if msg == "import" then
 		ns.rematchMigrate:ShowImportDialog()
 		return

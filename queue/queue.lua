@@ -456,111 +456,8 @@ local function speciesHasLevel25(speciesID)
 	return false
 end
 
--- TEMP DEBUG: remove ExplainFilteredFill + /pl queuewhy + Pets "Why Filtered Skip Queue?"
--- once fill skip behavior is confirmed. Analyze filter vs Fill rules (no changes).
-function ns.queue:ExplainFilteredFill(printReport)
-	ns.filters:Run()
-	local results = ns.filters:GetResults()
-	local stats = {
-		listed = #results,
-		added = 0,
-		notOwned = 0,
-		cantLevel = 0,
-		alreadyQueued = 0,
-		speciesInQueue = 0,
-		hasLevel25 = 0,
-		duplicateInList = 0,
-	}
-	local examples = {
-		cantLevel = {},
-		alreadyQueued = {},
-		speciesInQueue = {},
-		hasLevel25 = {},
-		duplicateInList = {},
-		notOwned = {},
-	}
-	local seenSpecies = {}
-
-	local q = getQueue()
-	for i = 1, #q do
-		local info = ns.petInfo:Get(q[i].petID)
-		if info and info.speciesID then
-			seenSpecies[info.speciesID] = "queue"
-		end
-	end
-
-	local function note(bucket, name)
-		local list = examples[bucket]
-		if list then
-			list[#list + 1] = name or "?"
-		end
-	end
-
-	local function printNames(label, count, names)
-		if count <= 0 then
-			return
-		end
-		print(format("  %s: %d", label, count))
-		-- Chat lines stay readable; chunk names ~6 per line.
-		local chunk = {}
-		for i = 1, #names do
-			chunk[#chunk + 1] = names[i]
-			if #chunk == 6 or i == #names then
-				print("    " .. table.concat(chunk, ", "))
-				wipe(chunk)
-			end
-		end
-	end
-
-	for i = 1, #results do
-		local petKey = results[i]
-		local info = ns.petInfo:Get(petKey)
-		local name = info and info.name or tostring(petKey)
-
-		if type(petKey) ~= "string" or not petKey:find("^BattlePet%-") then
-			stats.notOwned = stats.notOwned + 1
-			note("notOwned", name)
-		elseif self:IsPetLeveling(petKey) then
-			stats.alreadyQueued = stats.alreadyQueued + 1
-			note("alreadyQueued", name)
-		elseif not self:PetIDCanLevel(petKey) then
-			stats.cantLevel = stats.cantLevel + 1
-			note("cantLevel", name)
-		elseif seenSpecies[info.speciesID] == "queue" then
-			stats.speciesInQueue = stats.speciesInQueue + 1
-			note("speciesInQueue", name)
-		elseif seenSpecies[info.speciesID] == "list" then
-			stats.duplicateInList = stats.duplicateInList + 1
-			note("duplicateInList", name)
-		elseif speciesHasLevel25(info.speciesID) then
-			stats.hasLevel25 = stats.hasLevel25 + 1
-			note("hasLevel25", name)
-		else
-			stats.added = stats.added + 1
-			if info.speciesID then
-				seenSpecies[info.speciesID] = "list"
-			end
-		end
-	end
-
-	if printReport then
-		local prefix = (ns.constants and ns.constants.CHAT_PREFIX) or "|cff66bbffFight Club|r"
-		print(format("%s Fill Queue breakdown (%d in filtered list):", prefix, stats.listed))
-		print(format("  would add: %d", stats.added))
-		printNames("skipped not owned/missing", stats.notOwned, examples.notOwned)
-		printNames("skipped can't level (25 / no battle / invalid)", stats.cantLevel, examples.cantLevel)
-		printNames("skipped already in queue", stats.alreadyQueued, examples.alreadyQueued)
-		printNames("skipped - same pet already in queue", stats.speciesInQueue, examples.speciesInQueue)
-		printNames("skipped - already have a level 25 of this pet", stats.hasLevel25, examples.hasLevel25)
-		printNames("skipped duplicate in filtered list", stats.duplicateInList, examples.duplicateInList)
-	end
-
-	return stats
-end
-
 -- Add levelable pets from current Pets filters (one per speciesID; skip if that species has a 25).
 function ns.queue:FillFromFiltered()
-	local stats = self:ExplainFilteredFill(true)
 	local added = 0
 	local seenSpecies = {}
 
@@ -594,7 +491,7 @@ function ns.queue:FillFromFiltered()
 		rebuildLookup()
 		self:Process()
 	end
-	return added, stats
+	return added
 end
 
 function ns.queue:Initialize()

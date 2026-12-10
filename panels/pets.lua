@@ -1509,14 +1509,6 @@ function panel:OpenFilterMenu(anchor)
 			end,
 		},
 		{
-			text = "Why Filtered Skip Queue?",
-			func = function()
-				if ns.queue and ns.queue.ExplainFilteredFill then
-					ns.queue:ExplainFilteredFill(true)
-				end
-			end,
-		},
-		{
 			text = "Reset Filters",
 			func = function() ns.filters:Reset() end,
 		},
