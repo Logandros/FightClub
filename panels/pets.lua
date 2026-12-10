@@ -8,7 +8,8 @@ local ROW_HEIGHT = 44
 local ICON_SIZE = 40
 local ICON_PAD = 2
 local BACK_LEFT = ICON_SIZE + ICON_PAD + 3
-local HEADER_HEIGHT = 52
+local COUNT_BAR_HEIGHT = 22
+local PETS_CHROME_HEIGHT = 28
 local LIST_EDGE_PAD = 2
 -- LOCKED (Vito): Pets | Current Team | Queue @ 280 each (FRAME_WIDTH 864).
 local PANE_WIDTH = 280
@@ -886,53 +887,23 @@ function panel:Setup(frame)
 	frame.Title:Hide()
 	frame.Body:Hide()
 
+	-- Slim top bar keeps Showing / Owned / Journal counts (full width).
 	local top = CreateFrame("Frame", nil, frame)
 	top:SetPoint("TOPLEFT", 0, -2)
 	top:SetPoint("TOPRIGHT", 0, -2)
-	top:SetHeight(HEADER_HEIGHT)
-
-	local search = CreateFrame("EditBox", nil, top, "SearchBoxTemplate")
-	search:SetHeight(22)
-	search:SetPoint("TOPLEFT", 4, -6)
-	search:SetPoint("TOPRIGHT", -160, -6)
-	search:SetAutoFocus(false)
-	search:SetScript("OnTextChanged", function(editBox)
-		if SearchBoxTemplate_OnTextChanged then
-			SearchBoxTemplate_OnTextChanged(editBox)
-		end
-		ns.filters:SetSearch(editBox:GetText() or "")
-	end)
-
-	local filterButton = CreateFrame("Button", nil, top, "UIPanelButtonTemplate")
-	filterButton:SetSize(70, 22)
-	filterButton:SetPoint("LEFT", search, "RIGHT", 6, 0)
-	filterButton:SetText("Filter")
-	filterButton:SetScript("OnClick", function(button)
-		panel:OpenFilterMenu(button)
-	end)
-	if ns.ink and ns.ink.StylePillTab then
-		-- Gold “hot” Filter control (Full ink sketch toolbar).
-		ns.ink:StylePillTab(filterButton, true)
-	end
-
-	local sortButton = CreateFrame("Button", nil, top, "UIPanelButtonTemplate")
-	sortButton:SetSize(70, 22)
-	sortButton:SetPoint("LEFT", filterButton, "RIGHT", 4, 0)
-	sortButton:SetText("Sort")
-	sortButton:SetScript("OnClick", function(button)
-		panel:OpenSortMenu(button)
-	end)
-	if ns.ink and ns.ink.StylePillTab then
-		ns.ink:StylePillTab(sortButton, false)
-	end
+	top:SetHeight(COUNT_BAR_HEIGHT)
 
 	local count = top:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-	count:SetPoint("TOPLEFT", search, "BOTTOMLEFT", 0, -8)
+	count:SetPoint("TOPLEFT", 8, -4)
+	count:SetPoint("TOPRIGHT", -8, -4)
+	count:SetJustifyH("LEFT")
+	count:SetWordWrap(false)
 	count:SetText("Loading pets...")
 	frame.CountLabel = count
 
 	-- Three panes @ PANE_WIDTH: Queue pinned RIGHT, Team beside it, Pets fills left
 	-- (≈PANE_WIDTH when FRAME_WIDTH / journal widen fit).
+	-- Search / Filter / Sort live inside the Pets pane chrome (like Team / Queue).
 	local body = CreateFrame("Frame", nil, frame)
 	body:SetPoint("TOPLEFT", top, "BOTTOMLEFT", 0, 0)
 	body:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
@@ -964,6 +935,51 @@ function panel:Setup(frame)
 		listHolder:SetClipsChildren(true)
 	end
 	frame.ListHolder = listHolder
+
+	-- Pets pane chrome: Search / Filter / Sort only (count stays on top bar).
+	local petsChrome = CreateFrame("Frame", nil, listHolder)
+	petsChrome:SetPoint("TOPLEFT", 0, 0)
+	petsChrome:SetPoint("TOPRIGHT", 0, 0)
+	petsChrome:SetHeight(PETS_CHROME_HEIGHT)
+	frame.PetsChrome = petsChrome
+
+	local filterButton = CreateFrame("Button", nil, petsChrome, "UIPanelButtonTemplate")
+	filterButton:SetSize(56, 18)
+	filterButton:SetPoint("TOPRIGHT", -64, -5)
+	filterButton:SetText("Filter")
+	filterButton:SetScript("OnClick", function(button)
+		panel:OpenFilterMenu(button)
+	end)
+	if ns.ink and ns.ink.StylePillTab then
+		-- Gold “hot” Filter control (Full ink sketch toolbar).
+		ns.ink:StylePillTab(filterButton, true)
+	end
+	frame.FilterButton = filterButton
+
+	local sortButton = CreateFrame("Button", nil, petsChrome, "UIPanelButtonTemplate")
+	sortButton:SetSize(56, 18)
+	sortButton:SetPoint("TOPRIGHT", -4, -5)
+	sortButton:SetText("Sort")
+	sortButton:SetScript("OnClick", function(button)
+		panel:OpenSortMenu(button)
+	end)
+	if ns.ink and ns.ink.StylePillTab then
+		ns.ink:StylePillTab(sortButton, false)
+	end
+	frame.SortButton = sortButton
+
+	local search = CreateFrame("EditBox", nil, petsChrome, "SearchBoxTemplate")
+	search:SetHeight(18)
+	search:SetPoint("TOPLEFT", 6, -5)
+	search:SetPoint("RIGHT", filterButton, "LEFT", -4, 0)
+	search:SetAutoFocus(false)
+	search:SetScript("OnTextChanged", function(editBox)
+		if SearchBoxTemplate_OnTextChanged then
+			SearchBoxTemplate_OnTextChanged(editBox)
+		end
+		ns.filters:SetSearch(editBox:GetText() or "")
+	end)
+	frame.SearchBox = search
 
 	body:SetScript("OnSizeChanged", function()
 		if ns.panels.queue and ns.panels.queue.RefreshSidePane then
@@ -1095,7 +1111,7 @@ function panel:Setup(frame)
 	end
 
 	local viewport = CreateFrame("Frame", nil, listHolder)
-	viewport:SetPoint("TOPLEFT", 4, -LIST_EDGE_PAD)
+	viewport:SetPoint("TOPLEFT", petsChrome, "BOTTOMLEFT", 4, -LIST_EDGE_PAD)
 	viewport:SetPoint("BOTTOMRIGHT", -22, LIST_EDGE_PAD)
 	if viewport.SetClipsChildren then
 		viewport:SetClipsChildren(true)
@@ -1108,7 +1124,7 @@ function panel:Setup(frame)
 	frame.ListViewport = viewport
 
 	local scrollBar = CreateFrame("Slider", nil, listHolder)
-	scrollBar:SetPoint("TOPRIGHT", -4, -LIST_EDGE_PAD)
+	scrollBar:SetPoint("TOPRIGHT", petsChrome, "BOTTOMRIGHT", -4, -LIST_EDGE_PAD)
 	scrollBar:SetPoint("BOTTOMRIGHT", -4, LIST_EDGE_PAD)
 	scrollBar:SetWidth(16)
 	scrollBar:SetOrientation("VERTICAL")
