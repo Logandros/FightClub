@@ -183,6 +183,7 @@ local function fillRow(button, petKey, index)
 		button.Breed:Hide()
 		ns.ink:ShowRoundLevelBadge(button, nil, false)
 		ns.ink:ApplySpeciesGlow(button, nil)
+		ns.ink:ApplyFamilyRowWash(button, nil)
 		button.Favorite:Hide()
 		button.Status:Hide()
 		return

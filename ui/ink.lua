@@ -23,18 +23,18 @@ ns.ink.COLOR = {
 
 local CIRCLE = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
 
--- Pet family tint (1-10) for species-gap glow and related chrome.
+-- Pet family tint (1-10) for species glow + row wash (Vito palette).
 ns.ink.FAMILY_RGB = {
-	{ 0.90, 0.72, 0.55 }, -- Humanoid
-	{ 0.78, 0.45, 0.85 }, -- Dragonkin
-	{ 0.45, 0.72, 0.95 }, -- Flying
-	{ 0.45, 0.85, 0.55 }, -- Undead
-	{ 0.78, 0.62, 0.40 }, -- Critter
-	{ 0.72, 0.48, 0.95 }, -- Magic
-	{ 0.95, 0.55, 0.28 }, -- Elemental
-	{ 0.95, 0.78, 0.35 }, -- Beast
-	{ 0.29, 0.56, 0.78 }, -- Aquatic
-	{ 0.70, 0.75, 0.80 }, -- Mechanical
+	{ 0.18, 0.32, 0.62 }, -- Humanoid: dark blue
+	{ 0.28, 0.72, 0.38 }, -- Dragonkin: green
+	{ 0.92, 0.82, 0.28 }, -- Flying: yellow
+	{ 0.35, 0.62, 0.62 }, -- Undead: muted teal
+	{ 0.72, 0.55, 0.38 }, -- Critter: light brown
+	{ 0.62, 0.35, 0.82 }, -- Magic: purple
+	{ 0.92, 0.48, 0.18 }, -- Elemental: orange
+	{ 0.85, 0.22, 0.20 }, -- Beast: red
+	{ 0.45, 0.72, 0.92 }, -- Aquatic: light blue
+	{ 0.62, 0.62, 0.62 }, -- Mechanical: B&W / grayscale
 }
 
 local function setColor(tex, c)
@@ -85,38 +85,55 @@ function ns.ink:ApplySpeciesGlow(button, petType)
 		if core then
 			core:Hide()
 		end
+		self:ApplyFamilyRowWash(button, nil)
 		return
 	end
-	-- Mid-gap bloom that keeps going under the species icon (RIGHT past TypeDecal).
+	-- Soft mid-gap bloom that continues under the species icon (quieter aura).
 	glow:ClearAllPoints()
-	glow:SetPoint("TOP", button, "TOP", 0, -4)
-	glow:SetPoint("BOTTOM", button, "BOTTOM", 0, 4)
-	glow:SetPoint("RIGHT", button.TypeDecal, "RIGHT", 10, 0)
+	glow:SetPoint("TOP", button, "TOP", 0, -8)
+	glow:SetPoint("BOTTOM", button, "BOTTOM", 0, 8)
+	glow:SetPoint("RIGHT", button.TypeDecal, "RIGHT", 4, 0)
 	if button.Icon then
-		glow:SetPoint("LEFT", button.Icon, "RIGHT", 4, 0)
+		glow:SetPoint("LEFT", button.Icon, "RIGHT", 6, 0)
 	else
-		glow:SetWidth(140)
+		glow:SetWidth(120)
 	end
 	if glow.SetGradient and CreateColor then
 		glow:SetColorTexture(1, 1, 1, 1)
 		glow:SetGradient(
 			"HORIZONTAL",
-			CreateColor(c[1], c[2], c[3], 0.02),
-			CreateColor(c[1], c[2], c[3], 0.65)
+			CreateColor(c[1], c[2], c[3], 0.01),
+			CreateColor(c[1], c[2], c[3], 0.28)
 		)
 	else
-		glow:SetColorTexture(c[1], c[2], c[3], 0.32)
+		glow:SetColorTexture(c[1], c[2], c[3], 0.14)
 	end
 	glow:Show()
 
+	-- Tight, low-alpha halo behind the emblem (was oversized / too loud).
 	if core then
-		local w = (button.TypeDecal:GetWidth() or 36) * 1.55
+		local w = (button.TypeDecal:GetWidth() or 36) * 1.12
 		core:ClearAllPoints()
 		core:SetSize(w, w)
 		core:SetPoint("CENTER", button.TypeDecal, "CENTER", 0, 0)
-		core:SetVertexColor(c[1], c[2], c[3], 0.55)
+		core:SetVertexColor(c[1], c[2], c[3], 0.22)
 		core:Show()
 	end
+
+	self:ApplyFamilyRowWash(button, petType)
+end
+
+-- Subtle family-colored wash on the row mid strip (Back), same palette as glow.
+function ns.ink:ApplyFamilyRowWash(button, petType)
+	if not button or not button.Back then
+		return
+	end
+	local c = self:GetFamilyColor(petType)
+	if not c then
+		button.Back:SetColorTexture(0.06, 0.06, 0.07, 0.92)
+		return
+	end
+	button.Back:SetColorTexture(c[1], c[2], c[3], 0.14)
 end
 
 -- Thick ink outline: edge textures ONLY (no BackdropTemplate / no full-rect fill).
