@@ -472,12 +472,24 @@ local function createTeamSlot(parent, slotIndex)
 
 	slot.LevelBg, slot.Level = attachLevelBadge(slot, slot.Icon)
 
+	-- Quiet family watermark under the 3D model (overlay only — no reserved column).
+	slot.TypeDecal = slot:CreateTexture(nil, "ARTWORK", nil, 0)
+	slot.TypeDecal:SetSize(48, 48)
+	slot.TypeDecal:SetPoint("CENTER", 0, 0) -- re-anchored to Model below
+	slot.TypeDecal:SetAlpha(0.32)
+	slot.TypeDecal:Hide()
+
+	slot.Breed = slot:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	slot.Breed:Hide()
+
 	slot.Model = CreateFrame("PlayerModel", nil, slot)
 	slot.Model:SetSize(SLOT_MODEL, SLOT_MODEL)
 	slot.Model:SetPoint("TOPRIGHT", -6, -6)
-	slot.Model:SetFrameLevel(slot:GetFrameLevel() + 1)
+	slot.Model:SetFrameLevel(slot:GetFrameLevel() + 2)
 	slot.Model:EnableMouse(false)
 	slot.Model:Hide()
+	slot.TypeDecal:ClearAllPoints()
+	slot.TypeDecal:SetPoint("CENTER", slot.Model, "CENTER", 0, 0)
 
 	slot.Name = slot:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
 	slot.Name:SetPoint("TOPLEFT", slot.Icon, "TOPRIGHT", 6, 2)
@@ -492,9 +504,11 @@ local function createTeamSlot(parent, slotIndex)
 	slot.Sub:SetJustifyH("LEFT")
 	slot.Sub:SetWordWrap(false)
 
+	-- HP/XP start clear of the round level badge on icon BOTTOMRIGHT (~12px past name left).
+	local BAR_CLEAR = 12
 	slot.Heart = slot:CreateTexture(nil, "ARTWORK")
 	slot.Heart:SetSize(12, 12)
-	slot.Heart:SetPoint("TOPLEFT", slot.Name, "BOTTOMLEFT", 0, -2)
+	slot.Heart:SetPoint("TOPLEFT", slot.Name, "BOTTOMLEFT", BAR_CLEAR, -2)
 	slot.Heart:SetTexture("Interface\\Common\\Friendship-Heart")
 	slot.Heart:Hide()
 
@@ -1031,6 +1045,40 @@ function panel:UpdateTeamPane()
 			end
 		end
 
+		local function clearFamilyMark()
+			if slot.TypeDecal then
+				slot.TypeDecal:Hide()
+			end
+			if ns.ink and ns.ink.StyleBreedOnEmblem then
+				ns.ink:StyleBreedOnEmblem(slot, nil)
+			elseif slot.Breed then
+				slot.Breed:Hide()
+			end
+		end
+
+		local function setFamilyMark(info)
+			if not slot.TypeDecal or not info then
+				clearFamilyMark()
+				return
+			end
+			local typeIcon = ns.petInfo and ns.petInfo:GetTypeIcon(info.petType)
+			if typeIcon then
+				slot.TypeDecal:SetTexture(typeIcon)
+				slot.TypeDecal:SetTexCoord(ns.petInfo:GetTypeIconTexCoords(info.petType))
+				slot.TypeDecal:SetAlpha(0.32)
+				slot.TypeDecal:Show()
+			else
+				slot.TypeDecal:Hide()
+			end
+			if ns.ink and ns.ink.StyleBreedOnEmblem then
+				ns.ink:StyleBreedOnEmblem(slot, info.breedName)
+			end
+			-- Keep breed with the quiet watermark under the 3D model (not over it).
+			if slot.Breed then
+				slot.Breed:SetDrawLayer("ARTWORK", 1)
+			end
+		end
+
 		local special = ns.tags and ns.tags.IsSpecial and select(1, ns.tags:IsSpecial(displayID))
 		if special and not petID then
 			slot.Icon:SetTexture("Interface\\Icons\\INV_Misc_QuestionMark")
@@ -1044,6 +1092,7 @@ function panel:UpdateTeamPane()
 			end
 			ns.ink:ShowRoundLevelBadge(slot, nil, false)
 			ns.ink:ApplyTeamSlotWash(slot, nil)
+			clearFamilyMark()
 			setTeamSlotHealth(slot, nil)
 			setTeamSlotXP(slot, nil)
 			clearAbilities()
@@ -1074,6 +1123,7 @@ function panel:UpdateTeamPane()
 				end
 				ns.ink:ShowRoundLevelBadge(slot, info.level, info.level ~= nil)
 				ns.ink:ApplyTeamSlotWash(slot, info.petType)
+				setFamilyMark(info)
 				slot.Sub:SetText("")
 				slot.Sub:Hide()
 				setTeamSlotHealth(slot, info)
@@ -1104,6 +1154,7 @@ function panel:UpdateTeamPane()
 				end
 				ns.ink:ShowRoundLevelBadge(slot, nil, false)
 				ns.ink:ApplyTeamSlotWash(slot, nil)
+				clearFamilyMark()
 				setTeamSlotHealth(slot, nil)
 				setTeamSlotXP(slot, nil)
 				clearAbilities()
@@ -1142,6 +1193,7 @@ function panel:UpdateTeamPane()
 			end
 			ns.ink:ShowRoundLevelBadge(slot, nil, false)
 			ns.ink:ApplyTeamSlotWash(slot, nil)
+			clearFamilyMark()
 			setTeamSlotHealth(slot, nil)
 			setTeamSlotXP(slot, nil)
 			clearAbilities()
