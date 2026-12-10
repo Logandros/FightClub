@@ -22,6 +22,19 @@ end
 -- Dark ink on parchment (Options only). Avoid GameFontHighlight white.
 local INK_R, INK_G, INK_B = 0.18, 0.12, 0.06
 local INK_DIM_R, INK_DIM_G, INK_DIM_B = 0.32, 0.24, 0.14
+-- Headers: near-black espresso (mustard gold blended into parchment).
+local HEADER_R, HEADER_G, HEADER_B = 0.08, 0.05, 0.02
+
+local function styleHeader(fs, size)
+	if not fs then
+		return
+	end
+	local fontPath = fs:GetFont()
+	if fontPath then
+		fs:SetFont(fontPath, size or 14, "OUTLINE")
+	end
+	fs:SetTextColor(HEADER_R, HEADER_G, HEADER_B)
+end
 
 local function makeCheckbox(parent, label, checked, onClick)
 	local btn = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
@@ -100,7 +113,7 @@ function panel:Setup(frame)
 	title:ClearAllPoints()
 	title:SetPoint("TOPLEFT", 16, -16)
 	title:SetText("Options")
-	title:SetTextColor(0.55, 0.28, 0.08)
+	styleHeader(title, 16)
 
 	local scroll = CreateFrame("ScrollFrame", nil, frame, "UIPanelScrollFrameTemplate")
 	scroll:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -8)
@@ -130,7 +143,7 @@ function panel:Setup(frame)
 	local interactLabelText = child:CreateFontString(nil, "ARTWORK", "GameFontNormal")
 	interactLabelText:SetPoint("TOPLEFT", 0, 0)
 	interactLabelText:SetText("Target Interact")
-	interactLabelText:SetTextColor(0.55, 0.28, 0.08)
+	styleHeader(interactLabelText, 13)
 
 	local help = child:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
 	help:SetPoint("TOPLEFT", interactLabelText, "BOTTOMLEFT", 0, -6)
@@ -161,7 +174,7 @@ function panel:Setup(frame)
 	local battleTitle = child:CreateFontString(nil, "ARTWORK", "GameFontNormal")
 	battleTitle:SetPoint("TOPLEFT", queueNote, "BOTTOMLEFT", 0, -24)
 	battleTitle:SetText("Battle")
-	battleTitle:SetTextColor(0.55, 0.28, 0.08)
+	styleHeader(battleTitle, 13)
 
 	local showAfter = makeCheckbox(child, "Show Fight Club after battle", ns.settings.showAfterBattle, function(checked)
 		ns.settings.showAfterBattle = checked and true or false
@@ -199,7 +212,7 @@ function panel:Setup(frame)
 	local chromeTitle = child:CreateFontString(nil, "ARTWORK", "GameFontNormal")
 	chromeTitle:SetPoint("TOPLEFT", battleHelp, "BOTTOMLEFT", 0, -20)
 	chromeTitle:SetText("Extras")
-	chromeTitle:SetTextColor(0.55, 0.28, 0.08)
+	styleHeader(chromeTitle, 13)
 
 	local chromeStrip = makeCheckbox(child, "Show Heal / Bandage / Safari strip", ns.settings.showChromeStrip ~= false, function(checked)
 		ns.settings.showChromeStrip = checked and true or false
