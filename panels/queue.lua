@@ -14,10 +14,27 @@ local function showMenu(menu, anchor)
 	ns.menu:Show(menu, anchor)
 end
 
+local function canPickupPet()
+	if InCombatLockdown and InCombatLockdown() then
+		return false
+	end
+	if C_PetBattles and C_PetBattles.IsInBattle and C_PetBattles.IsInBattle() then
+		return false
+	end
+	if C_PetBattles and C_PetBattles.GetPVPMatchmakingInfo and C_PetBattles.GetPVPMatchmakingInfo() then
+		return false
+	end
+	if C_PetJournal.IsJournalUnlocked and not C_PetJournal.IsJournalUnlocked() then
+		return false
+	end
+	return true
+end
+
 local function createQueueRow(parent)
 	local button = CreateFrame("Button", nil, parent)
 	button:SetHeight(ROW_HEIGHT)
 	button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+	button:RegisterForDrag("LeftButton")
 
 	-- Soft dark bar behind name/breed (icon sits outside it, Rematch-style).
 	button.Back = button:CreateTexture(nil, "BACKGROUND", nil, -1)
@@ -116,11 +133,22 @@ local function createQueueRow(parent)
 				GameTooltip:AddLine(format("Health %d / %d", health, maxHealth), 0.7, 0.9, 0.7)
 			end
 		end
+		GameTooltip:AddLine("Drag to Current Team to slot", 0.5, 0.5, 0.5)
 		GameTooltip:AddLine("Double-click: send to top", 0.5, 0.5, 0.5)
 		GameTooltip:AddLine("Right-click: move / remove", 0.5, 0.5, 0.5)
 		GameTooltip:Show()
 	end)
 	button:SetScript("OnLeave", GameTooltip_Hide)
+	-- Same battlepet cursor as Pets list → Current Team slots receive via OnReceiveDrag.
+	button:SetScript("OnDragStart", function(self)
+		if not canPickupPet() or not self.petID then
+			return
+		end
+		local info = ns.petInfo:Get(self.petID)
+		if info and info.isOwned and info.petID and info.canBattle ~= false then
+			C_PetJournal.PickupPet(info.petID)
+		end
+	end)
 
 	return button
 end
