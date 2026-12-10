@@ -403,55 +403,88 @@ function chrome:RefreshSafariShine(teamID)
 	self.safariShine = true
 end
 
+-- Bump when Safari overlay layout changes so /reload rebuilds mid-session frames.
+local SAFARI_VISUAL_VER = 2
+
 local function ensureSafariVisuals(btn)
-	if not btn or btn.FightClubSafariVisuals then
+	if not btn then
 		return
 	end
-	btn.FightClubSafariVisuals = true
+	if btn.FightClubSafariVisuals == SAFARI_VISUAL_VER then
+		return
+	end
 
-	-- Hide shared green-X cancel; Safari uses a red down-arrow instead.
+	-- Tear down prior pulse/arrow if we're upgrading visuals.
+	if btn.PulseAnim then
+		btn.PulseAnim:Stop()
+	end
+	if btn.PulseGlow then
+		btn.PulseGlow:Hide()
+	end
+	if btn.RemoveArrow then
+		btn.RemoveArrow:Hide()
+	end
+	if btn.RemoveArrowBg then
+		btn.RemoveArrowBg:Hide()
+	end
+
+	btn.FightClubSafariVisuals = SAFARI_VISUAL_VER
+
+	-- Hide shared green-X cancel / static shine (Safari owns its overlays).
 	if btn.Cancel then
 		btn.Cancel:Hide()
 	end
-	-- Static shine unused — pulse glow replaces it for not-wearing.
 	if btn.Shine then
 		btn.Shine:Hide()
 	end
 
-	local arrow = btn:CreateTexture(nil, "OVERLAY", nil, 6)
-	arrow:SetSize(14, 14)
-	arrow:SetPoint("BOTTOMRIGHT", 2, -1)
-	-- Collapse chevron reads as "remove / put away"; tint red.
-	arrow:SetTexture("Interface\\Buttons\\UI-Panel-CollapseButton-Up")
-	arrow:SetVertexColor(1, 0.18, 0.18, 1)
-	arrow:Hide()
-	btn.RemoveArrow = arrow
-
-	local glow = btn:CreateTexture(nil, "OVERLAY", nil, 5)
-	glow:SetPoint("TOPLEFT", -4, 4)
-	glow:SetPoint("BOTTOMRIGHT", 4, -4)
-	glow:SetTexture("Interface\\Buttons\\UI-ActionButton-Border")
+	-- Pulse: solid wash locked to the icon square (edge-to-edge, not ActionButton-Border padding).
+	local glow = btn.PulseGlow or btn:CreateTexture(nil, "OVERLAY", nil, 4)
+	glow:ClearAllPoints()
+	glow:SetAllPoints(btn.Icon)
+	glow:SetTexture("Interface\\Buttons\\WHITE8X8")
 	glow:SetBlendMode("ADD")
-	glow:SetVertexColor(1, 0.82, 0.25, 1)
+	glow:SetVertexColor(1, 0.78, 0.18, 1)
 	glow:SetAlpha(0.35)
 	glow:Hide()
 	btn.PulseGlow = glow
 
-	local ag = glow:CreateAnimationGroup()
-	ag:SetLooping("REPEAT")
-	local fadeIn = ag:CreateAnimation("Alpha")
-	fadeIn:SetFromAlpha(0.25)
-	fadeIn:SetToAlpha(0.95)
-	fadeIn:SetDuration(0.7)
-	fadeIn:SetSmoothing("IN_OUT")
-	fadeIn:SetOrder(1)
-	local fadeOut = ag:CreateAnimation("Alpha")
-	fadeOut:SetFromAlpha(0.95)
-	fadeOut:SetToAlpha(0.25)
-	fadeOut:SetDuration(0.7)
-	fadeOut:SetSmoothing("IN_OUT")
-	fadeOut:SetOrder(2)
-	btn.PulseAnim = ag
+	if not btn.PulseAnim then
+		local ag = glow:CreateAnimationGroup()
+		ag:SetLooping("REPEAT")
+		local fadeIn = ag:CreateAnimation("Alpha")
+		fadeIn:SetFromAlpha(0.2)
+		fadeIn:SetToAlpha(0.72)
+		fadeIn:SetDuration(0.7)
+		fadeIn:SetSmoothing("IN_OUT")
+		fadeIn:SetOrder(1)
+		local fadeOut = ag:CreateAnimation("Alpha")
+		fadeOut:SetFromAlpha(0.72)
+		fadeOut:SetToAlpha(0.2)
+		fadeOut:SetDuration(0.7)
+		fadeOut:SetSmoothing("IN_OUT")
+		fadeOut:SetOrder(2)
+		btn.PulseAnim = ag
+	end
+
+	-- Red down-arrow: larger + dark plate so it reads on the hat art.
+	local arrowBg = btn.RemoveArrowBg or btn:CreateTexture(nil, "OVERLAY", nil, 5)
+	arrowBg:ClearAllPoints()
+	arrowBg:SetSize(18, 18)
+	arrowBg:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", 1, -1)
+	arrowBg:SetColorTexture(0, 0, 0, 0.72)
+	arrowBg:Hide()
+	btn.RemoveArrowBg = arrowBg
+
+	local arrow = btn.RemoveArrow or btn:CreateTexture(nil, "OVERLAY", nil, 6)
+	arrow:ClearAllPoints()
+	arrow:SetSize(20, 20)
+	arrow:SetPoint("CENTER", arrowBg, "CENTER", 0, 1)
+	-- Collapse chevron = clear down mark; red tint.
+	arrow:SetTexture("Interface\\Buttons\\UI-Panel-CollapseButton-Up")
+	arrow:SetVertexColor(1, 0.2, 0.18, 1)
+	arrow:Hide()
+	btn.RemoveArrow = arrow
 end
 
 local function setSafariPulse(on)
@@ -459,6 +492,9 @@ local function setSafariPulse(on)
 		return
 	end
 	if on then
+		-- Keep wash locked to the icon square every show (edge-to-edge).
+		safariBtn.PulseGlow:ClearAllPoints()
+		safariBtn.PulseGlow:SetAllPoints(safariBtn.Icon)
 		safariBtn.PulseGlow:Show()
 		if safariBtn.PulseAnim and not safariBtn.PulseAnim:IsPlaying() then
 			safariBtn.PulseAnim:Play()
@@ -497,15 +533,21 @@ function chrome:UpdateSafariButton()
 		safariBtn.Icon:SetDesaturated(false)
 		safariBtn.Icon:SetVertexColor(1, 1, 1)
 		safariBtn.Border:SetVertexColor(0.75, 0.55, 0.2, 1)
+		if safariBtn.RemoveArrowBg then
+			safariBtn.RemoveArrowBg:Show()
+		end
 		if safariBtn.RemoveArrow then
 			safariBtn.RemoveArrow:Show()
 		end
 		setSafariPulse(false)
 	elseif hasHat then
-		-- Owned, not wearing: natural icon + pulsating glow.
+		-- Owned, not wearing: natural icon + edge-to-edge pulsating wash.
 		safariBtn.Icon:SetDesaturated(false)
 		safariBtn.Icon:SetVertexColor(1, 1, 1)
 		safariBtn.Border:SetVertexColor(0.65, 0.65, 0.65, 0.9)
+		if safariBtn.RemoveArrowBg then
+			safariBtn.RemoveArrowBg:Hide()
+		end
 		if safariBtn.RemoveArrow then
 			safariBtn.RemoveArrow:Hide()
 		end
@@ -515,6 +557,9 @@ function chrome:UpdateSafariButton()
 		safariBtn.Icon:SetDesaturated(true)
 		safariBtn.Icon:SetVertexColor(0.5, 0.5, 0.5)
 		safariBtn.Border:SetVertexColor(0.65, 0.65, 0.65, 0.9)
+		if safariBtn.RemoveArrowBg then
+			safariBtn.RemoveArrowBg:Hide()
+		end
 		if safariBtn.RemoveArrow then
 			safariBtn.RemoveArrow:Hide()
 		end
