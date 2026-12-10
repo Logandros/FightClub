@@ -783,9 +783,9 @@ function panel:Setup(frame)
 	list:SetWidth(LIST_WIDTH)
 	self.list = list
 
-	list.Scroll = CreateFrame("Slider", nil, list, "UIPanelScrollBarTemplate")
-	list.Scroll:SetPoint("TOPRIGHT", -4, -20)
-	list.Scroll:SetPoint("BOTTOMRIGHT", -4, 20)
+	list.Scroll = ns.panelSurface:CreateSlimScrollBar(list)
+	list.Scroll:SetPoint("TOPRIGHT", -4, -6)
+	list.Scroll:SetPoint("BOTTOMRIGHT", -4, 6)
 	list.Scroll:SetMinMaxValues(0, 0)
 	list.Scroll:SetValueStep(1)
 	list.Scroll:SetObeyStepOnDrag(true)
@@ -1036,7 +1036,7 @@ function panel:Setup(frame)
 		teamList.buttons[i] = button
 	end
 
-	teamList.Scroll = CreateFrame("Slider", nil, teamList, "UIPanelScrollBarTemplate")
+	teamList.Scroll = ns.panelSurface:CreateSlimScrollBar(teamList)
 	teamList.Scroll:SetPoint("TOPRIGHT", 0, -4)
 	teamList.Scroll:SetPoint("BOTTOMRIGHT", 0, 4)
 	teamList.Scroll:SetMinMaxValues(0, 0)

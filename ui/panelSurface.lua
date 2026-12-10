@@ -30,3 +30,27 @@ function ns.panelSurface:ApplyRowBackground(texture, kind)
 	local c = self.ROW[kind or "normal"] or self.ROW.normal
 	texture:SetColorTexture(c[1], c[2], c[3], c[4])
 end
+
+-- Slim track/thumb scrollbar (Pets list / menus). Prefer over UIPanelScrollBarTemplate.
+function ns.panelSurface:CreateSlimScrollBar(parent, width)
+	width = width or 16
+	local bar = CreateFrame("Slider", nil, parent)
+	bar:SetWidth(width)
+	bar:SetOrientation("VERTICAL")
+	bar:SetMinMaxValues(0, 0)
+	bar:SetValue(0)
+	bar:SetObeyStepOnDrag(true)
+
+	local track = bar:CreateTexture(nil, "BACKGROUND")
+	track:SetAllPoints()
+	track:SetColorTexture(0.1, 0.1, 0.1, 0.8)
+	bar.Track = track
+
+	local thumb = bar:CreateTexture(nil, "ARTWORK")
+	thumb:SetSize(math.max(10, width - 2), 32)
+	thumb:SetColorTexture(0.35, 0.35, 0.35, 1)
+	bar:SetThumbTexture(thumb)
+	bar.Thumb = thumb
+
+	return bar
+end

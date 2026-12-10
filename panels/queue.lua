@@ -517,9 +517,9 @@ function panel:Setup(frame)
 	list:SetPoint("BOTTOMRIGHT", 0, 0)
 	self.list = list
 
-	list.Scroll = CreateFrame("Slider", nil, list, "UIPanelScrollBarTemplate")
-	list.Scroll:SetPoint("TOPRIGHT", -4, -20)
-	list.Scroll:SetPoint("BOTTOMRIGHT", -4, 20)
+	list.Scroll = ns.panelSurface:CreateSlimScrollBar(list)
+	list.Scroll:SetPoint("TOPRIGHT", -4, -6)
+	list.Scroll:SetPoint("BOTTOMRIGHT", -4, 6)
 	list.Scroll:SetMinMaxValues(0, 0)
 	list.Scroll:SetValueStep(1)
 	list.Scroll:SetObeyStepOnDrag(true)
@@ -593,7 +593,7 @@ function panel:Setup(frame)
 		end)
 		picker.buttons[i] = button
 	end
-	picker.Scroll = CreateFrame("Slider", nil, picker, "UIPanelScrollBarTemplate")
+	picker.Scroll = ns.panelSurface:CreateSlimScrollBar(picker)
 	picker.Scroll:SetPoint("TOPRIGHT", -6, -58)
 	picker.Scroll:SetPoint("BOTTOMRIGHT", -6, 12)
 	picker.Scroll:SetMinMaxValues(0, 0)
