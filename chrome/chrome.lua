@@ -404,7 +404,8 @@ function chrome:RefreshSafariShine(teamID)
 end
 
 -- Bump when Safari overlay layout changes so /reload rebuilds mid-session frames.
-local SAFARI_VISUAL_VER = 4
+local SAFARI_VISUAL_VER = 5
+local LEVELING_STAT_TEX = "Interface\\AddOns\\FightClub\\media\\levelingstat"
 
 local function ensureSafariVisuals(btn)
 	if not btn then
@@ -421,9 +422,11 @@ local function ensureSafariVisuals(btn)
 	if btn.PulseGlow then
 		btn.PulseGlow:Hide()
 	end
-	-- Old RemoveArrow was a Texture (collapse button → red square); hide any leftover.
 	if btn.RemoveArrow and btn.RemoveArrow.Hide then
 		btn.RemoveArrow:Hide()
+	end
+	if btn.RemoveArrowFS then
+		btn.RemoveArrowFS:Hide()
 	end
 	if btn.RemoveArrowBg then
 		btn.RemoveArrowBg:Hide()
@@ -469,25 +472,27 @@ local function ensureSafariVisuals(btn)
 		btn.PulseAnim = ag
 	end
 
-	-- Wearing: real down-chevron FontString (~45% of icon), red semi-transparent, centered.
-	-- ASCII "v" + OUTLINE — Friz often lacks ▼ and collapse-button textures read as squares.
+	-- Wearing: same levelingstat arrow as team slots, red-tinted + flipped down, centered.
 	local iconW = (btn.Icon and btn.Icon:GetWidth()) or (btn:GetWidth()) or 28
-	local fontSize = math.max(12, math.floor(iconW * 0.48))
-	local arrow = btn.RemoveArrowFS
+	local size = math.max(12, math.floor(iconW * 0.48))
+	local arrow = btn.RemoveArrowTex
 	if not arrow then
-		arrow = btn:CreateFontString(nil, "OVERLAY")
-		btn.RemoveArrowFS = arrow
-	end
-	local fontPath = (GameFontNormalLarge and GameFontNormalLarge:GetFont()) or (GameFontNormal and GameFontNormal:GetFont())
-	if fontPath then
-		arrow:SetFont(fontPath, fontSize, "OUTLINE")
-	else
-		arrow:SetFontObject(GameFontNormalLarge)
+		arrow = btn:CreateTexture(nil, "OVERLAY", nil, 6)
+		btn.RemoveArrowTex = arrow
 	end
 	arrow:ClearAllPoints()
-	arrow:SetPoint("CENTER", btn.Icon, "CENTER", 0, -1)
-	arrow:SetText("v")
-	arrow:SetTextColor(1, 0.22, 0.18, 0.85)
+	arrow:SetSize(size, size)
+	arrow:SetPoint("CENTER", btn.Icon, "CENTER", 0, 0)
+	arrow:SetTexture(LEVELING_STAT_TEX)
+	-- Flip up-arrow to down (rotation preferred; TexCoord fallback).
+	if arrow.SetRotation then
+		arrow:SetRotation(math.pi)
+		arrow:SetTexCoord(0, 1, 0, 1)
+	else
+		arrow:SetTexCoord(0, 1, 1, 0)
+	end
+	arrow:SetVertexColor(1, 0.22, 0.18, 1)
+	arrow:SetAlpha(0.9)
 	arrow:Hide()
 	btn.RemoveArrow = arrow
 end
