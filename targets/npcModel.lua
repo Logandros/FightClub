@@ -38,14 +38,14 @@ local function trySpeciesDisplay(model, speciesID)
 	if type(creatureDisplayID) == "number" and creatureDisplayID > 0 and model.SetDisplayInfo then
 		if pcall(model.SetDisplayInfo, model, creatureDisplayID) then
 			model.displayID = creatureDisplayID
-			frameModel(model, 1.7)
+			frameModel(model, 2.0)
 			return true
 		end
 	end
 	if type(creatureID) == "number" and creatureID > 0 then
 		pcall(model.SetCreature, model, creatureID)
 		model.displayID = creatureID
-		frameModel(model, 1.7)
+		frameModel(model, 2.0)
 		return true
 	end
 	return false
@@ -85,7 +85,7 @@ function ns.npcModel:Apply(model, npcID, opts)
 		local displayID = ok and model.GetDisplayInfo and model:GetDisplayInfo() or nil
 		if type(displayID) == "number" and displayID > 0 then
 			model.displayID = displayID
-			frameModel(model, 1.55)
+			frameModel(model, 2.0)
 			return true
 		end
 

@@ -17,7 +17,7 @@ local PANE_GAP = 4
 -- Blizzard-style loadout plates (icon/HP/XP/abilities/model); Target chrome stays above.
 local SLOT_HEIGHT = 104
 local SLOT_ICON = 36
-local SLOT_MODEL = 56
+local SLOT_MODEL = 72
 local SLOT_ABILITY = 22
 -- Smaller Target model so all 3 team slots fit (proportional Target vs Team).
 local MODEL_HEIGHT = 72
