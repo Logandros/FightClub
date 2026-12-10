@@ -78,25 +78,14 @@ local function createQueueRow(parent)
 	button.Favorite:SetAtlas("PetJournal-FavoritesIcon")
 	button.Favorite:Hide()
 
-	-- Level bubble on the icon corner (dark fill + gold rim).
-	button.LevelPlate = button:CreateTexture(nil, "OVERLAY", nil, 1)
-	button.LevelPlate:SetSize(18, 18)
-	button.LevelPlate:SetPoint("CENTER", button.Icon, "BOTTOMRIGHT", -2, 4)
-	button.LevelPlate:SetColorTexture(0.08, 0.07, 0.04, 0.95)
-	button.LevelPlate:Hide()
-
-	button.LevelRing = button:CreateTexture(nil, "OVERLAY", nil, 2)
-	button.LevelRing:SetTexture("Interface\\Common\\WhiteIconFrame")
-	button.LevelRing:SetPoint("TOPLEFT", button.LevelPlate, "TOPLEFT", -1, 1)
-	button.LevelRing:SetPoint("BOTTOMRIGHT", button.LevelPlate, "BOTTOMRIGHT", 1, -1)
-	button.LevelRing:SetVertexColor(0.95, 0.78, 0.25)
-	button.LevelRing:Hide()
-
-	button.LevelText = button:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-	button.LevelText:SetPoint("CENTER", button.LevelPlate, "CENTER", 0, -0.5)
-	button.LevelText:SetJustifyH("CENTER")
-	button.LevelText:SetTextColor(1, 0.92, 0.55)
-	button.LevelText:Hide()
+	-- Round ink level badge + species-gap glow (#3 Glow toward species).
+	ns.ink:CreateRoundLevelBadge(button, button.Icon, {
+		size = 18,
+		x = -2,
+		y = 4,
+		bindLevel = false,
+	})
+	ns.ink:EnsureSpeciesGlow(button)
 
 	button:SetScript("OnClick", function(self, mouseButton)
 		panel:OnRowClick(self.petID, mouseButton, self)
@@ -194,16 +183,8 @@ local function fillQueueRow(button, petID, selected)
 	button.Favorite:SetShown(not not (info and info.isFavorite))
 
 	local level = info and info.level
-	if level then
-		button.LevelText:SetText(tostring(level))
-		button.LevelPlate:Show()
-		button.LevelRing:Show()
-		button.LevelText:Show()
-	else
-		button.LevelPlate:Hide()
-		button.LevelRing:Hide()
-		button.LevelText:Hide()
-	end
+	ns.ink:ShowRoundLevelBadge(button, level, level ~= nil)
+	ns.ink:ApplySpeciesGlow(button, typeIcon and info and info.petType or nil)
 
 	ns.panelSurface:ApplyRowBackground(button.Background, selected and "selected" or "normal")
 end

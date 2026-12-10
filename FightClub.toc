@@ -66,6 +66,7 @@ battle\battleData.lua
 chrome\battleDates.lua
 chrome\chrome.lua
 
+ui\ink.lua
 ui\menu.lua
 ui\panelSurface.lua
 ui\frame.xml

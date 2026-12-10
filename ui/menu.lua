@@ -78,16 +78,20 @@ local function ensureFrame()
 	menuFrame:SetFrameStrata("TOOLTIP")
 	menuFrame:SetFrameLevel(100)
 	menuFrame:SetClampedToScreen(true)
-	menuFrame:SetBackdrop({
-		bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background-Dark",
-		edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-		tile = true,
-		tileSize = 16,
-		edgeSize = 12,
-		insets = { left = 3, right = 3, top = 3, bottom = 3 },
-	})
-	menuFrame:SetBackdropColor(0.04, 0.04, 0.06, 0.97)
-	menuFrame:SetBackdropBorderColor(0.55, 0.48, 0.28, 0.95)
+	if ns.ink and ns.ink.StyleMenuFrame then
+		ns.ink:StyleMenuFrame(menuFrame)
+	else
+		menuFrame:SetBackdrop({
+			bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background-Dark",
+			edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+			tile = true,
+			tileSize = 16,
+			edgeSize = 12,
+			insets = { left = 3, right = 3, top = 3, bottom = 3 },
+		})
+		menuFrame:SetBackdropColor(0.04, 0.04, 0.06, 0.97)
+		menuFrame:SetBackdropBorderColor(0.55, 0.48, 0.28, 0.95)
+	end
 	menuFrame:EnableMouse(true)
 	menuFrame:EnableMouseWheel(true)
 	menuFrame:Hide()

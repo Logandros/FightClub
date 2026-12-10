@@ -41,6 +41,9 @@ function ui:Initialize()
 	self:CreatePanels()
 	self:SetPanel(ns.settings.currentPanel or C.DEFAULT_PANEL)
 	self:SetMinimized(ns.settings.minimized and true or false)
+	if ns.ink and ns.ink.ApplyMainWindow then
+		ns.ink:ApplyMainWindow(frame)
+	end
 	if ns.chrome and ns.chrome.Setup and frame.ChromeBar then
 		ns.chrome:Setup(frame.ChromeBar)
 		ns.chrome:ApplyLayout()

@@ -13,22 +13,16 @@ local LIST_EDGE_PAD = 2
 local TEAM_PANE_WIDTH = 228
 local SLOT_HEIGHT = 72
 local MODEL_HEIGHT = 120
-local LEVEL_BADGE_W = 18
-local LEVEL_BADGE_H = 12
 local C = ns.constants
 local NAME_R, NAME_G, NAME_B = 1, 0.82, 0 -- GameFontNormal / Blizzard journal gold
 
 local function attachLevelBadge(parent, icon)
-	local bg = parent:CreateTexture(nil, "OVERLAY", nil, 6)
-	bg:SetSize(LEVEL_BADGE_W, LEVEL_BADGE_H)
-	bg:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", 1, 0)
-	bg:SetColorTexture(0, 0, 0, 0.9)
-
-	local fs = parent:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-	fs:SetPoint("CENTER", bg, "CENTER", 0, 0)
-	fs:SetJustifyH("CENTER")
-	fs:SetTextColor(1, 0.92, 0.4)
-	return bg, fs
+	local plate, _, fs = ns.ink:CreateRoundLevelBadge(parent, icon, {
+		size = 16,
+		x = 0,
+		y = 2,
+	})
+	return plate, fs
 end
 
 local function petTypeName(petType)
@@ -145,27 +139,8 @@ local function createRow(parent)
 	button.Favorite:SetAtlas("PetJournal-FavoritesIcon")
 	button.Favorite:Hide()
 
-	button.LevelPlate = button:CreateTexture(nil, "OVERLAY", nil, 1)
-	button.LevelPlate:SetSize(18, 18)
-	button.LevelPlate:SetPoint("CENTER", button.Icon, "BOTTOMRIGHT", -2, 4)
-	button.LevelPlate:SetColorTexture(0.08, 0.07, 0.04, 0.95)
-	button.LevelPlate:Hide()
-
-	button.LevelRing = button:CreateTexture(nil, "OVERLAY", nil, 2)
-	button.LevelRing:SetTexture("Interface\\Common\\WhiteIconFrame")
-	button.LevelRing:SetPoint("TOPLEFT", button.LevelPlate, "TOPLEFT", -1, 1)
-	button.LevelRing:SetPoint("BOTTOMRIGHT", button.LevelPlate, "BOTTOMRIGHT", 1, -1)
-	button.LevelRing:SetVertexColor(0.95, 0.78, 0.25)
-	button.LevelRing:Hide()
-
-	button.Level = button:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-	button.Level:SetPoint("CENTER", button.LevelPlate, "CENTER", 0, -0.5)
-	button.Level:SetJustifyH("CENTER")
-	button.Level:SetTextColor(1, 0.92, 0.55)
-	button.Level:Hide()
-
-	-- Keep LevelBg alias so any leftover callers still work.
-	button.LevelBg = button.LevelPlate
+	ns.ink:CreateRoundLevelBadge(button, button.Icon, { size = 18, x = -2, y = 4 })
+	ns.ink:EnsureSpeciesGlow(button)
 
 	button:SetScript("OnClick", function(self, mouseButton)
 		local cursorPet = getPetOnCursor()
@@ -205,9 +180,8 @@ local function fillRow(button, petKey, index)
 		button.Border:SetVertexColor(0.5, 0.5, 0.5)
 		button.TypeDecal:Hide()
 		button.Breed:Hide()
-		button.Level:Hide()
-		button.LevelPlate:Hide()
-		button.LevelRing:Hide()
+		ns.ink:ShowRoundLevelBadge(button, nil, false)
+		ns.ink:ApplySpeciesGlow(button, nil)
 		button.Favorite:Hide()
 		button.Status:Hide()
 		return
@@ -271,17 +245,8 @@ local function fillRow(button, petKey, index)
 
 	button.Favorite:SetShown(not not info.isFavorite)
 
-	if info.isOwned and info.level then
-		button.Level:SetText(tostring(info.level))
-		button.LevelPlate:Show()
-		button.LevelRing:Show()
-		button.Level:Show()
-	else
-		button.Level:SetText("")
-		button.LevelPlate:Hide()
-		button.LevelRing:Hide()
-		button.Level:Hide()
-	end
+	ns.ink:ShowRoundLevelBadge(button, info.isOwned and info.level or nil, info.isOwned and info.level ~= nil)
+	ns.ink:ApplySpeciesGlow(button, typeIcon and info.petType or nil)
 
 	local selected = panel.selectedPetKey ~= nil and panel.selectedPetKey == petKey
 	ns.panelSurface:ApplyRowBackground(button.Background, selected and "selected" or "normal")
@@ -862,8 +827,7 @@ function panel:UpdateTeamPane()
 			slot.Icon:SetDesaturated(false)
 			slot.Name:SetText(special == "leveling" and "Leveling" or special == "random" and "Random" or special == "ignored" and "Ignored" or "Special")
 			slot.Sub:SetText("")
-			slot.Level:SetText("")
-			slot.LevelBg:Hide()
+			ns.ink:ShowRoundLevelBadge(slot, nil, false)
 			setTeamSlotHealth(slot, nil)
 			for i = 1, 3 do
 				slot.Abilities[i]:SetTexture(nil)
@@ -885,8 +849,7 @@ function panel:UpdateTeamPane()
 				else
 					slot.Name:SetTextColor(info.qualityR or 1, info.qualityG or 1, info.qualityB or 1)
 				end
-				slot.Level:SetText(info.level or "")
-				slot.LevelBg:SetShown(info.level ~= nil)
+				ns.ink:ShowRoundLevelBadge(slot, info.level, info.level ~= nil)
 				slot.Sub:SetText(petTypeName(info.petType or 0))
 				setTeamSlotHealth(slot, info)
 			else
@@ -894,8 +857,7 @@ function panel:UpdateTeamPane()
 				slot.Icon:SetDesaturated(false)
 				slot.Name:SetText("Unknown")
 				slot.Name:SetTextColor(0.7, 0.7, 0.7)
-				slot.Level:SetText("")
-				slot.LevelBg:Hide()
+				ns.ink:ShowRoundLevelBadge(slot, nil, false)
 				slot.Sub:SetText("")
 				setTeamSlotHealth(slot, nil)
 			end
@@ -914,8 +876,7 @@ function panel:UpdateTeamPane()
 			slot.Icon:SetDesaturated(false)
 			slot.Name:SetText("Empty")
 			slot.Name:SetTextColor(0.55, 0.55, 0.55)
-			slot.Level:SetText("")
-			slot.LevelBg:Hide()
+			ns.ink:ShowRoundLevelBadge(slot, nil, false)
 			slot.Sub:SetText("Drop a pet here")
 			setTeamSlotHealth(slot, nil)
 			for i = 1, 3 do
