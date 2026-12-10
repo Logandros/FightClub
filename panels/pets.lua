@@ -1356,22 +1356,24 @@ function panel:AddPetToNewTeam(petID)
 	end
 end
 
-function panel:OpenTypeFilterMenu(anchor, title, key)
+local function typeFilterSubmenu(title, key)
 	local filters = ns.filters:Get()
 	local menu = {
 		{ text = title, isTitle = true },
-		{ text = "< Back", func = function() panel:OpenFilterMenu(anchor) end },
 	}
 	local numTypes = C_PetJournal.GetNumPetTypes() or 10
 	for i = 1, numTypes do
+		local l, r, t, b = ns.petInfo:GetTypeIconTexCoords(i)
 		menu[#menu + 1] = {
 			text = petTypeName(i),
+			icon = ns.petInfo:GetTypeIcon(i),
+			iconTexCoord = { l, r, t, b },
 			checked = not not filters[key][i],
 			func = function() ns.filters:Toggle(key, i) end,
 			keepShownOnClick = true,
 		}
 	end
-	showMenu(menu, anchor)
+	return menu
 end
 
 function panel:OpenFilterMenu(anchor)
@@ -1379,7 +1381,6 @@ function panel:OpenFilterMenu(anchor)
 
 	local rarityMenu = {
 		{ text = "Rarity", isTitle = true },
-		{ text = "< Back", func = function() panel:OpenFilterMenu(anchor) end },
 	}
 	for quality = 1, 4 do
 		local name = _G["ITEM_QUALITY" .. (quality - 1) .. "_DESC"] or ("Quality " .. quality)
@@ -1393,7 +1394,6 @@ function panel:OpenFilterMenu(anchor)
 
 	local sourceMenu = {
 		{ text = "Source", isTitle = true },
-		{ text = "< Back", func = function() panel:OpenFilterMenu(anchor) end },
 	}
 	local numSources = C_PetJournal.GetNumPetSources() or 0
 	for i = 1, numSources do
@@ -1407,13 +1407,13 @@ function panel:OpenFilterMenu(anchor)
 
 	local levelMenu = {
 		{ text = "Level", isTitle = true },
-		{ text = "< Back", func = function() panel:OpenFilterMenu(anchor) end },
 		{
 			text = "Any Level",
 			func = function()
 				ns.filters:Set("levelMin", 1, true)
 				ns.filters:Set("levelMax", 25)
 			end,
+			keepShownOnClick = true,
 		},
 		{
 			text = "Level 25",
@@ -1421,6 +1421,7 @@ function panel:OpenFilterMenu(anchor)
 				ns.filters:Set("levelMin", 25, true)
 				ns.filters:Set("levelMax", 25)
 			end,
+			keepShownOnClick = true,
 		},
 		{
 			text = "Level 1-24",
@@ -1428,6 +1429,7 @@ function panel:OpenFilterMenu(anchor)
 				ns.filters:Set("levelMin", 1, true)
 				ns.filters:Set("levelMax", 24)
 			end,
+			keepShownOnClick = true,
 		},
 	}
 
@@ -1458,28 +1460,37 @@ function panel:OpenFilterMenu(anchor)
 			keepShownOnClick = true,
 		},
 		{
-			text = "Family >",
-			func = function() panel:OpenTypeFilterMenu(anchor, "Family", "families") end,
+			text = "Family",
+			hasArrow = true,
+			submenu = typeFilterSubmenu("Family", "families"),
 		},
 		{
-			text = "Strong vs >",
-			func = function() panel:OpenTypeFilterMenu(anchor, "Strong vs", "strong") end,
+			text = "Strong vs",
+			hasArrow = true,
+			submenu = typeFilterSubmenu("Strong vs", "strong"),
 		},
 		{
-			text = "Tough vs >",
-			func = function() panel:OpenTypeFilterMenu(anchor, "Tough vs", "tough") end,
+			text = "Tough vs",
+			hasArrow = true,
+			submenu = typeFilterSubmenu("Tough vs", "tough"),
 		},
 		{
-			text = "Rarity >",
-			func = function() showMenu(rarityMenu, anchor) end,
+			text = "Rarity",
+			hasArrow = true,
+			submenu = rarityMenu,
+			submenuWidth = 140,
 		},
 		{
-			text = "Source >",
-			func = function() showMenu(sourceMenu, anchor) end,
+			text = "Source",
+			hasArrow = true,
+			submenu = sourceMenu,
+			submenuWidth = 168,
 		},
 		{
-			text = "Level >",
-			func = function() showMenu(levelMenu, anchor) end,
+			text = "Level",
+			hasArrow = true,
+			submenu = levelMenu,
+			submenuWidth = 130,
 		},
 		{
 			text = "Hide duplicates",
