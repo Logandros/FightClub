@@ -10,8 +10,8 @@ local ICON_PAD = 2
 local BACK_LEFT = ICON_SIZE + ICON_PAD + 3
 local HEADER_HEIGHT = 52
 local LIST_EDGE_PAD = 2
--- Pets | Current Team | Queue — equal fixed columns (Vito: 350 each).
-local PANE_WIDTH = 350
+-- Pets | Current Team | Queue — equal fixed columns (Vito: 300 each).
+local PANE_WIDTH = 300
 local PANE_GAP = 4
 local SLOT_HEIGHT = 72
 local MODEL_HEIGHT = 120

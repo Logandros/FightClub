@@ -17,8 +17,8 @@ function journal:EnsureWideCollections()
 	if not collectionsOrigWidth then
 		collectionsOrigWidth = CollectionsJournal:GetWidth() or 0
 	end
-	-- FC embeds with ±10 overhang; target outer ≈ FRAME_WIDTH so content fits 3×350.
-	local want = (C.FRAME_WIDTH or 1074) - 20
+	-- FC embeds with ±10 overhang; target outer ≈ FRAME_WIDTH so content fits 3×300.
+	local want = (C.FRAME_WIDTH or 924) - 20
 	if (CollectionsJournal:GetWidth() or 0) + 0.5 < want then
 		CollectionsJournal:SetWidth(want)
 	end
