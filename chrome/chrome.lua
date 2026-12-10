@@ -403,10 +403,80 @@ function chrome:RefreshSafariShine(teamID)
 	self.safariShine = true
 end
 
+local function ensureSafariVisuals(btn)
+	if not btn or btn.FightClubSafariVisuals then
+		return
+	end
+	btn.FightClubSafariVisuals = true
+
+	-- Hide shared green-X cancel; Safari uses a red down-arrow instead.
+	if btn.Cancel then
+		btn.Cancel:Hide()
+	end
+	-- Static shine unused — pulse glow replaces it for not-wearing.
+	if btn.Shine then
+		btn.Shine:Hide()
+	end
+
+	local arrow = btn:CreateTexture(nil, "OVERLAY", nil, 6)
+	arrow:SetSize(14, 14)
+	arrow:SetPoint("BOTTOMRIGHT", 2, -1)
+	-- Collapse chevron reads as "remove / put away"; tint red.
+	arrow:SetTexture("Interface\\Buttons\\UI-Panel-CollapseButton-Up")
+	arrow:SetVertexColor(1, 0.18, 0.18, 1)
+	arrow:Hide()
+	btn.RemoveArrow = arrow
+
+	local glow = btn:CreateTexture(nil, "OVERLAY", nil, 5)
+	glow:SetPoint("TOPLEFT", -4, 4)
+	glow:SetPoint("BOTTOMRIGHT", 4, -4)
+	glow:SetTexture("Interface\\Buttons\\UI-ActionButton-Border")
+	glow:SetBlendMode("ADD")
+	glow:SetVertexColor(1, 0.82, 0.25, 1)
+	glow:SetAlpha(0.35)
+	glow:Hide()
+	btn.PulseGlow = glow
+
+	local ag = glow:CreateAnimationGroup()
+	ag:SetLooping("REPEAT")
+	local fadeIn = ag:CreateAnimation("Alpha")
+	fadeIn:SetFromAlpha(0.25)
+	fadeIn:SetToAlpha(0.95)
+	fadeIn:SetDuration(0.7)
+	fadeIn:SetSmoothing("IN_OUT")
+	fadeIn:SetOrder(1)
+	local fadeOut = ag:CreateAnimation("Alpha")
+	fadeOut:SetFromAlpha(0.95)
+	fadeOut:SetToAlpha(0.25)
+	fadeOut:SetDuration(0.7)
+	fadeOut:SetSmoothing("IN_OUT")
+	fadeOut:SetOrder(2)
+	btn.PulseAnim = ag
+end
+
+local function setSafariPulse(on)
+	if not safariBtn or not safariBtn.PulseGlow then
+		return
+	end
+	if on then
+		safariBtn.PulseGlow:Show()
+		if safariBtn.PulseAnim and not safariBtn.PulseAnim:IsPlaying() then
+			safariBtn.PulseAnim:Play()
+		end
+	else
+		if safariBtn.PulseAnim then
+			safariBtn.PulseAnim:Stop()
+		end
+		safariBtn.PulseGlow:Hide()
+	end
+end
+
 function chrome:UpdateSafariButton()
 	if not safariBtn then
 		return
 	end
+	ensureSafariVisuals(safariBtn)
+
 	local itemID = C.SAFARI_HAT_ITEM_ID
 	safariBtn.Icon:SetTexture(self:GetSafariHatIcon())
 	safariBtn.Icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
@@ -423,26 +493,32 @@ function chrome:UpdateSafariButton()
 		end
 	end
 	if buffName then
-		-- Wearing: full color + cancel badge (click removes buff).
+		-- Wearing: natural icon, red down-arrow (click removes), no pulse.
 		safariBtn.Icon:SetDesaturated(false)
-		safariBtn.Icon:SetVertexColor(0.45, 1, 0.45)
-		safariBtn.Border:SetVertexColor(0.2, 0.9, 0.3, 1)
-		safariBtn.Cancel:Show()
-		safariBtn.Shine:Hide()
+		safariBtn.Icon:SetVertexColor(1, 1, 1)
+		safariBtn.Border:SetVertexColor(0.75, 0.55, 0.2, 1)
+		if safariBtn.RemoveArrow then
+			safariBtn.RemoveArrow:Show()
+		end
+		setSafariPulse(false)
 	elseif hasHat then
-		-- Owned, not wearing: normal hat icon (shine if reminder).
+		-- Owned, not wearing: natural icon + pulsating glow.
 		safariBtn.Icon:SetDesaturated(false)
 		safariBtn.Icon:SetVertexColor(1, 1, 1)
 		safariBtn.Border:SetVertexColor(0.65, 0.65, 0.65, 0.9)
-		safariBtn.Cancel:Hide()
-		safariBtn.Shine:SetShown(self.safariShine and true or false)
+		if safariBtn.RemoveArrow then
+			safariBtn.RemoveArrow:Hide()
+		end
+		setSafariPulse(true)
 	else
 		-- No toy: dimmed.
 		safariBtn.Icon:SetDesaturated(true)
 		safariBtn.Icon:SetVertexColor(0.5, 0.5, 0.5)
 		safariBtn.Border:SetVertexColor(0.65, 0.65, 0.65, 0.9)
-		safariBtn.Cancel:Hide()
-		safariBtn.Shine:Hide()
+		if safariBtn.RemoveArrow then
+			safariBtn.RemoveArrow:Hide()
+		end
+		setSafariPulse(false)
 	end
 end
 
@@ -577,9 +653,11 @@ function chrome:Setup(parent)
 		GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
 		GameTooltip:SetItemByID(C.SAFARI_HAT_ITEM_ID)
 		if chrome:GetSafariBuffName() then
-			GameTooltip:AddLine("Wearing — click to remove.", 0.45, 1, 0.45, true)
+			GameTooltip:AddLine("Wearing - click to remove.", 1, 0.35, 0.3, true)
 		elseif chrome.safariShine then
 			GameTooltip:AddLine("Reminder: equip Safari Hat for leveling XP.", 1, 0.82, 0, true)
+		else
+			GameTooltip:AddLine("Click to equip Safari Hat.", 0.85, 0.85, 0.85, true)
 		end
 		GameTooltip:Show()
 	end)
