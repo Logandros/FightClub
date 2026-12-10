@@ -1460,7 +1460,7 @@ function panel:OpenFilterMenu(anchor)
 			keepShownOnClick = true,
 		},
 		{
-			text = "Hide duplicates",
+			text = "Hide Duplicates",
 			checked = filters.unique,
 			func = function() ns.filters:Toggle("unique") end,
 			keepShownOnClick = true,
