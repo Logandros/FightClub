@@ -36,7 +36,7 @@ In-game name stays **Fight Club**; CurseForge listing name is **Fight Club Pets*
 
 - **Teams & targets** — Save loadouts, organize groups, link teams to trainers. Multiple teams per target: preferred loads first; next healthy team if pets are hurt or dead.
 - **Pets** — Collection filters, type / Strong Vs / Tough Vs style filtering, pet cards, drag-to-slot loadouts, favorites and queue from menus.
-- **Leveling queue** — Queue pets to level into designated slots; sort / prefer living & full health; optional toast when a leveling pet is slotted.
+- **Leveling queue** — Queue pets to level into designated slots; sort / Active Sort / Rares First / Fill Queue; optional toast when a leveling pet is slotted.
 - **Target interact** — Prompt, open Targets, or autoload on hard-target. Heal / Bandage / Safari strip, Safari reminder, injured-team warning.
 - **Battle Dates** — Toolbar calendar for NA **Squirt**, **Super Squirt**, and **Pet Battle Bonus** (Sign of the Critter) windows, with optional notifications.
 - **In battle** — Larger ability icons with centered cooldown turn counts; switcher abilities + strong/weak arrows; optional enemy ability bar; Notes and Battle Data; Autobattle keybind when Rematch isn’t owning it.

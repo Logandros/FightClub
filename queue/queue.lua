@@ -9,7 +9,7 @@ local processTimeout = 0
 local PROCESS_TIMEOUT = 12
 local PROCESS_WAIT = 0.25
 
--- Level-order modes only; rares/favorites are separate combinable flags.
+-- Level-order modes; rares-first is a separate combinable flag.
 local SORT_MODES = {
 	manual = true,
 	asc = true,
@@ -19,9 +19,8 @@ local SORT_MODES = {
 
 local function migrateSortSettings()
 	local mode = ns.settings.queueSortMode
-	-- Older single-mode "favorites" / "rares" become flags + ascending level.
+	-- Older single-mode "favorites" / "rares" → ascending (+ rares flag).
 	if mode == "favorites" then
-		ns.settings.queueSortFavoritesFirst = true
 		ns.settings.queueSortMode = "asc"
 	elseif mode == "rares" then
 		ns.settings.queueSortRaresFirst = true
@@ -29,6 +28,10 @@ local function migrateSortSettings()
 	elseif not SORT_MODES[mode] then
 		ns.settings.queueSortMode = "manual"
 	end
+	-- Dropped settings (Favorites First / Prefer Living / Prefer Full Health).
+	ns.settings.queueSortFavoritesFirst = nil
+	ns.settings.queuePreferLiving = nil
+	ns.settings.queuePreferFullHealth = nil
 end
 
 local function getQueue()
@@ -84,85 +87,25 @@ function ns.queue:PetIDCanLevel(petID)
 		and info.level < 25
 end
 
-local function isLiving(info)
-	if not info then
-		return false
-	end
-	local health = info.health or 0
-	return health > 0
-end
-
-local function isFullHealth(info)
-	if not info then
-		return false
-	end
-	local health = info.health or 0
-	local maxHealth = info.maxHealth or 0
-	return maxHealth > 0 and health >= maxHealth
-end
-
 function ns.queue:IsEligiblePick(petID, exclude)
 	if exclude and exclude[petID] then
 		return false
 	end
-	if not self:PetIDCanLevel(petID) then
-		return false
-	end
-	local info = ns.petInfo:Get(petID)
-	if ns.settings.queuePreferLiving and not isLiving(info) then
-		return false
-	end
-	if ns.settings.queuePreferFullHealth and not isFullHealth(info) then
-		return false
-	end
-	return true
+	return self:PetIDCanLevel(petID)
 end
 
 function ns.queue:UpdateTopPicks()
 	wipe(topPicks)
 	local q = getQueue()
-	local preferLiving = ns.settings.queuePreferLiving
-	local preferFull = ns.settings.queuePreferFullHealth
-
-	local function consider(strictLiving, strictFull)
-		for i = 1, #q do
-			if #topPicks >= 3 then
-				return
-			end
-			local petID = q[i].petID
-			if type(petID) == "string" and self:PetIDCanLevel(petID) then
-				local info = ns.petInfo:Get(petID)
-				local ok = true
-				if strictLiving and not isLiving(info) then
-					ok = false
-				end
-				if ok and strictFull and not isFullHealth(info) then
-					ok = false
-				end
-				if ok then
-					local already = false
-					for j = 1, #topPicks do
-						if topPicks[j] == petID then
-							already = true
-							break
-						end
-					end
-					if not already then
-						topPicks[#topPicks + 1] = petID
-					end
-				end
-			end
+	for i = 1, #q do
+		if #topPicks >= 3 then
+			break
+		end
+		local petID = q[i].petID
+		if type(petID) == "string" and self:PetIDCanLevel(petID) then
+			topPicks[#topPicks + 1] = petID
 		end
 	end
-
-	-- Strictest first, then relax so slots still fill when possible.
-	if preferLiving and preferFull then
-		consider(true, true)
-	end
-	if preferLiving then
-		consider(true, false)
-	end
-	consider(false, false)
 end
 
 function ns.queue:GetTopPick(index)
@@ -201,8 +144,7 @@ local function medianScore(level)
 	return 1000 - math.abs((level or 0) - 10.5) * 40
 end
 
--- Weight layout (higher lists first), Rematch-style layers:
---   favorites flag · rarity (if rares-first) · level order · leftover rarity/name
+-- Weight layout (higher lists first): rarity (if rares-first) · level order · leftover rarity/name
 local function sortWeight(petID, mode)
 	local info = ns.petInfo:Get(petID)
 	if not info or not info.valid then
@@ -210,14 +152,10 @@ local function sortWeight(petID, mode)
 	end
 	local level = info.level or 0
 	local rarity = info.quality or 0 -- 1 poor … 4 rare (blue)
-	local favorite = info.isFavorite and 1 or 0
 	local owned = info.isOwned and 1 or 0
 	local name = (info.name or ""):lower()
 	local weight = owned * 100000000
 
-	if ns.settings.queueSortFavoritesFirst then
-		weight = weight + favorite * 10000000
-	end
 	if ns.settings.queueSortRaresFirst then
 		weight = weight + rarity * 1000000
 	end
@@ -241,9 +179,8 @@ function ns.queue:SortQueue(mode)
 	migrateSortSettings()
 	mode = mode or ns.settings.queueSortMode or "asc"
 	if mode == "manual" or not SORT_MODES[mode] then
-		-- Flags alone can still sort when Active Sort / explicit Apply needs an order:
-		-- treat as ascending level underneath.
-		if mode == "manual" and (ns.settings.queueSortRaresFirst or ns.settings.queueSortFavoritesFirst) then
+		-- Rares-first alone can still sort when Active Sort needs an order.
+		if mode == "manual" and ns.settings.queueSortRaresFirst then
 			mode = "asc"
 		else
 			return
@@ -296,9 +233,6 @@ function ns.queue:DescribeSort()
 	if ns.settings.queueSortRaresFirst then
 		parts[#parts + 1] = "Rares first"
 	end
-	if ns.settings.queueSortFavoritesFirst then
-		parts[#parts + 1] = "Favorites first"
-	end
 	if ns.settings.queueActiveSort then
 		parts[#parts + 1] = "Active"
 	end
@@ -341,7 +275,7 @@ function ns.queue:Update()
 		local mode = ns.settings.queueSortMode
 		if mode and mode ~= "manual" then
 			self:SortQueue(mode)
-		elseif ns.settings.queueSortRaresFirst or ns.settings.queueSortFavoritesFirst then
+		elseif ns.settings.queueSortRaresFirst then
 			self:SortQueue("asc")
 		end
 	end
@@ -524,7 +458,7 @@ end
 
 -- TEMP DEBUG: remove ExplainFilteredFill + /pl queuewhy + Pets "Why Filtered Skip Queue?"
 -- once fill skip behavior is confirmed. Analyze filter vs Fill rules (no changes).
-function ns.queue:ExplainFilteredFill(fillMore, printReport)
+function ns.queue:ExplainFilteredFill(printReport)
 	ns.filters:Run()
 	local results = ns.filters:GetResults()
 	local stats = {
@@ -547,13 +481,11 @@ function ns.queue:ExplainFilteredFill(fillMore, printReport)
 	}
 	local seenSpecies = {}
 
-	if not fillMore then
-		local q = getQueue()
-		for i = 1, #q do
-			local info = ns.petInfo:Get(q[i].petID)
-			if info and info.speciesID then
-				seenSpecies[info.speciesID] = "queue"
-			end
+	local q = getQueue()
+	for i = 1, #q do
+		local info = ns.petInfo:Get(q[i].petID)
+		if info and info.speciesID then
+			seenSpecies[info.speciesID] = "queue"
 		end
 	end
 
@@ -594,27 +526,26 @@ function ns.queue:ExplainFilteredFill(fillMore, printReport)
 		elseif not self:PetIDCanLevel(petKey) then
 			stats.cantLevel = stats.cantLevel + 1
 			note("cantLevel", name)
-		elseif not fillMore and seenSpecies[info.speciesID] == "queue" then
+		elseif seenSpecies[info.speciesID] == "queue" then
 			stats.speciesInQueue = stats.speciesInQueue + 1
 			note("speciesInQueue", name)
-		elseif not fillMore and seenSpecies[info.speciesID] == "list" then
+		elseif seenSpecies[info.speciesID] == "list" then
 			stats.duplicateInList = stats.duplicateInList + 1
 			note("duplicateInList", name)
-		elseif not fillMore and speciesHasLevel25(info.speciesID) then
+		elseif speciesHasLevel25(info.speciesID) then
 			stats.hasLevel25 = stats.hasLevel25 + 1
 			note("hasLevel25", name)
 		else
 			stats.added = stats.added + 1
-			if not fillMore and info.speciesID then
+			if info.speciesID then
 				seenSpecies[info.speciesID] = "list"
 			end
 		end
 	end
 
 	if printReport then
-		local mode = fillMore and "Fill More" or "Fill Queue"
 		local prefix = (ns.constants and ns.constants.CHAT_PREFIX) or "|cff66bbffFight Club|r"
-		print(format("%s %s breakdown (%d in filtered list):", prefix, mode, stats.listed))
+		print(format("%s Fill Queue breakdown (%d in filtered list):", prefix, stats.listed))
 		print(format("  would add: %d", stats.added))
 		printNames("skipped not owned/missing", stats.notOwned, examples.notOwned)
 		printNames("skipped can't level (25 / no battle / invalid)", stats.cantLevel, examples.cantLevel)
@@ -627,19 +558,17 @@ function ns.queue:ExplainFilteredFill(fillMore, printReport)
 	return stats
 end
 
--- fillMore: allow species that already have a 25 or are already represented in queue
-function ns.queue:FillFromFiltered(fillMore)
-	local stats = self:ExplainFilteredFill(fillMore, true)
+-- Add levelable pets from current Pets filters (one per species; skip if species has a 25).
+function ns.queue:FillFromFiltered()
+	local stats = self:ExplainFilteredFill(true)
 	local added = 0
 	local seenSpecies = {}
 
-	if not fillMore then
-		local q = getQueue()
-		for i = 1, #q do
-			local info = ns.petInfo:Get(q[i].petID)
-			if info and info.speciesID then
-				seenSpecies[info.speciesID] = true
-			end
+	local q = getQueue()
+	for i = 1, #q do
+		local info = ns.petInfo:Get(q[i].petID)
+		if info and info.speciesID then
+			seenSpecies[info.speciesID] = true
 		end
 	end
 
@@ -651,10 +580,8 @@ function ns.queue:FillFromFiltered(fillMore)
 			local info = ns.petInfo:Get(petKey)
 			if info and self:PetIDCanLevel(petKey) and not self:IsPetLeveling(petKey) then
 				local speciesID = info.speciesID
-				local allow = fillMore
-					or (not seenSpecies[speciesID] and not speciesHasLevel25(speciesID))
-				if allow then
-					local q = getQueue()
+				if not seenSpecies[speciesID] and not speciesHasLevel25(speciesID) then
+					q = getQueue()
 					q[#q + 1] = { petID = petKey }
 					seenSpecies[speciesID] = true
 					added = added + 1

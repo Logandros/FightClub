@@ -36,7 +36,7 @@ SlashCmdList.FIGHTCLUB = function(msg)
 	-- TEMP DEBUG: remove with ExplainFilteredFill once fill skips are confirmed.
 	if msg == "queuewhy" or msg == "queue why" then
 		if ns.queue and ns.queue.ExplainFilteredFill then
-			ns.queue:ExplainFilteredFill(false, true)
+			ns.queue:ExplainFilteredFill(true)
 		end
 		return
 	end

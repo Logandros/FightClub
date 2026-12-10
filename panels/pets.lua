@@ -1478,14 +1478,14 @@ function panel:OpenFilterMenu(anchor)
 				if not ns.queue then
 					return
 				end
-				ns.queue:FillFromFiltered(false)
+				ns.queue:FillFromFiltered()
 			end,
 		},
 		{
 			text = "Why Filtered Skip Queue?",
 			func = function()
 				if ns.queue and ns.queue.ExplainFilteredFill then
-					ns.queue:ExplainFilteredFill(false, true)
+					ns.queue:ExplainFilteredFill(true)
 				end
 			end,
 		},

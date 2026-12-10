@@ -29,7 +29,7 @@ Fight Club can replace the default pet journal (checkbox on the Collections foot
 
 ### Leveling queue
 - Queue pets you want to level and slot them into leveling slots on saved teams
-- Queue menu sorting, Active Sort, and prefer living / full-health pets
+- Queue menu sorting, Active Sort, Rares First, and Fill Queue
 - Optional toast when a leveling pet is promoted into your loadout
 - Pets leave the flow as they finish leveling; fill and manage the queue from the Pets right pane (Queue)
 

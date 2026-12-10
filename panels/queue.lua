@@ -299,14 +299,6 @@ function panel:OpenQueueMenu(anchor)
 			end,
 		},
 		{
-			text = "Favorites First",
-			checked = not not ns.settings.queueSortFavoritesFirst,
-			func = function()
-				ns.settings.queueSortFavoritesFirst = not ns.settings.queueSortFavoritesFirst
-				applySort()
-			end,
-		},
-		{
 			text = "Active Sort",
 			checked = not not ns.settings.queueActiveSort,
 			func = function()
@@ -318,31 +310,9 @@ function panel:OpenQueueMenu(anchor)
 			end,
 		},
 		{
-			text = "Prefer Living Pets",
-			checked = not not ns.settings.queuePreferLiving,
-			func = function()
-				ns.settings.queuePreferLiving = not ns.settings.queuePreferLiving
-				ns.queue:Process()
-			end,
-		},
-		{
-			text = "Prefer Full Health",
-			checked = not not ns.settings.queuePreferFullHealth,
-			func = function()
-				ns.settings.queuePreferFullHealth = not ns.settings.queuePreferFullHealth
-				ns.queue:Process()
-			end,
-		},
-		{
 			text = "Fill Queue",
 			func = function()
-				ns.queue:FillFromFiltered(false)
-			end,
-		},
-		{
-			text = "Fill Queue More",
-			func = function()
-				ns.queue:FillFromFiltered(true)
+				ns.queue:FillFromFiltered()
 			end,
 		},
 		{
