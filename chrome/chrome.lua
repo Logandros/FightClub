@@ -404,7 +404,7 @@ function chrome:RefreshSafariShine(teamID)
 end
 
 -- Bump when Safari overlay layout changes so /reload rebuilds mid-session frames.
-local SAFARI_VISUAL_VER = 2
+local SAFARI_VISUAL_VER = 3
 
 local function ensureSafariVisuals(btn)
 	if not btn then
@@ -426,6 +426,7 @@ local function ensureSafariVisuals(btn)
 	end
 	if btn.RemoveArrowBg then
 		btn.RemoveArrowBg:Hide()
+		btn.RemoveArrowBg = nil
 	end
 
 	btn.FightClubSafariVisuals = SAFARI_VISUAL_VER
@@ -467,22 +468,14 @@ local function ensureSafariVisuals(btn)
 		btn.PulseAnim = ag
 	end
 
-	-- Red down-arrow: larger + dark plate so it reads on the hat art.
-	local arrowBg = btn.RemoveArrowBg or btn:CreateTexture(nil, "OVERLAY", nil, 5)
-	arrowBg:ClearAllPoints()
-	arrowBg:SetSize(18, 18)
-	arrowBg:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", 1, -1)
-	arrowBg:SetColorTexture(0, 0, 0, 0.72)
-	arrowBg:Hide()
-	btn.RemoveArrowBg = arrowBg
-
+	-- Wearing: small transparent red down-arrow centered on the hat (no black badge).
 	local arrow = btn.RemoveArrow or btn:CreateTexture(nil, "OVERLAY", nil, 6)
 	arrow:ClearAllPoints()
-	arrow:SetSize(20, 20)
-	arrow:SetPoint("CENTER", arrowBg, "CENTER", 0, 1)
-	-- Collapse chevron = clear down mark; red tint.
+	arrow:SetSize(16, 16)
+	arrow:SetPoint("CENTER", btn.Icon, "CENTER", 0, 0)
 	arrow:SetTexture("Interface\\Buttons\\UI-Panel-CollapseButton-Up")
-	arrow:SetVertexColor(1, 0.2, 0.18, 1)
+	arrow:SetVertexColor(1, 0.22, 0.18, 0.9)
+	arrow:SetAlpha(0.88)
 	arrow:Hide()
 	btn.RemoveArrow = arrow
 end
@@ -529,13 +522,10 @@ function chrome:UpdateSafariButton()
 		end
 	end
 	if buffName then
-		-- Wearing: natural icon, red down-arrow (click removes), no pulse.
+		-- Wearing: natural icon + centered transparent red down-arrow (no badge), no pulse.
 		safariBtn.Icon:SetDesaturated(false)
 		safariBtn.Icon:SetVertexColor(1, 1, 1)
 		safariBtn.Border:SetVertexColor(0.75, 0.55, 0.2, 1)
-		if safariBtn.RemoveArrowBg then
-			safariBtn.RemoveArrowBg:Show()
-		end
 		if safariBtn.RemoveArrow then
 			safariBtn.RemoveArrow:Show()
 		end
@@ -545,9 +535,6 @@ function chrome:UpdateSafariButton()
 		safariBtn.Icon:SetDesaturated(false)
 		safariBtn.Icon:SetVertexColor(1, 1, 1)
 		safariBtn.Border:SetVertexColor(0.65, 0.65, 0.65, 0.9)
-		if safariBtn.RemoveArrowBg then
-			safariBtn.RemoveArrowBg:Hide()
-		end
 		if safariBtn.RemoveArrow then
 			safariBtn.RemoveArrow:Hide()
 		end
@@ -557,9 +544,6 @@ function chrome:UpdateSafariButton()
 		safariBtn.Icon:SetDesaturated(true)
 		safariBtn.Icon:SetVertexColor(0.5, 0.5, 0.5)
 		safariBtn.Border:SetVertexColor(0.65, 0.65, 0.65, 0.9)
-		if safariBtn.RemoveArrowBg then
-			safariBtn.RemoveArrowBg:Hide()
-		end
 		if safariBtn.RemoveArrow then
 			safariBtn.RemoveArrow:Hide()
 		end
