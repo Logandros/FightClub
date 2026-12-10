@@ -14,7 +14,11 @@ local LIST_EDGE_PAD = 2
 -- LOCKED (Vito): Pets | Current Team | Queue @ 280 each (FRAME_WIDTH 864).
 local PANE_WIDTH = 280
 local PANE_GAP = 4
-local SLOT_HEIGHT = 72
+-- Blizzard-style loadout plates (icon/HP/XP/abilities/model); Target chrome stays above.
+local SLOT_HEIGHT = 104
+local SLOT_ICON = 36
+local SLOT_MODEL = 56
+local SLOT_ABILITY = 22
 local MODEL_HEIGHT = 120
 local C = ns.constants
 local NAME_R, NAME_G, NAME_B = 1, 0.82, 0 -- GameFontNormal / Blizzard journal gold
@@ -249,58 +253,163 @@ local function fillRow(button, petKey, index)
 	ns.panelSurface:ApplyRowBackground(button.Background, selected and "selected" or "normal")
 end
 
-local function applyTeamSlotHealthFill(slot)
-	local ratio = slot._healthRatio
-	if not ratio or not slot.HealthTrack then
+local function layoutBarFill(bar, ratio)
+	if not bar or not bar.Fill or not bar.Back then
 		return
 	end
-	local trackWidth = slot.HealthTrack:GetWidth() or 0
-	if trackWidth <= 0 then
+	local width = bar.Back:GetWidth() or 0
+	if width <= 0 then
 		return
 	end
-	slot.HealthFill:SetWidth(math.max(ratio > 0 and 1 or 0, trackWidth * ratio))
+	ratio = math.max(0, math.min(1, ratio or 0))
+	bar.Fill:SetWidth(math.max(ratio > 0 and 1 or 0, width * ratio))
+end
+
+local function createLoadoutBar(parent, r, g, b)
+	local bar = CreateFrame("Frame", nil, parent)
+	bar:SetHeight(8)
+	bar.Back = bar:CreateTexture(nil, "BACKGROUND")
+	bar.Back:SetAllPoints()
+	bar.Back:SetColorTexture(0.08, 0.08, 0.1, 0.95)
+	bar.Fill = bar:CreateTexture(nil, "ARTWORK")
+	bar.Fill:SetPoint("TOPLEFT", bar.Back, "TOPLEFT", 0, 0)
+	bar.Fill:SetPoint("BOTTOMLEFT", bar.Back, "BOTTOMLEFT", 0, 0)
+	bar.Fill:SetWidth(1)
+	bar.Fill:SetTexture("Interface\\TargetingFrame\\UI-StatusBar")
+	bar.Fill:SetVertexColor(r, g, b)
+	bar.Border = bar:CreateTexture(nil, "OVERLAY")
+	bar.Border:SetTexture("Interface\\Common\\WhiteIconFrame")
+	bar.Border:SetPoint("TOPLEFT", bar.Back, "TOPLEFT", -1, 1)
+	bar.Border:SetPoint("BOTTOMRIGHT", bar.Back, "BOTTOMRIGHT", 1, -1)
+	bar.Border:SetVertexColor(0.45, 0.45, 0.45, 0.75)
+	bar:SetScript("OnSizeChanged", function(self)
+		layoutBarFill(self, self._ratio)
+	end)
+	return bar
 end
 
 local function setTeamSlotHealth(slot, info)
-	if not slot.HealthTrack then
+	if not slot.HealthBar then
 		return
 	end
 	local health = info and info.health or 0
 	local maxHealth = info and info.maxHealth or 0
 	if not info or not info.valid or maxHealth <= 0 then
-		slot._healthRatio = nil
-		slot.HealthTrack:Hide()
-		slot.HealthFill:Hide()
-		slot.HealthText:SetText("")
-		slot.HealthText:Hide()
-		if slot.Sub then
-			slot.Sub:SetPoint("RIGHT", -8, 0)
+		slot.HealthBar:Hide()
+		slot.HealthBar._ratio = nil
+		if slot.Heart then
+			slot.Heart:Hide()
+		end
+		if slot.HealthText then
+			slot.HealthText:SetText("")
+			slot.HealthText:Hide()
 		end
 		return
 	end
 
 	local ratio = math.max(0, math.min(1, health / maxHealth))
-	slot._healthRatio = ratio
-
+	slot.HealthBar._ratio = ratio
 	if health <= 0 then
-		slot.HealthFill:SetColorTexture(0.85, 0.2, 0.2, 1)
+		slot.HealthBar.Fill:SetVertexColor(0.85, 0.2, 0.2)
 		slot.HealthText:SetTextColor(1, 0.35, 0.35)
 	elseif ratio < 1 then
-		slot.HealthFill:SetColorTexture(0.95, 0.72, 0.2, 1)
+		slot.HealthBar.Fill:SetVertexColor(0.95, 0.72, 0.2)
 		slot.HealthText:SetTextColor(1, 0.82, 0.4)
 	else
-		slot.HealthFill:SetColorTexture(0.26, 0.78, 0.28, 1)
-		slot.HealthText:SetTextColor(0.7, 0.9, 0.7)
+		slot.HealthBar.Fill:SetVertexColor(0.26, 0.78, 0.28)
+		slot.HealthText:SetTextColor(0.7, 0.95, 0.7)
 	end
-
-	slot.HealthText:SetText(format("%d%%", math.floor(ratio * 100 + 0.5)))
+	slot.HealthText:SetText(format("%d/%d", health, maxHealth))
 	slot.HealthText:Show()
-	if slot.Sub then
-		slot.Sub:SetPoint("RIGHT", slot.HealthText, "LEFT", -6, 0)
+	if slot.Heart then
+		slot.Heart:Show()
 	end
-	slot.HealthTrack:Show()
-	slot.HealthFill:SetShown(ratio > 0)
-	applyTeamSlotHealthFill(slot)
+	slot.HealthBar:Show()
+	slot.HealthBar.Fill:SetShown(ratio > 0)
+	layoutBarFill(slot.HealthBar, ratio)
+end
+
+local function setTeamSlotXP(slot, info)
+	if not slot.XPBar then
+		return
+	end
+	local level = info and info.level or 0
+	local xp = info and info.xp or 0
+	local maxXp = info and info.maxXp or 0
+	if not info or not info.valid or level >= 25 or maxXp <= 0 then
+		slot.XPBar:Hide()
+		slot.XPBar._ratio = nil
+		if slot.XPText then
+			slot.XPText:Hide()
+		end
+		return
+	end
+	local ratio = math.max(0, math.min(1, xp / maxXp))
+	slot.XPBar._ratio = ratio
+	slot.XPBar.Fill:SetVertexColor(0.25, 0.55, 0.95)
+	if slot.XPText then
+		slot.XPText:SetText(format("%d/%d", xp, maxXp))
+		slot.XPText:Show()
+	end
+	slot.XPBar:Show()
+	slot.XPBar.Fill:SetShown(ratio > 0)
+	layoutBarFill(slot.XPBar, ratio)
+end
+
+local function openLoadoutAbilityMenu(slotIndex, abilityIndex, anchor)
+	if not canSlotPets() then
+		return
+	end
+	local ok, petID, a1, a2, a3 = pcall(C_PetJournal.GetPetLoadOutInfo, slotIndex)
+	if not ok or type(petID) ~= "string" then
+		return
+	end
+	local info = ns.petInfo:Get(petID)
+	if not info or not info.abilityIDs then
+		return
+	end
+	local current = (abilityIndex == 1 and a1) or (abilityIndex == 2 and a2) or (abilityIndex == 3 and a3) or 0
+	local first = info.abilityIDs[abilityIndex]
+	local second = info.abilityIDs[abilityIndex + 3]
+	local firstName = (info.abilityNames and info.abilityNames[abilityIndex]) or "Ability A"
+	local secondName = (info.abilityNames and info.abilityNames[abilityIndex + 3]) or "Ability B"
+	local level = info.level or 0
+	local firstLvl = info.abilityLevels and info.abilityLevels[abilityIndex]
+	local secondLvl = info.abilityLevels and info.abilityLevels[abilityIndex + 3]
+
+	local menu = {
+		{ text = "Ability " .. abilityIndex, isTitle = true },
+	}
+	if first then
+		local locked = firstLvl and level < firstLvl
+		menu[#menu + 1] = {
+			text = firstName .. (locked and format(" (Lv %d)", firstLvl) or ""),
+			icon = ns.petInfo:GetAbilityIcon(first),
+			checked = current == first or current == 0,
+			disabled = locked,
+			tooltipAbilityID = first,
+			func = function()
+				pcall(C_PetJournal.SetAbility, slotIndex, abilityIndex, first)
+				panel:UpdateTeamPane()
+			end,
+		}
+	end
+	if second then
+		local locked = secondLvl and level < secondLvl
+		menu[#menu + 1] = {
+			text = secondName .. (locked and format(" (Lv %d)", secondLvl) or ""),
+			icon = ns.petInfo:GetAbilityIcon(second),
+			checked = current == second,
+			disabled = locked,
+			tooltipAbilityID = second,
+			func = function()
+				pcall(C_PetJournal.SetAbility, slotIndex, abilityIndex, second)
+				panel:UpdateTeamPane()
+			end,
+		}
+	end
+	menu[#menu + 1] = { text = "Cancel" }
+	showMenu(menu, anchor)
 end
 
 local function createTeamSlot(parent, slotIndex)
@@ -319,67 +428,121 @@ local function createTeamSlot(parent, slotIndex)
 	slot.Highlight:SetAllPoints()
 	ns.panelSurface:ApplyRowBackground(slot.Highlight, "hover")
 
-	slot.DropGlow = slot:CreateTexture(nil, "ARTWORK")
+	slot.DropGlow = slot:CreateTexture(nil, "ARTWORK", nil, 7)
 	slot.DropGlow:SetAllPoints()
 	slot.DropGlow:SetColorTexture(0.25, 0.55, 0.25, 0.25)
 	slot.DropGlow:Hide()
 
+	-- Family silhouette (watermark) behind the species icon — Blizzard loadout cue.
+	slot.TypeSilhouette = slot:CreateTexture(nil, "BACKGROUND", nil, 1)
+	slot.TypeSilhouette:SetSize(48, 48)
+	slot.TypeSilhouette:SetPoint("LEFT", 2, 8)
+	slot.TypeSilhouette:SetAlpha(0.22)
+	slot.TypeSilhouette:Hide()
+
 	slot.Icon = slot:CreateTexture(nil, "ARTWORK")
-	slot.Icon:SetSize(40, 40)
-	slot.Icon:SetPoint("LEFT", 8, 6)
+	slot.Icon:SetSize(SLOT_ICON, SLOT_ICON)
+	slot.Icon:SetPoint("TOPLEFT", 8, -8)
+	slot.Icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+
+	slot.IconBorder = slot:CreateTexture(nil, "ARTWORK", nil, 1)
+	slot.IconBorder:SetTexture("Interface\\Common\\WhiteIconFrame")
+	slot.IconBorder:SetPoint("TOPLEFT", slot.Icon, "TOPLEFT", -1, 1)
+	slot.IconBorder:SetPoint("BOTTOMRIGHT", slot.Icon, "BOTTOMRIGHT", 1, -1)
 
 	slot.LevelBg, slot.Level = attachLevelBadge(slot, slot.Icon)
 
+	slot.Model = CreateFrame("PlayerModel", nil, slot)
+	slot.Model:SetSize(SLOT_MODEL, SLOT_MODEL)
+	slot.Model:SetPoint("TOPRIGHT", -6, -6)
+	slot.Model:SetFrameLevel(slot:GetFrameLevel() + 1)
+	slot.Model:EnableMouse(false)
+	slot.Model:Hide()
+
 	slot.Name = slot:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-	slot.Name:SetPoint("TOPLEFT", slot.Icon, "TOPRIGHT", 8, 2)
-	slot.Name:SetPoint("RIGHT", -8, 0)
+	slot.Name:SetPoint("TOPLEFT", slot.Icon, "TOPRIGHT", 6, 2)
+	slot.Name:SetPoint("RIGHT", slot.Model, "LEFT", -4, 0)
 	slot.Name:SetJustifyH("LEFT")
 	slot.Name:SetWordWrap(false)
 
-	slot.HealthText = slot:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
-	slot.HealthText:SetPoint("TOPRIGHT", slot.Name, "BOTTOMRIGHT", 0, -2)
-	slot.HealthText:SetJustifyH("RIGHT")
-	slot.HealthText:SetTextColor(0.85, 0.85, 0.85)
-	slot.HealthText:Hide()
-
+	-- Kept for empty/special copy ("Drop a pet here" / type name when useful).
 	slot.Sub = slot:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
-	slot.Sub:SetPoint("TOPLEFT", slot.Name, "BOTTOMLEFT", 0, -2)
-	slot.Sub:SetPoint("RIGHT", slot.HealthText, "LEFT", -6, 0)
+	slot.Sub:SetPoint("TOPLEFT", slot.Name, "BOTTOMLEFT", 0, -1)
+	slot.Sub:SetPoint("RIGHT", slot.Model, "LEFT", -4, 0)
 	slot.Sub:SetJustifyH("LEFT")
 	slot.Sub:SetWordWrap(false)
 
-	-- Compact bar under the type / percent row (percent lives above, not beside the fill).
-	slot.HealthTrack = CreateFrame("Frame", nil, slot)
-	slot.HealthTrack:SetHeight(4)
-	slot.HealthTrack:SetPoint("TOPLEFT", slot.Sub, "BOTTOMLEFT", 0, -3)
-	slot.HealthTrack:SetPoint("RIGHT", -8, 0)
-	slot.HealthTrack:Hide()
+	slot.Heart = slot:CreateTexture(nil, "ARTWORK")
+	slot.Heart:SetSize(12, 12)
+	slot.Heart:SetPoint("TOPLEFT", slot.Name, "BOTTOMLEFT", 0, -2)
+	slot.Heart:SetTexture("Interface\\Common\\Friendship-Heart")
+	slot.Heart:Hide()
 
-	slot.HealthTrack.Bg = slot.HealthTrack:CreateTexture(nil, "BACKGROUND")
-	slot.HealthTrack.Bg:SetAllPoints()
-	slot.HealthTrack.Bg:SetColorTexture(0.12, 0.12, 0.14, 0.95)
+	slot.HealthText = slot:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+	slot.HealthText:SetPoint("LEFT", slot.Heart, "RIGHT", 2, 0)
+	slot.HealthText:SetPoint("RIGHT", slot.Model, "LEFT", -4, 0)
+	slot.HealthText:SetJustifyH("LEFT")
+	slot.HealthText:Hide()
 
-	slot.HealthFill = slot.HealthTrack:CreateTexture(nil, "ARTWORK")
-	slot.HealthFill:SetPoint("TOPLEFT")
-	slot.HealthFill:SetPoint("BOTTOMLEFT")
-	slot.HealthFill:SetWidth(1)
-	slot.HealthFill:SetColorTexture(0.26, 0.78, 0.28, 1)
-	slot.HealthFill:Hide()
+	slot.HealthBar = createLoadoutBar(slot, 0.26, 0.78, 0.28)
+	slot.HealthBar:SetPoint("TOPLEFT", slot.Heart, "BOTTOMLEFT", 0, -2)
+	slot.HealthBar:SetPoint("RIGHT", slot.Model, "LEFT", -4, 0)
+	slot.HealthBar:Hide()
 
-	slot.HealthTrack:SetScript("OnSizeChanged", function()
-		applyTeamSlotHealthFill(slot)
-	end)
+	slot.XPBar = createLoadoutBar(slot, 0.25, 0.55, 0.95)
+	slot.XPBar:SetPoint("TOPLEFT", slot.HealthBar, "BOTTOMLEFT", 0, -2)
+	slot.XPBar:SetPoint("RIGHT", slot.Model, "LEFT", -4, 0)
+	slot.XPBar:Hide()
+
+	slot.XPText = slot:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+	slot.XPText:SetPoint("CENTER", slot.XPBar, "CENTER", 0, 0)
+	slot.XPText:SetTextColor(0.75, 0.85, 1)
+	slot.XPText:Hide()
 
 	slot.Abilities = {}
 	for i = 1, 3 do
-		local icon = slot:CreateTexture(nil, "ARTWORK")
-		icon:SetSize(18, 18)
+		local btn = CreateFrame("Button", nil, slot)
+		btn:SetSize(SLOT_ABILITY, SLOT_ABILITY)
+		btn:SetFrameLevel(slot:GetFrameLevel() + 2)
+		btn:RegisterForClicks("LeftButtonUp")
+		btn.Icon = btn:CreateTexture(nil, "ARTWORK")
+		btn.Icon:SetAllPoints()
+		btn.Icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+		btn.Border = btn:CreateTexture(nil, "OVERLAY")
+		btn.Border:SetTexture("Interface\\Common\\WhiteIconFrame")
+		btn.Border:SetAllPoints()
+		btn.Border:SetVertexColor(0.75, 0.7, 0.55, 0.9)
+		btn.Arrow = btn:CreateTexture(nil, "OVERLAY")
+		btn.Arrow:SetSize(8, 8)
+		btn.Arrow:SetPoint("BOTTOMRIGHT", 1, -1)
+		btn.Arrow:SetTexture("Interface\\Buttons\\Arrow-Down-Up")
+		btn.abilityIndex = i
 		if i == 1 then
-			icon:SetPoint("TOPLEFT", slot.HealthTrack, "BOTTOMLEFT", 0, -4)
+			btn:SetPoint("BOTTOMLEFT", 8, 6)
 		else
-			icon:SetPoint("LEFT", slot.Abilities[i - 1], "RIGHT", 4, 0)
+			btn:SetPoint("LEFT", slot.Abilities[i - 1], "RIGHT", 4, 0)
 		end
-		slot.Abilities[i] = icon
+		btn:SetScript("OnClick", function(self)
+			openLoadoutAbilityMenu(slot:GetID(), self.abilityIndex, self)
+		end)
+		btn:SetScript("OnEnter", function(self)
+			if self.abilityID and ns.abilityTooltip then
+				ns.abilityTooltip:Show(self, self.abilityID)
+			elseif self.abilityID then
+				GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+				GameTooltip:SetText("Ability", 1, 0.82, 0)
+				GameTooltip:Show()
+			end
+		end)
+		btn:SetScript("OnLeave", function()
+			if ns.abilityTooltip then
+				ns.abilityTooltip:Hide()
+			else
+				GameTooltip_Hide()
+			end
+		end)
+		btn:Hide()
+		slot.Abilities[i] = btn
 	end
 
 	local function receive()
@@ -427,6 +590,7 @@ local function createTeamSlot(parent, slotIndex)
 				if maxHealth > 0 then
 					GameTooltip:AddLine(format("Health %d / %d", health, maxHealth), 0.6, 1, 0.6)
 				end
+				GameTooltip:AddLine("Click ability icons to change loadout", 0.5, 0.5, 0.5)
 				GameTooltip:AddLine("Drag pets here to slot them", 0.5, 0.5, 0.5)
 				GameTooltip:Show()
 			end
@@ -818,17 +982,47 @@ function panel:UpdateTeamPane()
 		local petID = (ok and type(loadedPetID) == "string" and loadedPetID) or (type(displayID) == "string" and displayID:find("^BattlePet%-") and displayID) or nil
 		slot.petID = petID
 
+		local function clearAbilities()
+			for i = 1, 3 do
+				local btn = slot.Abilities[i]
+				btn.abilityID = nil
+				btn.Icon:SetTexture(nil)
+				btn:Hide()
+			end
+		end
+
+		local function clearModel()
+			if slot.Model then
+				slot.Model:ClearModel()
+				slot.Model:Hide()
+				slot.Model.speciesID = nil
+				slot.Model.displayID = nil
+			end
+		end
+
+		local function clearTypeSilhouette()
+			if slot.TypeSilhouette then
+				slot.TypeSilhouette:Hide()
+			end
+			if slot.IconBorder then
+				slot.IconBorder:SetVertexColor(0.5, 0.5, 0.5, 0.8)
+			end
+		end
+
 		local special = ns.tags and ns.tags.IsSpecial and select(1, ns.tags:IsSpecial(displayID))
 		if special and not petID then
 			slot.Icon:SetTexture("Interface\\Icons\\INV_Misc_QuestionMark")
 			slot.Icon:SetDesaturated(false)
 			slot.Name:SetText(special == "leveling" and "Leveling" or special == "random" and "Random" or special == "ignored" and "Ignored" or "Special")
+			slot.Name:SetTextColor(NAME_R, NAME_G, NAME_B)
 			slot.Sub:SetText("")
+			slot.Sub:Show()
 			ns.ink:ShowRoundLevelBadge(slot, nil, false)
 			setTeamSlotHealth(slot, nil)
-			for i = 1, 3 do
-				slot.Abilities[i]:SetTexture(nil)
-			end
+			setTeamSlotXP(slot, nil)
+			clearAbilities()
+			clearModel()
+			clearTypeSilhouette()
 		elseif petID then
 			local info = ns.petInfo:Get(petID)
 			if info and info.valid then
@@ -846,26 +1040,61 @@ function panel:UpdateTeamPane()
 				else
 					slot.Name:SetTextColor(info.qualityR or 1, info.qualityG or 1, info.qualityB or 1)
 				end
+				if slot.IconBorder then
+					slot.IconBorder:SetVertexColor(info.qualityR or 0.5, info.qualityG or 0.5, info.qualityB or 0.5, 1)
+				end
 				ns.ink:ShowRoundLevelBadge(slot, info.level, info.level ~= nil)
-				slot.Sub:SetText(petTypeName(info.petType or 0))
+				slot.Sub:SetText("")
+				slot.Sub:Hide()
 				setTeamSlotHealth(slot, info)
+				setTeamSlotXP(slot, info)
+
+				local typeIcon = ns.petInfo:GetTypeIcon(info.petType)
+				if typeIcon and slot.TypeSilhouette then
+					slot.TypeSilhouette:SetTexture(typeIcon)
+					slot.TypeSilhouette:SetTexCoord(ns.petInfo:GetTypeIconTexCoords(info.petType))
+					slot.TypeSilhouette:Show()
+				else
+					clearTypeSilhouette()
+				end
+
+				if slot.Model and ns.npcModel and info.speciesID then
+					local shown = ns.npcModel:Apply(slot.Model, nil, { speciesID = info.speciesID })
+					if shown then
+						slot.Model:Show()
+					else
+						clearModel()
+					end
+				else
+					clearModel()
+				end
 			else
 				slot.Icon:SetTexture(nil)
 				slot.Icon:SetDesaturated(false)
 				slot.Name:SetText("Unknown")
 				slot.Name:SetTextColor(0.7, 0.7, 0.7)
-				ns.ink:ShowRoundLevelBadge(slot, nil, false)
 				slot.Sub:SetText("")
+				slot.Sub:Hide()
+				ns.ink:ShowRoundLevelBadge(slot, nil, false)
 				setTeamSlotHealth(slot, nil)
+				setTeamSlotXP(slot, nil)
+				clearAbilities()
+				clearModel()
+				clearTypeSilhouette()
 			end
 			local abilities = { a1, a2, a3 }
 			for i = 1, 3 do
-				local icon = abilities[i] and ns.petInfo:GetAbilityIcon(abilities[i])
+				local btn = slot.Abilities[i]
+				local abilityID = abilities[i]
+				local icon = abilityID and ns.petInfo:GetAbilityIcon(abilityID)
 				if icon then
-					slot.Abilities[i]:SetTexture(icon)
-					slot.Abilities[i]:Show()
+					btn.abilityID = abilityID
+					btn.Icon:SetTexture(icon)
+					btn:Show()
 				else
-					slot.Abilities[i]:SetTexture(nil)
+					btn.abilityID = nil
+					btn.Icon:SetTexture(nil)
+					btn:Hide()
 				end
 			end
 		else
@@ -873,12 +1102,14 @@ function panel:UpdateTeamPane()
 			slot.Icon:SetDesaturated(false)
 			slot.Name:SetText("Empty")
 			slot.Name:SetTextColor(0.55, 0.55, 0.55)
-			ns.ink:ShowRoundLevelBadge(slot, nil, false)
 			slot.Sub:SetText("Drop a pet here")
+			slot.Sub:Show()
+			ns.ink:ShowRoundLevelBadge(slot, nil, false)
 			setTeamSlotHealth(slot, nil)
-			for i = 1, 3 do
-				slot.Abilities[i]:SetTexture(nil)
-			end
+			setTeamSlotXP(slot, nil)
+			clearAbilities()
+			clearModel()
+			clearTypeSilhouette()
 		end
 	end
 end
