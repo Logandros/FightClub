@@ -7,6 +7,29 @@ local journal = ns.journal
 local enteringCombat = false
 local hiddenCollectionsBackdrop
 local setupDone = false
+-- CollectionsJournal stock size before Fight Club widens for three panes.
+local collectionsOrigWidth
+
+function journal:EnsureWideCollections()
+	if not CollectionsJournal then
+		return
+	end
+	if not collectionsOrigWidth then
+		collectionsOrigWidth = CollectionsJournal:GetWidth() or 0
+	end
+	-- FC embeds with ±10 overhang; target outer ≈ FRAME_WIDTH so content fits 3×406.
+	local want = (C.FRAME_WIDTH or 1242) - 20
+	if (CollectionsJournal:GetWidth() or 0) + 0.5 < want then
+		CollectionsJournal:SetWidth(want)
+	end
+end
+
+function journal:RestoreCollectionsWidth()
+	if not CollectionsJournal or not collectionsOrigWidth or collectionsOrigWidth <= 0 then
+		return
+	end
+	CollectionsJournal:SetWidth(collectionsOrigWidth)
+end
 
 local function setCollectionsBackdropHidden(hidden)
 	if not CollectionsJournal then
@@ -177,6 +200,7 @@ function journal:LeaveEmbed(showPetJournal)
 	end
 	frame:SetParent(UIParent)
 	self:RestoreCollectionsChrome()
+	self:RestoreCollectionsWidth()
 	ns.ui:ConfigureStandalone()
 	self:UpdateCheckboxes()
 
@@ -214,6 +238,7 @@ function journal:PetJournalOnHide()
 	end
 	-- Always restore chrome (matches Rematch leave safety).
 	self:RestoreCollectionsChrome()
+	self:RestoreCollectionsWidth()
 	self:UpdateCheckboxes()
 end
 

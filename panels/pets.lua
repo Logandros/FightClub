@@ -931,38 +931,40 @@ function panel:Setup(frame)
 	count:SetText("Loading pets...")
 	frame.CountLabel = count
 
-	-- Three panes at Pets-list width: Pets | Current Team | Queue (frame widened to fit).
+	-- Three panes: Queue pinned RIGHT (always visible), Team beside it, Pets fills left.
+	-- At FRAME_WIDTH / widened journal, left ≈ PANE_WIDTH too. Left-stack pushed Queue
+	-- off-screen in journal embed (CollectionsJournal ignores FRAME_WIDTH).
 	local body = CreateFrame("Frame", nil, frame)
 	body:SetPoint("TOPLEFT", top, "BOTTOMLEFT", 0, 0)
 	body:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
 	frame.BodyPane = body
 
-	local listHolder = ns.panelSurface:Create(body)
-	listHolder:SetPoint("TOPLEFT", 0, 0)
-	listHolder:SetPoint("BOTTOMLEFT", 0, 0)
-	listHolder:SetWidth(PANE_WIDTH)
-	if listHolder.SetClipsChildren then
-		listHolder:SetClipsChildren(true)
+	local queuePane = ns.panelSurface:Create(body)
+	queuePane:SetPoint("TOPRIGHT", 0, 0)
+	queuePane:SetPoint("BOTTOMRIGHT", 0, 0)
+	queuePane:SetWidth(PANE_WIDTH)
+	if queuePane.SetClipsChildren then
+		queuePane:SetClipsChildren(true)
 	end
-	frame.ListHolder = listHolder
+	frame.QueuePane = queuePane
 
 	local teamPane = ns.panelSurface:Create(body)
-	teamPane:SetPoint("TOPLEFT", listHolder, "TOPRIGHT", PANE_GAP, 0)
-	teamPane:SetPoint("BOTTOMLEFT", listHolder, "BOTTOMRIGHT", PANE_GAP, 0)
+	teamPane:SetPoint("TOPRIGHT", queuePane, "TOPLEFT", -PANE_GAP, 0)
+	teamPane:SetPoint("BOTTOMRIGHT", queuePane, "BOTTOMLEFT", -PANE_GAP, 0)
 	teamPane:SetWidth(PANE_WIDTH)
 	if teamPane.SetClipsChildren then
 		teamPane:SetClipsChildren(true)
 	end
 	frame.TeamPane = teamPane
 
-	local queuePane = ns.panelSurface:Create(body)
-	queuePane:SetPoint("TOPLEFT", teamPane, "TOPRIGHT", PANE_GAP, 0)
-	queuePane:SetPoint("BOTTOMLEFT", teamPane, "BOTTOMRIGHT", PANE_GAP, 0)
-	queuePane:SetWidth(PANE_WIDTH)
-	if queuePane.SetClipsChildren then
-		queuePane:SetClipsChildren(true)
+	local listHolder = ns.panelSurface:Create(body)
+	listHolder:SetPoint("TOPLEFT", 0, 0)
+	listHolder:SetPoint("BOTTOMLEFT", 0, 0)
+	listHolder:SetPoint("RIGHT", teamPane, "LEFT", -PANE_GAP, 0)
+	if listHolder.SetClipsChildren then
+		listHolder:SetClipsChildren(true)
 	end
-	frame.QueuePane = queuePane
+	frame.ListHolder = listHolder
 
 	body:SetScript("OnSizeChanged", function()
 		if ns.panels.queue and ns.panels.queue.RefreshSidePane then
