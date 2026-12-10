@@ -8,3 +8,6 @@ Desktop.ini
 *.zip
 FightClub-*.zip
 
+# Type-icon pipeline intermediates (runtime uses media/types/*.tga).
+media/types/*.png
+
