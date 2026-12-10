@@ -16,8 +16,9 @@ ns.constants = {
 
 	-- LOCKED (Vito): Pets three panes @ 280 each; FRAME_WIDTH 864.
 	-- Content = FRAME_WIDTH−16; Frame = 16 + 3*280 + 2*4 gaps.
+	-- Height 624 (+44 vs 580): ~1 more Pets/Queue row; embed matches via journal.
 	FRAME_WIDTH = 864,
-	FRAME_HEIGHT = 580,
+	FRAME_HEIGHT = 624,
 	FRAME_MINIMIZED_HEIGHT = 58,
 	DEFAULT_SCALE = 1,
 

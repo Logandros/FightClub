@@ -471,6 +471,11 @@ function panel:LayoutSideList()
 		return
 	end
 	local height = math.max(0, (list:GetHeight() or 200) - 4)
+	local scrap = math.floor(height + 0.5) % ROW_HEIGHT
+	if scrap > 0 and ns.journal and ns.journal.NudgeHeightForListScrap then
+		ns.journal:NudgeHeightForListScrap(ROW_HEIGHT - scrap)
+		height = math.max(0, (list:GetHeight() or 200) - 4)
+	end
 	local need = math.max(1, math.floor(height / ROW_HEIGHT))
 	list.buttons = list.buttons or {}
 	list.visibleCount = need
