@@ -11,7 +11,9 @@ local ROW = 24
 local WIDTH = 280
 local ICON = 18
 local PAD = 6
+local SCROLL_GUTTER = 16
 local MAX_MENU_RATIO = 0.65 -- of UIParent height
+local CHECK_TEX = "Interface\\Buttons\\UI-CheckBox-Check"
 
 local function ensureCatcher()
 	if catcherFrame then
@@ -45,6 +47,28 @@ local function ensureCatcher()
 	return catcherFrame
 end
 
+local function styleSlimScrollBar(bar)
+	bar:SetWidth(SCROLL_GUTTER)
+	bar:SetOrientation("VERTICAL")
+	bar:SetObeyStepOnDrag(true)
+	bar:SetValueStep(ROW)
+
+	if not bar.Track then
+		local track = bar:CreateTexture(nil, "BACKGROUND")
+		track:SetAllPoints()
+		track:SetColorTexture(0.08, 0.08, 0.1, 0.9)
+		bar.Track = track
+	end
+
+	if not bar.Thumb then
+		local thumb = bar:CreateTexture(nil, "ARTWORK")
+		thumb:SetSize(SCROLL_GUTTER - 2, 28)
+		thumb:SetColorTexture(0.42, 0.42, 0.48, 1)
+		bar:SetThumbTexture(thumb)
+		bar.Thumb = thumb
+	end
+end
+
 local function ensureFrame()
 	if menuFrame then
 		return menuFrame
@@ -55,15 +79,15 @@ local function ensureFrame()
 	menuFrame:SetFrameLevel(100)
 	menuFrame:SetClampedToScreen(true)
 	menuFrame:SetBackdrop({
-		bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
+		bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background-Dark",
 		edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
 		tile = true,
-		tileSize = 12,
+		tileSize = 16,
 		edgeSize = 12,
 		insets = { left = 3, right = 3, top = 3, bottom = 3 },
 	})
-	menuFrame:SetBackdropColor(0.05, 0.05, 0.08, 0.95)
-	menuFrame:SetBackdropBorderColor(0.6, 0.6, 0.6, 1)
+	menuFrame:SetBackdropColor(0.04, 0.04, 0.06, 0.97)
+	menuFrame:SetBackdropBorderColor(0.55, 0.48, 0.28, 0.95)
 	menuFrame:EnableMouse(true)
 	menuFrame:EnableMouseWheel(true)
 	menuFrame:Hide()
@@ -76,12 +100,12 @@ local function ensureFrame()
 	scrollChild:SetSize(1, 1)
 	scrollFrame:SetScrollChild(scrollChild)
 
-	menuFrame.ScrollBar = CreateFrame("Slider", nil, menuFrame, "UIPanelScrollBarTemplate")
-	menuFrame.ScrollBar:SetPoint("TOPRIGHT", -2, -18)
-	menuFrame.ScrollBar:SetPoint("BOTTOMRIGHT", -2, 18)
+	menuFrame.ScrollBar = CreateFrame("Slider", nil, menuFrame)
+	menuFrame.ScrollBar:SetPoint("TOPRIGHT", -3, -16)
+	menuFrame.ScrollBar:SetPoint("BOTTOMRIGHT", -3, 16)
 	menuFrame.ScrollBar:SetMinMaxValues(0, 0)
-	menuFrame.ScrollBar:SetValueStep(ROW)
-	menuFrame.ScrollBar:SetObeyStepOnDrag(true)
+	menuFrame.ScrollBar:SetValue(0)
+	styleSlimScrollBar(menuFrame.ScrollBar)
 	menuFrame.ScrollBar:SetScript("OnValueChanged", function(_, value)
 		scrollFrame:SetVerticalScroll(value)
 	end)
@@ -127,22 +151,24 @@ local function getButton(index)
 
 	button.Highlight = button:CreateTexture(nil, "HIGHLIGHT")
 	button.Highlight:SetAllPoints()
-	button.Highlight:SetColorTexture(1, 1, 1, 0.12)
+	button.Highlight:SetColorTexture(0.85, 0.70, 0.12, 0.16)
 
-	button.Check = button:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
+	button.Check = button:CreateTexture(nil, "ARTWORK")
+	button.Check:SetSize(14, 14)
 	button.Check:SetPoint("LEFT", 4, 0)
-	button.Check:SetWidth(14)
-	button.Check:SetJustifyH("LEFT")
+	button.Check:SetTexture(CHECK_TEX)
+	button.Check:Hide()
 
 	button.Icon = button:CreateTexture(nil, "ARTWORK")
 	button.Icon:SetSize(ICON, ICON)
-	button.Icon:SetPoint("LEFT", button.Check, "RIGHT", 2, 0)
+	button.Icon:SetPoint("LEFT", 22, 0)
 	button.Icon:Hide()
 
 	button.Label = button:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-	button.Label:SetPoint("LEFT", button.Check, "RIGHT", 2, 0)
-	button.Label:SetPoint("RIGHT", -4, 0)
+	button.Label:SetPoint("LEFT", 22, 0)
+	button.Label:SetPoint("RIGHT", -6, 0)
 	button.Label:SetJustifyH("LEFT")
+	button.Label:SetWordWrap(false)
 
 	buttons[index] = button
 	return button
@@ -150,14 +176,26 @@ end
 
 local function layoutButtonLabel(button, hasIcon)
 	button.Label:ClearAllPoints()
+	local leftAnchor = button.Check
+	local leftOff = 4
 	if hasIcon then
+		button.Icon:ClearAllPoints()
+		button.Icon:SetPoint("LEFT", leftAnchor, "RIGHT", leftOff, 0)
 		button.Icon:Show()
 		button.Label:SetPoint("LEFT", button.Icon, "RIGHT", 4, 0)
 	else
 		button.Icon:Hide()
-		button.Label:SetPoint("LEFT", button.Check, "RIGHT", 2, 0)
+		button.Label:SetPoint("LEFT", leftAnchor, "RIGHT", leftOff, 0)
 	end
-	button.Label:SetPoint("RIGHT", -4, 0)
+	button.Label:SetPoint("RIGHT", -6, 0)
+end
+
+local function setChecked(button, checked)
+	if checked then
+		button.Check:Show()
+	else
+		button.Check:Hide()
+	end
 end
 
 function ns.menu:Hide()
@@ -196,30 +234,33 @@ function ns.menu:Show(items, anchor)
 			end
 
 			if item.isTitle then
-				button.Check:SetText("")
+				setChecked(button, false)
 				button.Label:SetFontObject(GameFontNormalSmall)
+				button.Label:SetTextColor(1, 0.82, 0)
+				button.Highlight:SetAlpha(0)
 				button:SetScript("OnClick", nil)
 				button:SetScript("OnEnter", nil)
 				button:SetScript("OnLeave", nil)
-				button:Disable()
+				button:EnableMouse(false)
 				button:SetAlpha(1)
 			elseif item.disabled then
-				button.Check:SetText("")
+				setChecked(button, false)
 				button.Label:SetFontObject(GameFontDisableSmall)
+				button.Label:SetTextColor(0.5, 0.5, 0.5)
+				button.Highlight:SetAlpha(0)
 				button:SetScript("OnClick", nil)
 				button:SetScript("OnEnter", nil)
 				button:SetScript("OnLeave", nil)
-				button:Disable()
-				button:SetAlpha(0.7)
+				button:EnableMouse(false)
+				button:SetAlpha(0.85)
 			else
 				button.Label:SetFontObject(GameFontHighlightSmall)
+				button.Label:SetTextColor(1, 1, 1)
+				button.Highlight:SetAlpha(1)
+				button:EnableMouse(true)
 				button:Enable()
 				button:SetAlpha(1)
-				if item.checked ~= nil then
-					button.Check:SetText(item.checked and "✓" or "")
-				else
-					button.Check:SetText("")
-				end
+				setChecked(button, item.checked and true or false)
 				button:SetScript("OnEnter", function(self)
 					if item.onEnter then
 						item.onEnter(self)
@@ -242,7 +283,7 @@ function ns.menu:Show(items, anchor)
 						end
 						if item.checked ~= nil then
 							item.checked = not item.checked
-							button.Check:SetText(item.checked and "✓" or "")
+							setChecked(button, item.checked)
 						end
 					else
 						ns.menu:Hide()
@@ -260,21 +301,19 @@ function ns.menu:Show(items, anchor)
 	end
 
 	local contentH = math.max(ROW, count * ROW)
-	local contentW = WIDTH - PAD * 2
-	scrollChild:SetSize(contentW, contentH)
-
 	local parentH = (UIParent and UIParent:GetHeight()) or 800
 	local maxOuter = math.max(ROW + PAD * 2, math.floor(parentH * MAX_MENU_RATIO))
 	local needOuter = contentH + PAD * 2
 	local useScroll = needOuter > maxOuter
 	local outerH = useScroll and maxOuter or needOuter
-	local scrollW = useScroll and (WIDTH - 22) or WIDTH
+	local contentW = WIDTH - PAD * 2 - (useScroll and SCROLL_GUTTER or 0)
 
-	frame:SetSize(scrollW, outerH)
+	scrollChild:SetSize(contentW, contentH)
+	frame:SetSize(WIDTH, outerH)
 	scrollFrame:ClearAllPoints()
 	if useScroll then
 		scrollFrame:SetPoint("TOPLEFT", PAD, -PAD)
-		scrollFrame:SetPoint("BOTTOMRIGHT", -18, PAD)
+		scrollFrame:SetPoint("BOTTOMRIGHT", -(PAD + SCROLL_GUTTER), PAD)
 		frame.ScrollBar:SetMinMaxValues(0, math.max(0, contentH - (outerH - PAD * 2)))
 		frame.ScrollBar:SetValue(0)
 		frame.ScrollBar:Show()
@@ -288,7 +327,6 @@ function ns.menu:Show(items, anchor)
 		scrollFrame:SetVerticalScroll(0)
 	end
 
-	-- Re-anchor buttons to full content width (scrollbar may steal space from frame, not child).
 	for i = 1, count do
 		local button = buttons[i]
 		button:SetPoint("TOPLEFT", 0, -(i - 1) * ROW)
