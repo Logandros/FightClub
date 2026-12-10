@@ -22,17 +22,15 @@ end
 -- Dark ink on parchment (Options only). Avoid GameFontHighlight white.
 local INK_R, INK_G, INK_B = 0.18, 0.12, 0.06
 local INK_DIM_R, INK_DIM_G, INK_DIM_B = 0.32, 0.24, 0.14
--- Headers: near-black espresso (mustard gold blended into parchment).
-local HEADER_R, HEADER_G, HEADER_B = 0.08, 0.05, 0.02
+-- Headers: dark espresso on parchment. Plain GameFontNormal — no OUTLINE
+-- (outline + Friz made headers tight/blobbed and unreadable).
+local HEADER_R, HEADER_G, HEADER_B = 0.10, 0.07, 0.04
 
-local function styleHeader(fs, size)
+local function styleHeader(fs)
 	if not fs then
 		return
 	end
-	local fontPath = fs:GetFont()
-	if fontPath then
-		fs:SetFont(fontPath, size or 14, "OUTLINE")
-	end
+	fs:SetFontObject(GameFontNormal)
 	fs:SetTextColor(HEADER_R, HEADER_G, HEADER_B)
 end
 
@@ -113,7 +111,8 @@ function panel:Setup(frame)
 	title:ClearAllPoints()
 	title:SetPoint("TOPLEFT", 16, -16)
 	title:SetText("Options")
-	styleHeader(title, 16)
+	title:SetFontObject(GameFontNormalLarge)
+	title:SetTextColor(HEADER_R, HEADER_G, HEADER_B)
 
 	local scroll = CreateFrame("ScrollFrame", nil, frame, "UIPanelScrollFrameTemplate")
 	scroll:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -8)
@@ -143,7 +142,7 @@ function panel:Setup(frame)
 	local interactLabelText = child:CreateFontString(nil, "ARTWORK", "GameFontNormal")
 	interactLabelText:SetPoint("TOPLEFT", 0, 0)
 	interactLabelText:SetText("Target Interact")
-	styleHeader(interactLabelText, 13)
+	styleHeader(interactLabelText)
 
 	local help = child:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
 	help:SetPoint("TOPLEFT", interactLabelText, "BOTTOMLEFT", 0, -6)
@@ -174,7 +173,7 @@ function panel:Setup(frame)
 	local battleTitle = child:CreateFontString(nil, "ARTWORK", "GameFontNormal")
 	battleTitle:SetPoint("TOPLEFT", queueNote, "BOTTOMLEFT", 0, -24)
 	battleTitle:SetText("Battle")
-	styleHeader(battleTitle, 13)
+	styleHeader(battleTitle)
 
 	local showAfter = makeCheckbox(child, "Show Fight Club after battle", ns.settings.showAfterBattle, function(checked)
 		ns.settings.showAfterBattle = checked and true or false
@@ -212,7 +211,7 @@ function panel:Setup(frame)
 	local chromeTitle = child:CreateFontString(nil, "ARTWORK", "GameFontNormal")
 	chromeTitle:SetPoint("TOPLEFT", battleHelp, "BOTTOMLEFT", 0, -20)
 	chromeTitle:SetText("Extras")
-	styleHeader(chromeTitle, 13)
+	styleHeader(chromeTitle)
 
 	local chromeStrip = makeCheckbox(child, "Show Heal / Bandage / Safari strip", ns.settings.showChromeStrip ~= false, function(checked)
 		ns.settings.showChromeStrip = checked and true or false
