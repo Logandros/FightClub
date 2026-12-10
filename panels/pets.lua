@@ -962,9 +962,14 @@ function panel:UpdateTargetPane()
 	if frame.TargetHost and ns.ink and ns.ink.ApplyTeamSlotWash then
 		ns.ink:ApplyTeamSlotWash(frame.TargetHost, petType)
 	end
-	if not petKey and ns.petCard and ns.petCard.HideFromTarget then
-		ns.petCard:HideFromTarget()
+	-- If target cleared while its card is open, dismiss like other pet-card closes.
+	if not petKey and ns.petCard and ns.petCard.frame and ns.petCard.frame:IsShown() then
+		local shownKey = ns.petCard.frame.petKey
+		if shownKey and frame._lastTargetPetKey and shownKey == frame._lastTargetPetKey then
+			ns.petCard:Hide()
+		end
 	end
+	frame._lastTargetPetKey = petKey
 
 	-- 3D model only for pet-battle trainers / wild battle pets.
 	if frame.TargetModel and ns.npcModel then
@@ -1468,38 +1473,24 @@ function panel:Setup(frame)
 		ns.ink:ApplyTeamSlotWash(targetHost, nil)
 	end
 
-	-- Hover hit over name + model (not Load / Random Team). Model stays above for drag-rotate.
+	-- Click hit over name + model (not Load / Random Team). Same toggle as Pets list.
 	local targetHit = CreateFrame("Button", nil, teamPane)
 	targetHit:SetPoint("TOPLEFT", targetName, "TOPLEFT", -6, 10)
 	targetHit:SetPoint("TOPRIGHT", modelHost, "TOPRIGHT", 4, 10)
 	targetHit:SetPoint("BOTTOMLEFT", modelHost, "BOTTOMLEFT", -2, -2)
 	targetHit:SetPoint("BOTTOMRIGHT", modelHost, "BOTTOMRIGHT", 4, -2)
 	targetHit:SetFrameLevel((teamPane:GetFrameLevel() or 1) + 2)
+	targetHit:RegisterForClicks("LeftButtonUp")
 	targetHit:EnableMouse(true)
 	frame.TargetHit = targetHit
 
-	local function enterTargetHover()
-		frame._targetHovering = true
-		frame._targetHoverGen = (frame._targetHoverGen or 0) + 1
+	local function clickTargetCard()
 		local key = frame._targetPetKey
-		if key and ns.petCard and ns.petCard.ShowFromTarget then
-			ns.petCard:ShowFromTarget(key)
+		if key then
+			panel:OnPetClick(key, "LeftButton")
 		end
 	end
-
-	local function leaveTargetHover()
-		frame._targetHovering = false
-		local gen = (frame._targetHoverGen or 0) + 1
-		frame._targetHoverGen = gen
-		C_Timer.After(0.08, function()
-			if frame._targetHoverGen == gen and not frame._targetHovering and ns.petCard and ns.petCard.HideFromTarget then
-				ns.petCard:HideFromTarget()
-			end
-		end)
-	end
-
-	targetHit:SetScript("OnEnter", enterTargetHover)
-	targetHit:SetScript("OnLeave", leaveTargetHover)
+	targetHit:SetScript("OnClick", clickTargetCard)
 
 	local targetModel = CreateFrame("PlayerModel", nil, modelHost)
 	targetModel:SetAllPoints()
@@ -1508,8 +1499,22 @@ function panel:Setup(frame)
 	if ns.npcModel then
 		ns.npcModel:AttachDragRotate(targetModel)
 	end
-	targetModel:HookScript("OnEnter", enterTargetHover)
-	targetModel:HookScript("OnLeave", leaveTargetHover)
+	-- Model sits above the hit button for drag-rotate; treat a click (no drag) like TargetHit.
+	targetModel:HookScript("OnMouseDown", function(self, button)
+		if button == "LeftButton" then
+			self._fcClickX = GetCursorPosition()
+		end
+	end)
+	targetModel:HookScript("OnMouseUp", function(self, button)
+		if button ~= "LeftButton" then
+			return
+		end
+		local start = self._fcClickX
+		self._fcClickX = nil
+		if start and math.abs((GetCursorPosition() or 0) - start) < 5 then
+			clickTargetCard()
+		end
+	end)
 	frame.TargetModel = targetModel
 
 	-- Keep Load / Random above the Target hit so clicks still work.
