@@ -203,11 +203,19 @@ function module:ApplyAutobattleBinding()
 		end
 	end
 
-	if auto and auto.HotKey then
+	if auto and not rematchOwnsAutobattleKeybind() then
+		-- Shorter label so the gold + and hotkey both fit.
+		auto:SetText("Auto")
+		if auto.HotKey then
+			auto.HotKey:SetText(binding or "")
+			-- TOPLEFT clears centered "Auto" and the TOPRIGHT + badge.
+			-- Inset from left inner edge (x=+12); slight drop from top (y=-5).
+			auto.HotKey:ClearAllPoints()
+			auto.HotKey:SetPoint("TOPLEFT", auto, "TOPLEFT", 12, -5)
+			auto.HotKey:SetTextColor(1, 0.69, 0.20, 1)
+		end
+	elseif auto and auto.HotKey then
 		auto.HotKey:SetText(binding or "")
-	end
-	if plusButton and plusButton:IsShown() then
-		-- no-op; tooltip reads settings live
 	end
 end
 

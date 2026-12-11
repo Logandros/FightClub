@@ -294,7 +294,6 @@ function panel:OpenQueueMenu(anchor)
 		ns.queue:Process()
 	end
 	local menu = {
-		{ text = "Queue", isTitle = true },
 		{ text = "Level order", isTitle = true },
 		{
 			text = "Ascending Level",
@@ -338,19 +337,19 @@ function panel:OpenQueueMenu(anchor)
 			end,
 		},
 		{
-			text = "Fill Queue",
+			text = "Fill",
 			func = function()
 				ns.queue:FillFromFiltered()
 			end,
 		},
 		{
-			text = "Empty Queue",
+			text = "Empty",
 			func = function()
 				ns.rematchMigrate:ConfirmClearQueue()
 			end,
 		},
 		{
-			text = "Import Queue String…",
+			text = "Import String…",
 			func = function()
 				ns.rematchMigrate:ShowImportDialog()
 			end,
@@ -360,12 +359,6 @@ function panel:OpenQueueMenu(anchor)
 			-- Pets Queue pane imports leveling queue only (Teams → Import pulls teams).
 			func = function()
 				ns.rematchMigrate:ImportQueueFromRematch()
-			end,
-		},
-		{
-			text = "Export Queue",
-			func = function()
-				ns.rematchMigrate:ShowImportDialog(ns.teamStrings:ExportQueue())
 			end,
 		},
 		{ text = "Cancel" },

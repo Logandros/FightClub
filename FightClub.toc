@@ -2,7 +2,7 @@
 ## Title: Fight Club
 ## Notes: Personal pet journal for collections, teams, targets, and leveling
 ## Author: Logandros, with help from Cursor
-## Version: 1.1.0
+## Version: 1.1.1
 ## SavedVariables: FightClubSettings, FightClubSavedTeams, FightClubSavedGroups, FightClubSavedTargets
 ## OptionalDeps: Rematch, tdBattlePetScript
 ## IconTexture: Interface\AddOns\FightClub\media\icon

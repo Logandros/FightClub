@@ -26,6 +26,8 @@ local defaults = {
 	currentTeamID = nil,
 	SpecialSlots = {},
 	interactMode = "prompt", -- none | prompt | window | autoload
+	mouseoverInteractMode = "none", -- none | prompt | window | autoload (hover tamer)
+	autoloadSound = "none", -- none | whoosh | warningBuzz | … (see C.AUTOLOAD_SOUNDS)
 	LevelingQueue = {},
 	queueSortMode = "manual", -- manual | asc | median | desc (level order)
 	queueSortRaresFirst = false,
@@ -91,6 +93,15 @@ rawset(settings, "ApplyDefaults", function()
 		if FightClubSettings.interactMode == nil or FightClubSettings.interactMode == "none" then
 			FightClubSettings.interactMode = "prompt"
 		end
+	end
+	-- Click vs Mouseover: only one may be active. Prefer Click if both were set.
+	if FightClubSettings.mouseoverInteractMode == nil then
+		FightClubSettings.mouseoverInteractMode = "none"
+	end
+	local click = FightClubSettings.interactMode or "none"
+	local hover = FightClubSettings.mouseoverInteractMode or "none"
+	if click ~= "none" and hover ~= "none" then
+		FightClubSettings.mouseoverInteractMode = "none"
 	end
 	-- Standalone Queue tab removed; queue lives on Pets right pane.
 	if FightClubSettings.currentPanel == "queue" then

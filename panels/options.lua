@@ -19,19 +19,25 @@ local function interactLabel(value)
 	return "None"
 end
 
--- Dark ink on parchment (Options only). Avoid GameFontHighlight white.
-local INK_R, INK_G, INK_B = 0.18, 0.12, 0.06
-local INK_DIM_R, INK_DIM_G, INK_DIM_B = 0.32, 0.24, 0.14
--- Headers: dark espresso on parchment. Plain GameFontNormal — no OUTLINE
--- (outline + Friz made headers tight/blobbed and unreadable).
-local HEADER_R, HEADER_G, HEADER_B = 0.10, 0.07, 0.04
+local function autoloadSoundLabel(key)
+	local list = ns.constants.AUTOLOAD_SOUNDS
+	key = key or "none"
+	if list then
+		for i = 1, #list do
+			if list[i].key == key then
+				return list[i].label
+			end
+		end
+	end
+	return "None"
+end
 
+-- Same recessed InsetFrame well as Teams / Targets (no Options parchment).
 local function styleHeader(fs)
 	if not fs then
 		return
 	end
 	fs:SetFontObject(GameFontNormal)
-	fs:SetTextColor(HEADER_R, HEADER_G, HEADER_B)
 end
 
 local function makeCheckbox(parent, label, checked, onClick)
@@ -41,7 +47,6 @@ local function makeCheckbox(parent, label, checked, onClick)
 	local text = btn:CreateFontString(nil, "ARTWORK", "GameFontNormal")
 	text:SetPoint("LEFT", btn, "RIGHT", 2, 0)
 	text:SetText(label)
-	text:SetTextColor(INK_R, INK_G, INK_B)
 	btn.Label = text
 	btn:SetScript("OnClick", function(self)
 		onClick(self:GetChecked())
@@ -49,14 +54,79 @@ local function makeCheckbox(parent, label, checked, onClick)
 	return btn
 end
 
-function panel:UpdateInteractButton()
+-- Click and Mouseover are mutually exclusive: at most one may be non-none.
+function panel:SetClickInteractMode(value)
+	value = value or "none"
+	ns.settings.interactMode = value
+	if value ~= "none" then
+		ns.settings.mouseoverInteractMode = "none"
+	end
+	self:UpdateInteractButtons()
+end
+
+function panel:SetMouseoverInteractMode(value)
+	value = value or "none"
+	ns.settings.mouseoverInteractMode = value
+	if value ~= "none" then
+		ns.settings.interactMode = "none"
+	end
+	self:UpdateInteractButtons()
+end
+
+function panel:NormalizeInteractModes()
+	local click = ns.settings.interactMode or "none"
+	local hover = ns.settings.mouseoverInteractMode or "none"
+	if click ~= "none" and hover ~= "none" then
+		-- Prefer Click; clear Mouseover.
+		ns.settings.mouseoverInteractMode = "none"
+	end
+	self:UpdateInteractButtons()
+end
+
+function panel:UpdateInteractButtons()
 	if self.interactButton then
 		self.interactButton:SetText(interactLabel(ns.settings.interactMode or "none"))
 	end
+	if self.mouseoverInteractButton then
+		self.mouseoverInteractButton:SetText(interactLabel(ns.settings.mouseoverInteractMode or "none"))
+	end
+	if self.autoloadSoundButton then
+		self.autoloadSoundButton:SetText(autoloadSoundLabel(ns.settings.autoloadSound or "none"))
+	end
+end
+
+panel.UpdateInteractButton = panel.UpdateInteractButtons
+panel.UpdateMouseoverInteractButton = panel.UpdateInteractButtons
+
+function panel:SetAutoloadSound(key)
+	key = key or "none"
+	ns.settings.autoloadSound = key
+	self:UpdateInteractButtons()
+	if ns.interact and ns.interact.PlayAutoloadSound then
+		ns.interact:PlayAutoloadSound(key)
+	end
+end
+
+function panel:OpenAutoloadSoundMenu(anchor)
+	local menu = { { text = "Autoload sound", isTitle = true } }
+	local current = ns.settings.autoloadSound or "none"
+	local list = ns.constants.AUTOLOAD_SOUNDS or {}
+	for i = 1, #list do
+		local opt = list[i]
+		menu[#menu + 1] = {
+			text = opt.label,
+			checked = current == opt.key,
+			func = function()
+				panel:SetAutoloadSound(opt.key)
+			end,
+		}
+	end
+	menu[#menu + 1] = { text = "Cancel" }
+	ns.menu:Show(menu, anchor)
 end
 
 function panel:OpenInteractMenu(anchor)
-	local menu = { { text = "On Target", isTitle = true } }
+	local menu = { { text = "Click", isTitle = true } }
 	local current = ns.settings.interactMode or "none"
 	for i = 1, #INTERACT_OPTIONS do
 		local opt = INTERACT_OPTIONS[i]
@@ -64,8 +134,24 @@ function panel:OpenInteractMenu(anchor)
 			text = opt.label,
 			checked = current == opt.value,
 			func = function()
-				ns.settings.interactMode = opt.value
-				panel:UpdateInteractButton()
+				panel:SetClickInteractMode(opt.value)
+			end,
+		}
+	end
+	menu[#menu + 1] = { text = "Cancel" }
+	ns.menu:Show(menu, anchor)
+end
+
+function panel:OpenMouseoverInteractMenu(anchor)
+	local menu = { { text = "Mouseover", isTitle = true } }
+	local current = ns.settings.mouseoverInteractMode or "none"
+	for i = 1, #INTERACT_OPTIONS do
+		local opt = INTERACT_OPTIONS[i]
+		menu[#menu + 1] = {
+			text = opt.label,
+			checked = current == opt.value,
+			func = function()
+				panel:SetMouseoverInteractMode(opt.value)
 			end,
 		}
 	end
@@ -97,26 +183,25 @@ function panel:Setup(frame)
 	self.frame = frame
 	frame.Body:Hide()
 
-	-- Options tab only: parchment fill. Pets / Teams / Targets keep their own wells.
-	if not frame.OptionsParchment then
-		local parchment = frame:CreateTexture(nil, "BACKGROUND", nil, -8)
-		parchment:SetAllPoints(frame)
-		parchment:SetTexture([[Interface\AchievementFrame\UI-Achievement-Parchment-Horizontal]])
-		parchment:SetTexCoord(0.05, 0.95, 0.02, 0.55)
-		parchment:SetVertexColor(1, 1, 1, 1)
-		frame.OptionsParchment = parchment
+	if frame.OptionsParchment then
+		frame.OptionsParchment:Hide()
+		frame.OptionsParchment = nil
 	end
+
+	local well = ns.panelSurface:Create(frame)
+	well:SetPoint("TOPLEFT", 0, 0)
+	well:SetPoint("BOTTOMRIGHT", 0, 0)
+	self.well = well
 
 	local title = frame.Title
 	title:ClearAllPoints()
-	title:SetPoint("TOPLEFT", 16, -16)
+	title:SetPoint("TOPLEFT", well, "TOPLEFT", 16, -16)
 	title:SetText("Options")
 	title:SetFontObject(GameFontNormalLarge)
-	title:SetTextColor(HEADER_R, HEADER_G, HEADER_B)
 
-	local scroll = CreateFrame("ScrollFrame", nil, frame, "UIPanelScrollFrameTemplate")
+	local scroll = CreateFrame("ScrollFrame", nil, well, "UIPanelScrollFrameTemplate")
 	scroll:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -8)
-	scroll:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -28, 8)
+	scroll:SetPoint("BOTTOMRIGHT", well, "BOTTOMRIGHT", -28, 8)
 	self.scroll = scroll
 
 	local child = CreateFrame("Frame", nil, scroll)
@@ -149,29 +234,59 @@ function panel:Setup(frame)
 	help:SetPoint("RIGHT", child, "RIGHT", -8, 0)
 	help:SetJustifyH("LEFT")
 	help:SetWordWrap(true)
-	help:SetTextColor(INK_R, INK_G, INK_B)
 	-- ASCII-only: WoW default fonts render Unicode arrows/dashes as missing boxes.
-	help:SetText("When you hard-target (click) an NPC that has a Fight Club team: do nothing, prompt to load, open Fight Club on Targets, or autoload the preferred team. Mouseover alone does not trigger this. If Rematch is also set to autoload/prompt on target or mouseover, disable Rematch's interact options while testing Fight Club - they will race.")
+	help:SetText("When you click or mouse over an NPC with a Fight Club team: Choose what will happen.")
+
+	local clickLabel = child:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+	clickLabel:SetPoint("TOPLEFT", help, "BOTTOMLEFT", 0, -14)
+	clickLabel:SetText("Click")
+	clickLabel:SetJustifyH("LEFT")
 
 	local button = CreateFrame("Button", nil, child, "UIPanelButtonTemplate")
 	button:SetSize(140, 22)
-	button:SetPoint("TOPLEFT", help, "BOTTOMLEFT", 0, -10)
+	button:SetPoint("LEFT", clickLabel, "RIGHT", 8, 0)
 	button:SetScript("OnClick", function(self)
 		panel:OpenInteractMenu(self)
 	end)
 	self.interactButton = button
-	self:UpdateInteractButton()
 
-	local queueNote = child:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-	queueNote:SetPoint("TOPLEFT", button, "BOTTOMLEFT", 0, -24)
-	queueNote:SetPoint("RIGHT", child, "RIGHT", -8, 0)
-	queueNote:SetJustifyH("LEFT")
-	queueNote:SetWordWrap(true)
-	queueNote:SetTextColor(INK_R, INK_G, INK_B)
-	queueNote:SetText("Queue sort and Active Sort are under Pets > Queue (right pane) > Queue menu. Add pets from the Pets list (Queue Pet) or Fill Queue.")
+	local mouseoverLabel = child:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+	mouseoverLabel:SetPoint("LEFT", button, "RIGHT", 16, 0)
+	mouseoverLabel:SetText("Mouseover")
+	mouseoverLabel:SetJustifyH("LEFT")
+
+	local mouseoverButton = CreateFrame("Button", nil, child, "UIPanelButtonTemplate")
+	mouseoverButton:SetSize(140, 22)
+	mouseoverButton:SetPoint("LEFT", mouseoverLabel, "RIGHT", 8, 0)
+	mouseoverButton:SetScript("OnClick", function(self)
+		panel:OpenMouseoverInteractMenu(self)
+	end)
+	self.mouseoverInteractButton = mouseoverButton
+	self:NormalizeInteractModes()
+
+	local soundLabel = child:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+	soundLabel:SetPoint("TOPLEFT", clickLabel, "BOTTOMLEFT", 0, -14)
+	soundLabel:SetText("Autoload sound")
+	soundLabel:SetJustifyH("LEFT")
+
+	local soundButton = CreateFrame("Button", nil, child, "UIPanelButtonTemplate")
+	soundButton:SetSize(160, 22)
+	soundButton:SetPoint("LEFT", soundLabel, "RIGHT", 8, 0)
+	soundButton:SetScript("OnClick", function(self)
+		panel:OpenAutoloadSoundMenu(self)
+	end)
+	self.autoloadSoundButton = soundButton
+	self:UpdateInteractButtons()
+
+	local soundHelp = child:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+	soundHelp:SetPoint("TOPLEFT", soundLabel, "BOTTOMLEFT", 0, -6)
+	soundHelp:SetPoint("RIGHT", child, "RIGHT", -8, 0)
+	soundHelp:SetJustifyH("LEFT")
+	soundHelp:SetWordWrap(true)
+	soundHelp:SetText("Plays only after a successful preferred-team Autoload (click or mouseover). Selecting a sound previews it.")
 
 	local battleTitle = child:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-	battleTitle:SetPoint("TOPLEFT", queueNote, "BOTTOMLEFT", 0, -24)
+	battleTitle:SetPoint("TOPLEFT", soundHelp, "BOTTOMLEFT", 0, -20)
 	battleTitle:SetText("Battle")
 	styleHeader(battleTitle)
 
@@ -205,7 +320,6 @@ function panel:Setup(frame)
 	battleHelp:SetPoint("RIGHT", child, "RIGHT", -8, 0)
 	battleHelp:SetJustifyH("LEFT")
 	battleHelp:SetWordWrap(true)
-	battleHelp:SetTextColor(INK_DIM_R, INK_DIM_G, INK_DIM_B)
 	battleHelp:SetText("During battles: notes button on the action bar; enemy abilities appear above it (Shift-drag to move).")
 
 	local chromeTitle = child:CreateFontString(nil, "ARTWORK", "GameFontNormal")
@@ -254,7 +368,6 @@ function panel:Setup(frame)
 	chromeHelp:SetPoint("RIGHT", child, "RIGHT", -8, 0)
 	chromeHelp:SetJustifyH("LEFT")
 	chromeHelp:SetWordWrap(true)
-	chromeHelp:SetTextColor(INK_DIM_R, INK_DIM_G, INK_DIM_B)
 	chromeHelp:SetText("Safari reminder only after loading a team from a target when that team can still level. Injured warning only checks pets on the preferred team for that target (not your whole journal), and stays quiet when Revive is unavailable and you have no bandages - e.g. mid-instance runs.")
 	child.bottomAnchor = chromeHelp
 end
@@ -264,7 +377,7 @@ function panel:UpdateJournalCheckbox()
 end
 
 function panel:OnShow()
-	self:UpdateInteractButton()
+	self:NormalizeInteractModes()
 	if self.showAfter then
 		self.showAfter:SetChecked(ns.settings.showAfterBattle and true or false)
 	end

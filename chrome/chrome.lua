@@ -404,7 +404,7 @@ function chrome:RefreshSafariShine(teamID)
 end
 
 -- Bump when Safari overlay layout changes so /reload rebuilds mid-session frames.
-local SAFARI_VISUAL_VER = 9
+local SAFARI_VISUAL_VER = 11
 local SAFARI_DOWN_ARROW_TEX = "Interface\\AddOns\\FightClub\\media\\safari-down-arrow"
 
 local function ensureSafariVisuals(btn)
@@ -472,16 +472,14 @@ local function ensureSafariVisuals(btn)
 		btn.PulseAnim = ag
 	end
 
-	-- Wearing: Vito's red down-arrow TGA, centered (~3x prior ~48% icon size).
-	local iconW = (btn.Icon and btn.Icon:GetWidth()) or (btn:GetWidth()) or 28
-	local size = math.max(12, math.floor(iconW * 1.44))
+	-- Wearing: Vito's red down-arrow TGA, centered at fixed 30×30.
 	local arrow = btn.RemoveArrowTex
 	if not arrow then
 		arrow = btn:CreateTexture(nil, "OVERLAY", nil, 6)
 		btn.RemoveArrowTex = arrow
 	end
 	arrow:ClearAllPoints()
-	arrow:SetSize(size, size)
+	arrow:SetSize(30, 30)
 	arrow:SetPoint("CENTER", btn.Icon, "CENTER", 0, 0)
 	arrow:SetTexture(SAFARI_DOWN_ARROW_TEX)
 	if arrow.SetRotation then

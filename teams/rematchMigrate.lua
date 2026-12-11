@@ -666,14 +666,15 @@ function ns.rematchMigrate:PromptConflictMode(conflictCount, onChoose, onCancel)
 	frame:SetSize(540, 210)
 	frame:SetPoint("CENTER")
 	frame:SetFrameStrata("FULLSCREEN_DIALOG")
-	frame:SetBackdrop({
-		bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
-		edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
-		tile = true,
-		tileSize = 32,
-		edgeSize = 32,
-		insets = { left = 8, right = 8, top = 8, bottom = 8 },
-	})
+	if ns.ink and ns.ink.StyleDialogFrame then
+		ns.ink:StyleDialogFrame(frame)
+	else
+		frame:SetBackdrop({
+			bgFile = "Interface\\Buttons\\WHITE8X8",
+			insets = { left = 4, right = 4, top = 4, bottom = 4 },
+		})
+		frame:SetBackdropColor(0.10, 0.09, 0.07, 1)
+	end
 	frame:EnableMouse(true)
 	tinsert(UISpecialFrames, "FightClubImportConflictDialog")
 
@@ -727,26 +728,126 @@ function ns.rematchMigrate:PromptConflictMode(conflictCount, onChoose, onCancel)
 	frame:Show()
 end
 
---[[ UI: paste import / export dialog ]]
+--[[ UI: Import paste dialog + Export copy dialog (separate frames) ]]
 
-local dialog
+local importDialog
+local exportDialog
 
-local function ensureDialog()
-	if dialog then
-		return dialog
+local function styleInkDialog(frame)
+	if ns.ink and ns.ink.StyleDialogFrame then
+		ns.ink:StyleDialogFrame(frame)
+	else
+		frame:SetBackdrop({
+			bgFile = "Interface\\Buttons\\WHITE8X8",
+			insets = { left = 4, right = 4, top = 4, bottom = 4 },
+		})
+		frame:SetBackdropColor(0.10, 0.09, 0.07, 1)
 	end
-	dialog = CreateFrame("Frame", "FightClubImportDialog", UIParent, "BackdropTemplate")
-	dialog:SetSize(560, 420)
+end
+
+local function makeEditWell(parent, topOffset, bottomOffset)
+	local well = CreateFrame("Frame", nil, parent, "BackdropTemplate")
+	well:SetPoint("TOPLEFT", 20, topOffset or -70)
+	well:SetPoint("BOTTOMRIGHT", -40, bottomOffset or 110)
+	well:SetBackdrop({
+		bgFile = "Interface\\Buttons\\WHITE8X8",
+		edgeFile = "Interface\\Buttons\\WHITE8X8",
+		edgeSize = 1,
+		insets = { left = 1, right = 1, top = 1, bottom = 1 },
+	})
+	well:SetBackdropColor(0.05, 0.05, 0.06, 1)
+	well:SetBackdropBorderColor(0.04, 0.04, 0.04, 1)
+	well:EnableMouse(true)
+
+	local scroll = CreateFrame("ScrollFrame", nil, well, "UIPanelScrollFrameTemplate")
+	scroll:SetPoint("TOPLEFT", 6, -6)
+	scroll:SetPoint("BOTTOMRIGHT", -6, 6)
+	scroll:EnableMouse(true)
+
+	local edit = CreateFrame("EditBox", nil, scroll)
+	edit:SetMultiLine(true)
+	edit:SetFontObject(ChatFontNormal)
+	edit:SetWidth(480)
+	edit:SetAutoFocus(false)
+	edit:SetScript("OnEscapePressed", function(self)
+		self:ClearFocus()
+	end)
+	scroll:SetScrollChild(edit)
+
+	local function focusEdit()
+		edit:SetFocus()
+	end
+
+	local function sizeEditToWell()
+		local scrollH = scroll:GetHeight() or 0
+		local scrollW = scroll:GetWidth() or 480
+		if scrollW > 0 then
+			edit:SetWidth(scrollW)
+		end
+		local textH = edit:GetStringHeight() or 0
+		edit:SetHeight(math.max(scrollH, textH + 8, 40))
+	end
+
+	well:SetScript("OnMouseDown", focusEdit)
+	scroll:SetScript("OnMouseDown", focusEdit)
+	scroll:SetScript("OnSizeChanged", sizeEditToWell)
+	edit:SetScript("OnTextChanged", sizeEditToWell)
+	edit:SetScript("OnEditFocusGained", sizeEditToWell)
+	C_Timer.After(0, sizeEditToWell)
+
+	return well, scroll, edit, sizeEditToWell
+end
+
+local function groupDisplayName(groupID)
+	groupID = groupID or "group:none"
+	local group = ns.savedGroups and ns.savedGroups[groupID]
+	return (group and group.name) or (groupID == "group:none" and "Ungrouped") or groupID
+end
+
+local function refreshImportGroupButton()
+	if not importDialog or not importDialog.Group then
+		return
+	end
+	importDialog.Group:SetText(groupDisplayName(importDialog.selectedGroupID))
+end
+
+local function openImportGroupPicker(anchor)
+	if not importDialog or importDialog.importBusy then
+		return
+	end
+	ns.savedGroups:EnsureDefaults()
+	local menu = { { text = "Save imported teams to", isTitle = true } }
+	local order = ns.savedGroups:GetOrder()
+	for _, groupID in ipairs(order) do
+		if groupID ~= "group:favorites" then
+			local group = ns.savedGroups[groupID]
+			if group then
+				local id = groupID
+				menu[#menu + 1] = {
+					text = group.name or groupID,
+					checked = (importDialog.selectedGroupID or "group:none") == id,
+					func = function()
+						importDialog.selectedGroupID = id
+						refreshImportGroupButton()
+					end,
+				}
+			end
+		end
+	end
+	menu[#menu + 1] = { text = "Cancel" }
+	ns.menu:Show(menu, anchor)
+end
+
+local function ensureImportDialog()
+	if importDialog then
+		return importDialog
+	end
+	local dialog = CreateFrame("Frame", "FightClubImportDialog", UIParent, "BackdropTemplate")
+	importDialog = dialog
+	dialog:SetSize(560, 450)
 	dialog:SetPoint("CENTER")
 	dialog:SetFrameStrata("DIALOG")
-	dialog:SetBackdrop({
-		bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
-		edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
-		tile = true,
-		tileSize = 32,
-		edgeSize = 32,
-		insets = { left = 8, right = 8, top = 8, bottom = 8 },
-	})
+	styleInkDialog(dialog)
 	dialog:EnableMouse(true)
 	dialog:SetMovable(true)
 	dialog:RegisterForDrag("LeftButton")
@@ -756,41 +857,41 @@ local function ensureDialog()
 
 	dialog.Title = dialog:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
 	dialog.Title:SetPoint("TOP", 0, -16)
-	dialog.Title:SetText("Import / Export")
+	dialog.Title:SetText("Import Teams")
 
 	dialog.Hint = dialog:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
 	dialog.Hint:SetPoint("TOPLEFT", 24, -42)
 	dialog.Hint:SetPoint("TOPRIGHT", -24, -42)
 	dialog.Hint:SetJustifyH("LEFT")
-	dialog.Hint:SetText("Click the box and Ctrl+V. Fight Club buffers the paste (avoids EditBox freeze), then click Import once.")
+	dialog.Hint:SetText(
+		"Paste a Rematch or Xu-Fu team / queue string (Ctrl+V). Fight Club buffers the paste, then click Import once."
+	)
 
-	dialog.Scroll = CreateFrame("ScrollFrame", nil, dialog, "UIPanelScrollFrameTemplate")
-	dialog.Scroll:SetPoint("TOPLEFT", 24, -70)
-	dialog.Scroll:SetPoint("BOTTOMRIGHT", -44, 110)
+	dialog.GroupLabel = dialog:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
+	dialog.GroupLabel:SetPoint("TOPLEFT", 24, -68)
+	dialog.GroupLabel:SetText("Group")
 
+	dialog.Group = CreateFrame("Button", nil, dialog, "UIPanelButtonTemplate")
+	dialog.Group:SetSize(180, 22)
+	dialog.Group:SetPoint("LEFT", dialog.GroupLabel, "RIGHT", 8, 0)
+	dialog.Group:SetText("Ungrouped")
+	dialog.Group:SetScript("OnClick", function(self)
+		openImportGroupPicker(self)
+	end)
+
+	dialog.EditWell, dialog.Scroll, dialog.Edit = makeEditWell(dialog, -96, 110)
 	dialog.importBusy = false
 	dialog.pasteText = ""
-	dialog.exportMode = false
+	dialog.selectedGroupID = "group:none"
 
 	-- Cap visible EditBox text. Full paste is captured via OnChar (WeakAuras/semlar pattern)
 	-- so WoW does not freeze rendering a multi-hundred-KB MultiLineEditBox.
 	local PREVIEW_BYTES = 2500
 	local pasteChunk, pasteLen, pasteStamp = {}, 0, 0
-
-	dialog.Edit = CreateFrame("EditBox", nil, dialog.Scroll)
-	dialog.Edit:SetMultiLine(true)
-	dialog.Edit:SetFontObject(ChatFontNormal)
-	dialog.Edit:SetWidth(480)
-	dialog.Edit:SetAutoFocus(false)
 	dialog.Edit:SetMaxBytes(PREVIEW_BYTES)
-	dialog.Edit:SetScript("OnEscapePressed", function(self)
-		self:ClearFocus()
-	end)
-	dialog.Scroll:SetScrollChild(dialog.Edit)
 
 	local function setPastePreview(fullText)
 		dialog.pasteText = fullText or ""
-		dialog.exportMode = false
 		dialog.Edit:SetMaxBytes(PREVIEW_BYTES)
 		local preview = dialog.pasteText
 		if #preview > PREVIEW_BYTES then
@@ -798,6 +899,9 @@ local function ensureDialog()
 		end
 		dialog.Edit:SetText(preview)
 		dialog.Edit:ClearFocus()
+		if dialog.Group and not dialog.importBusy then
+			dialog.Group:SetEnabled(true)
+		end
 	end
 
 	local function finishBufferedPaste(edit)
@@ -805,10 +909,8 @@ local function ensureDialog()
 		local count = pasteLen
 		local pasted = table.concat(pasteChunk)
 		pasteChunk, pasteLen = {}, 0
-		-- Single keystrokes / short typing: leave the EditBox alone and use GetText().
 		if count < 40 then
 			dialog.pasteText = ""
-			dialog.exportMode = false
 			return
 		end
 		pasted = (pasted:match("^%s*(.-)%s*$")) or ""
@@ -824,10 +926,9 @@ local function ensureDialog()
 	end
 
 	dialog.Edit:SetScript("OnChar", function(self, char)
-		if dialog.importBusy or dialog.exportMode then
+		if dialog.importBusy then
 			return
 		end
-		-- Fresh paste burst: characters in the same GetTime() tick belong together.
 		if pasteStamp ~= GetTime() then
 			pasteChunk, pasteLen, pasteStamp = {}, 0, GetTime()
 			self:SetScript("OnUpdate", finishBufferedPaste)
@@ -862,14 +963,11 @@ local function ensureDialog()
 		if dialog.Analyze then
 			dialog.Analyze:SetEnabled(enabled)
 		end
-		if dialog.ExportTeams then
-			dialog.ExportTeams:SetEnabled(enabled)
-		end
-		if dialog.ExportQueue then
-			dialog.ExportQueue:SetEnabled(enabled)
-		end
 		if dialog.Close then
 			dialog.Close:SetEnabled(enabled)
+		end
+		if dialog.Group then
+			dialog.Group:SetEnabled(enabled)
 		end
 		dialog.Edit:SetEnabled(enabled)
 	end
@@ -901,7 +999,6 @@ local function ensureDialog()
 			))
 			chat(dialog.Summary:GetText())
 			if (result.teams or 0) > 0 then
-				-- Paste counts as migration done so /reload won't nag about Rematch SV.
 				ns.settings.rematchMigrationDone = true
 			end
 			ns.rematchMigrate:PromptTargetPreferenceConflicts(result.teamIDs)
@@ -926,12 +1023,16 @@ local function ensureDialog()
 		dialog.Summary:SetText("Preparing import…")
 		chat("Import started — wait for the finish message before clicking Import again.")
 
-		-- Yield one frame so the busy UI / summary can paint before heavy work.
 		C_Timer.After(0, function()
 			dialog.Summary:SetText("Importing… please wait (do not click again).")
+			local destination = dialog.selectedGroupID or "group:none"
+			if not FightClubSavedGroups[destination] then
+				destination = "group:none"
+			end
 			ns.teamStrings:ImportAsync(text, {
 				conflictMode = conflictMode or "both",
-				defaultGroupID = "group:none",
+				defaultGroupID = destination,
+				ignoreGroupHeaders = true,
 			}, function(done, total, phase)
 				if phase == "prepare" then
 					dialog.Summary:SetText(format("Preparing… %d / %d lines", done, total))
@@ -986,7 +1087,6 @@ local function ensureDialog()
 		end
 		setImportBusy(true)
 		dialog.Summary:SetText("Checking paste…")
-		-- Yield so "Checking…" paints; Analyze of a full Rematch dump can hitch once.
 		C_Timer.After(0, function()
 			local nGroups, nTeams, nConflicts, _, _, isQueue = ns.teamStrings:Analyze(text)
 			if isQueue then
@@ -1018,32 +1118,6 @@ local function ensureDialog()
 	end)
 	dialog.Import:SetPoint("LEFT", dialog.Analyze, "RIGHT", 6, 0)
 
-	local function showExportText(text, label)
-		dialog.exportMode = true
-		dialog.pasteText = ""
-		dialog.Edit:SetMaxBytes(0)
-		dialog.Edit:SetText(text or "")
-		dialog.Edit:HighlightText()
-		dialog.Edit:SetFocus()
-		dialog.Summary:SetText(label)
-	end
-
-	dialog.ExportTeams = makeBtn("Export Teams", 110, function()
-		if dialog.importBusy then
-			return
-		end
-		showExportText(ns.teamStrings:ExportAll() or "", "Teams export ready — Ctrl+C to copy.")
-	end)
-	dialog.ExportTeams:SetPoint("LEFT", dialog.Import, "RIGHT", 6, 0)
-
-	dialog.ExportQueue = makeBtn("Export Queue", 110, function()
-		if dialog.importBusy then
-			return
-		end
-		showExportText(ns.teamStrings:ExportQueue() or "", "Queue export ready — Ctrl+C to copy.")
-	end)
-	dialog.ExportQueue:SetPoint("LEFT", dialog.ExportTeams, "RIGHT", 6, 0)
-
 	dialog.Close = makeBtn("Close", 80, function()
 		if dialog.importBusy then
 			dialog.Summary:SetText("Import still running — please wait before closing.")
@@ -1057,32 +1131,114 @@ local function ensureDialog()
 	return dialog
 end
 
-function ns.rematchMigrate:ShowImportDialog(presetText)
-	local d = ensureDialog()
+local function ensureExportDialog()
+	if exportDialog then
+		return exportDialog
+	end
+	local dialog = CreateFrame("Frame", "FightClubExportDialog", UIParent, "BackdropTemplate")
+	exportDialog = dialog
+	dialog:SetSize(560, 420)
+	dialog:SetPoint("CENTER")
+	dialog:SetFrameStrata("DIALOG")
+	styleInkDialog(dialog)
+	dialog:EnableMouse(true)
+	dialog:SetMovable(true)
+	dialog:RegisterForDrag("LeftButton")
+	dialog:SetScript("OnDragStart", dialog.StartMoving)
+	dialog:SetScript("OnDragStop", dialog.StopMovingOrSizing)
+	tinsert(UISpecialFrames, "FightClubExportDialog")
+
+	dialog.Title = dialog:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
+	dialog.Title:SetPoint("TOP", 0, -16)
+	dialog.Title:SetText("Export Teams")
+
+	dialog.Hint = dialog:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+	dialog.Hint:SetPoint("TOPLEFT", 24, -42)
+	dialog.Hint:SetPoint("TOPRIGHT", -24, -42)
+	dialog.Hint:SetJustifyH("LEFT")
+	dialog.Hint:SetText("Select all (Ctrl+A) and copy (Ctrl+C).")
+
+	dialog.EditWell, dialog.Scroll, dialog.Edit = makeEditWell(dialog, -70, 110)
+	dialog.Edit:SetMaxBytes(0)
+
+	dialog.Summary = dialog:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+	dialog.Summary:SetPoint("BOTTOMLEFT", 24, 68)
+	dialog.Summary:SetPoint("BOTTOMRIGHT", -24, 68)
+	dialog.Summary:SetJustifyH("LEFT")
+	dialog.Summary:SetText("")
+
+	local function makeBtn(text, width, onClick)
+		local button = CreateFrame("Button", nil, dialog, "UIPanelButtonTemplate")
+		button:SetSize(width, 22)
+		button:SetText(text)
+		button:SetScript("OnClick", onClick)
+		return button
+	end
+
+	local function showExportText(text, label)
+		dialog.Edit:SetMaxBytes(0)
+		dialog.Edit:SetText(text or "")
+		dialog.Edit:HighlightText()
+		dialog.Edit:SetFocus()
+		dialog.Summary:SetText(label or "")
+	end
+
+	dialog.Export = makeBtn("Export", 80, function()
+		showExportText(ns.teamStrings:ExportAll() or "", "Teams export ready — Ctrl+C to copy.")
+	end)
+	dialog.Export:SetPoint("BOTTOMLEFT", 24, 36)
+
+	dialog.Close = makeBtn("Close", 80, function()
+		dialog:Hide()
+	end)
+	dialog.Close:SetPoint("BOTTOMRIGHT", -24, 36)
+
+	dialog.ShowExportText = showExportText
+	dialog:Hide()
+	return dialog
+end
+
+function ns.rematchMigrate:ShowImportDialog()
+	local d = ensureImportDialog()
 	if d.importBusy then
 		chat("An import is already running — wait for it to finish.")
 		d:Show()
 		return
 	end
-	d.Title:SetText("Import / Export")
-	d.exportMode = false
-	if presetText and presetText ~= "" then
-		d.pasteText = presetText
-		d.Edit:SetMaxBytes(2500)
-		local preview = presetText
-		if #preview > 2500 then
-			preview = preview:sub(1, 2480) .. "\n…(truncated)…"
-		end
-		d.Edit:SetText(preview)
-		d.Summary:SetText(format("Loaded %d characters — click Import once.", #presetText))
-	else
-		d.pasteText = ""
-		d.Edit:SetMaxBytes(2500)
-		d.Edit:SetText("")
-		d.Summary:SetText("Click the box and Ctrl+V to paste.")
+	if exportDialog and exportDialog:IsShown() then
+		exportDialog:Hide()
 	end
+	d.selectedGroupID = "group:none"
+	refreshImportGroupButton()
+	if d.Group then
+		d.Group:SetEnabled(true)
+	end
+	d.Title:SetText("Import Teams")
+	d.pasteText = ""
+	d.Edit:SetMaxBytes(2500)
+	d.Edit:SetText("")
+	d.Summary:SetText("Click the box and Ctrl+V to paste. Choose a group above (default: Ungrouped).")
 	d:Show()
 	d.Edit:SetFocus()
+end
+
+-- Export window (teams only; no queue export).
+function ns.rematchMigrate:ShowExportDialog(optionalText, summaryLabel)
+	local d = ensureExportDialog()
+	if importDialog and importDialog:IsShown() then
+		if importDialog.importBusy then
+			chat("An import is already running — finish or wait before exporting.")
+			return
+		end
+		importDialog:Hide()
+	end
+	d.Title:SetText("Export Teams")
+	if optionalText and optionalText ~= "" then
+		d.ShowExportText(optionalText, summaryLabel or format("Loaded %d characters — Ctrl+C to copy.", #optionalText))
+	else
+		d.ShowExportText(ns.teamStrings:ExportAll() or "", "Teams export ready — Ctrl+C to copy.")
+	end
+	d:Show()
 end
 
 --[[ Migration prompt ]]

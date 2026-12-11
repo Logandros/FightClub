@@ -329,7 +329,8 @@ local function splitImportLines(import)
 	return lines
 end
 
--- Import Rematch export text. opts: conflictMode ("overwrite"|"skip"|"both"), defaultGroupID
+-- Import Rematch export text. opts: conflictMode ("overwrite"|"skip"|"both"), defaultGroupID,
+-- ignoreGroupHeaders (force all teams into defaultGroupID; skip paste group headers).
 -- Returns summary table. Prefer ImportAsync for large pastes (keeps UI alive).
 function ns.teamStrings:Import(import, opts)
 	opts = opts or {}
@@ -338,10 +339,14 @@ function ns.teamStrings:Import(import, opts)
 	if not FightClubSavedGroups[defaultGroupID] then
 		defaultGroupID = "group:none"
 	end
+	local ignoreGroupHeaders = not not opts.ignoreGroupHeaders
 
 	local numGroups, numTeams, _, _, _, isQueue = self:Analyze(import)
 	if isQueue then
 		return self:ImportQueue(import)
+	end
+	if ignoreGroupHeaders then
+		numGroups = 0
 	end
 
 	local groupID = defaultGroupID
@@ -416,6 +421,7 @@ function ns.teamStrings:ImportAsync(import, opts, onProgress, onDone)
 	if not FightClubSavedGroups[defaultGroupID] then
 		defaultGroupID = "group:none"
 	end
+	local ignoreGroupHeaders = not not opts.ignoreGroupHeaders
 
 	-- Cheap queue detect (same rules as Analyze) without a full team scan.
 	local trimmed = type(import) == "string" and (import:match("^%s*(.-)%s*$") or "") or ""
@@ -445,14 +451,17 @@ function ns.teamStrings:ImportAsync(import, opts, onProgress, onDone)
 	local lines = splitImportLines(import or "")
 	local lineCount = #lines
 	-- If the first real content line is a team (not a group header), ignore groups like Analyze.
-	local includeGroups = true
-	for i = 1, lineCount do
-		local test = lines[i]
-		if test ~= "" then
-			if test:match("^([^\n]-):[%w,]*:%w*:%w*:%w*:") and not test:match("^__ .+ __$") then
-				includeGroups = false
+	-- Import Teams dialog also forces a destination group via ignoreGroupHeaders.
+	local includeGroups = not ignoreGroupHeaders
+	if includeGroups then
+		for i = 1, lineCount do
+			local test = lines[i]
+			if test ~= "" then
+				if test:match("^([^\n]-):[%w,]*:%w*:%w*:%w*:") and not test:match("^__ .+ __$") then
+					includeGroups = false
+				end
+				break
 			end
-			break
 		end
 	end
 

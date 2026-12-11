@@ -41,6 +41,23 @@ ns.constants = {
 	CHROME_HEIGHT = 32,
 	CHROME_ICON_SIZE = 28,
 	CHROME_ICON_GAP = 4,
+
+	-- Autoload success cues. Names match DBM Special Announcements entries that
+	-- arrive via SharedMedia (Wildu) on this machine — not numeric FileDataIDs in
+	-- DBM-Core. Fight Club plays shipped copies with PlaySoundFile (same API DBM uses).
+	-- None first; remaining labels A–Z (Cancel stays last in the Options menu builder).
+	AUTOLOAD_SOUNDS = {
+		{ key = "none", label = "None" },
+		{ key = "beep", label = "Beep", file = "Interface\\AddOns\\FightClub\\media\\sounds\\Beep.ogg" },
+		{ key = "blipUp", label = "Blip Up", file = "Interface\\AddOns\\FightClub\\media\\sounds\\BlipUp.ogg" },
+		{ key = "chimeReady", label = "Chime Ready", file = "Interface\\AddOns\\FightClub\\media\\sounds\\ChimeReady.ogg" },
+		{ key = "heartbeatPunchy", label = "Heartbeat Punchy", file = "Interface\\AddOns\\FightClub\\media\\sounds\\HeartbeatPunchy.ogg" },
+		{ key = "powerUp", label = "Power Up", file = "Interface\\AddOns\\FightClub\\media\\sounds\\PowerUp.ogg" },
+		{ key = "sonarPing", label = "Sonar Ping", file = "Interface\\AddOns\\FightClub\\media\\sounds\\SonarPing.ogg" },
+		{ key = "sparkleChord", label = "Sparkle Chord", file = "Interface\\AddOns\\FightClub\\media\\sounds\\SparkleChord.ogg" },
+		{ key = "warningBuzz", label = "Warning Buzz", file = "Interface\\AddOns\\FightClub\\media\\sounds\\WarningBuzz.ogg" },
+		{ key = "whoosh", label = "Whoosh", file = "Interface\\AddOns\\FightClub\\media\\sounds\\Whoosh.ogg" },
+	},
 }
 
 ns.panelOrder = {

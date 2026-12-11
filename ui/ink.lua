@@ -483,6 +483,19 @@ function ns.ink:StyleMenuFrame(frame)
 	self:Stroke(frame, { thick = 3, levelDelta = 0 })
 end
 
+-- Pop-out dialogs (Import Teams, conflict prompts): fully opaque ink panel — no glass.
+function ns.ink:StyleDialogFrame(frame)
+	if not frame or not frame.SetBackdrop then
+		return
+	end
+	frame:SetBackdrop({
+		bgFile = "Interface\\Buttons\\WHITE8X8",
+		insets = { left = 4, right = 4, top = 4, bottom = 4 },
+	})
+	frame:SetBackdropColor(0.10, 0.09, 0.07, 1)
+	self:Stroke(frame, { thick = 3, levelDelta = 0 })
+end
+
 -- Cream/gold filled disc with dark + / − (expand mock option D).
 function ns.ink:EnsureExpandDisc(button)
 	if not button or button.ExpandDisc then

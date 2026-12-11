@@ -741,7 +741,14 @@ function panel:PromptText(title, defaultText, onAccept)
 	prompt.Title:SetText(title or "Name")
 	prompt.Edit:SetText(defaultText or "")
 	prompt.onAccept = onAccept
+	-- Stack above FightClubFrame (toplevel MEDIUM); stay on UIParent, not under the panel.
+	prompt:SetParent(UIParent)
+	prompt:SetFrameStrata("FULLSCREEN_DIALOG")
+	prompt:SetFrameLevel(100)
+	prompt:ClearAllPoints()
+	prompt:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
 	prompt:Show()
+	prompt:Raise()
 	prompt.Edit:SetFocus()
 	prompt.Edit:HighlightText()
 end
@@ -951,7 +958,7 @@ function panel:Setup(frame)
 		showMenu({
 			{ text = "Import / Export", isTitle = true },
 			{
-				text = "Paste Rematch / Xu-Fu…",
+				text = "Import Teams",
 				func = function()
 					ns.rematchMigrate:ShowImportDialog()
 				end,
@@ -975,15 +982,18 @@ function panel:Setup(frame)
 				end,
 			},
 			{
-				text = "Export All Teams",
-				func = function()
-					ns.rematchMigrate:ShowImportDialog(ns.teamStrings:ExportAll())
-				end,
-			},
-			{
 				text = "Clear All Teams…",
 				func = function()
 					ns.rematchMigrate:ConfirmClearTeams()
+				end,
+			},
+			{
+				text = "Export",
+				func = function()
+					ns.rematchMigrate:ShowExportDialog(
+						ns.teamStrings:ExportAll(),
+						"Teams export ready — Ctrl+C to copy."
+					)
 				end,
 			},
 			{ text = "Cancel" },
@@ -1263,20 +1273,24 @@ function panel:Setup(frame)
 	slotsHost:SetScript("OnSizeChanged", layoutSlots)
 	C_Timer.After(0, layoutSlots)
 
-	-- Name prompt
-	local prompt = CreateFrame("Frame", nil, frame, "BackdropTemplate")
+	-- Name prompt (UIParent + FULLSCREEN_DIALOG so it is not buried under FightClubFrame)
+	local prompt = CreateFrame("Frame", "FightClubTeamsNamePrompt", UIParent, "BackdropTemplate")
 	prompt:SetSize(280, 110)
-	prompt:SetPoint("CENTER")
-	prompt:SetFrameStrata("DIALOG")
-	prompt:SetBackdrop({
-		bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
-		edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
-		tile = true,
-		tileSize = 32,
-		edgeSize = 32,
-		insets = { left = 8, right = 8, top = 8, bottom = 8 },
-	})
+	prompt:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+	prompt:SetFrameStrata("FULLSCREEN_DIALOG")
+	prompt:SetFrameLevel(100)
+	prompt:EnableMouse(true)
+	if ns.ink and ns.ink.StyleDialogFrame then
+		ns.ink:StyleDialogFrame(prompt)
+	else
+		prompt:SetBackdrop({
+			bgFile = "Interface\\Buttons\\WHITE8X8",
+			insets = { left = 4, right = 4, top = 4, bottom = 4 },
+		})
+		prompt:SetBackdropColor(0.10, 0.09, 0.07, 1)
+	end
 	prompt:Hide()
+	tinsert(UISpecialFrames, "FightClubTeamsNamePrompt")
 	prompt.Title = prompt:CreateFontString(nil, "ARTWORK", "GameFontNormal")
 	prompt.Title:SetPoint("TOP", 0, -16)
 	prompt.Edit = CreateFrame("EditBox", nil, prompt, "InputBoxTemplate")
