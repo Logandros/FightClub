@@ -1,15 +1,17 @@
-# Fight Club Pets 1.1.1
+﻿# Fight Club Pets 1.1.1
 
 In-game addon: **Fight Club** (`FightClub`, `/fc`). CurseForge display name: **Fight Club Pets**.
 
 ## Highlights
 
-Quality-of-life and polish on top of 1.1.0: Import/Export dialogs, Target Interact (including mouseover Autoload), Autoload success sound, combat-safe journal sizing, Auto button hotkey, and Safari worn arrow size.
+Quality-of-life and polish on top of 1.1.0: Import/Export dialogs and chrome shortcuts, Target Interact (including mouseover Autoload), Autoload success sound, combat-safe journal sizing, Auto button hotkey, and Safari worn arrow size.
 
 ### Import & Export
 - **Import Teams** dialog: solid opaque ink-sketch chrome (not translucent glass); renamed from Paste Rematch / Xu-Fu; group picker (default Ungrouped)
+- Hint copy: **Paste a Xu-Fu, Fight Club, or Rematch Team. Choose a group then click Import.**
 - **Save Team As** stacks correctly above other frames; paste well focuses for paste
 - Separate **Import** and **Export** dialogs; Export is **teams-only** (no Export Queue)
+- Chrome bar: **Import Teams** and **Export Teams** icons immediately after Battle Dates (cream dog-in-car / dog-through-door silhouettes); same dialogs as the Teams menu
 
 ### Options & Target Interact
 - Options uses the same recessed InsetFrame well as Teams/Targets (parchment removed)
