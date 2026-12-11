@@ -951,7 +951,7 @@ function panel:Setup(frame)
 		showMenu({
 			{ text = "Import / Export", isTitle = true },
 			{
-				text = "Paste Rematch / Xu-Fu…",
+				text = "Import Teams",
 				func = function()
 					ns.rematchMigrate:ShowImportDialog()
 				end,
