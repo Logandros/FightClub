@@ -205,9 +205,12 @@ function module:ApplyAutobattleBinding()
 
 	if auto and auto.HotKey then
 		auto.HotKey:SetText(binding or "")
-	end
-	if plusButton and plusButton:IsShown() then
-		-- no-op; tooltip reads settings live
+		-- Keep the bind left of Fight Club's gold + badge; match + / button gold.
+		if not rematchOwnsAutobattleKeybind() then
+			auto.HotKey:ClearAllPoints()
+			auto.HotKey:SetPoint("TOPRIGHT", auto, "TOPRIGHT", -18, -2)
+			auto.HotKey:SetTextColor(1, 0.69, 0.20, 1)
+		end
 	end
 end
 
