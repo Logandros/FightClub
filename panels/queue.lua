@@ -365,7 +365,10 @@ function panel:OpenQueueMenu(anchor)
 		{
 			text = "Export Queue",
 			func = function()
-				ns.rematchMigrate:ShowImportDialog(ns.teamStrings:ExportQueue())
+				ns.rematchMigrate:ShowExportDialog(
+					ns.teamStrings:ExportQueue(),
+					"Queue export ready — Ctrl+C to copy."
+				)
 			end,
 		},
 		{ text = "Cancel" },

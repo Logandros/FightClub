@@ -984,7 +984,10 @@ function panel:Setup(frame)
 			{
 				text = "Export All Teams",
 				func = function()
-					ns.rematchMigrate:ShowImportDialog(ns.teamStrings:ExportAll())
+					ns.rematchMigrate:ShowExportDialog(
+						ns.teamStrings:ExportAll(),
+						"Teams export ready — Ctrl+C to copy."
+					)
 				end,
 			},
 			{
