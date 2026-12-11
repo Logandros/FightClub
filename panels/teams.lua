@@ -982,18 +982,18 @@ function panel:Setup(frame)
 				end,
 			},
 			{
-				text = "Export All Teams",
+				text = "Clear All Teams…",
+				func = function()
+					ns.rematchMigrate:ConfirmClearTeams()
+				end,
+			},
+			{
+				text = "Export",
 				func = function()
 					ns.rematchMigrate:ShowExportDialog(
 						ns.teamStrings:ExportAll(),
 						"Teams export ready — Ctrl+C to copy."
 					)
-				end,
-			},
-			{
-				text = "Clear All Teams…",
-				func = function()
-					ns.rematchMigrate:ConfirmClearTeams()
 				end,
 			},
 			{ text = "Cancel" },
