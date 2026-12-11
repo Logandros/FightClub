@@ -831,10 +831,13 @@ local function ensureDialog()
 	})
 	dialog.EditWell:SetBackdropColor(0.05, 0.05, 0.06, 1)
 	dialog.EditWell:SetBackdropBorderColor(0.04, 0.04, 0.04, 1)
+	-- Whole well focuses the multiline EditBox (empty EditBox height is only one line).
+	dialog.EditWell:EnableMouse(true)
 
-	dialog.Scroll = CreateFrame("ScrollFrame", nil, dialog, "UIPanelScrollFrameTemplate")
-	dialog.Scroll:SetPoint("TOPLEFT", dialog.EditWell, "TOPLEFT", 6, -6)
-	dialog.Scroll:SetPoint("BOTTOMRIGHT", dialog.EditWell, "BOTTOMRIGHT", -6, 6)
+	dialog.Scroll = CreateFrame("ScrollFrame", nil, dialog.EditWell, "UIPanelScrollFrameTemplate")
+	dialog.Scroll:SetPoint("TOPLEFT", 6, -6)
+	dialog.Scroll:SetPoint("BOTTOMRIGHT", -6, 6)
+	dialog.Scroll:EnableMouse(true)
 
 	dialog.importBusy = false
 	dialog.pasteText = ""
@@ -856,6 +859,33 @@ local function ensureDialog()
 		self:ClearFocus()
 	end)
 	dialog.Scroll:SetScrollChild(dialog.Edit)
+
+	local function focusImportEdit()
+		if dialog.importBusy then
+			return
+		end
+		dialog.Edit:SetFocus()
+	end
+
+	local function sizeImportEditToWell()
+		local scrollH = dialog.Scroll:GetHeight() or 0
+		local scrollW = dialog.Scroll:GetWidth() or 480
+		if scrollW > 0 then
+			dialog.Edit:SetWidth(scrollW)
+		end
+		-- At least fill the visible well so clicks anywhere hit the EditBox.
+		local textH = dialog.Edit:GetStringHeight() or 0
+		dialog.Edit:SetHeight(math.max(scrollH, textH + 8, 40))
+	end
+
+	dialog.EditWell:SetScript("OnMouseDown", focusImportEdit)
+	dialog.Scroll:SetScript("OnMouseDown", focusImportEdit)
+	dialog.Scroll:SetScript("OnSizeChanged", sizeImportEditToWell)
+	dialog.Edit:SetScript("OnTextChanged", function(self, userInput)
+		sizeImportEditToWell()
+	end)
+	dialog.Edit:SetScript("OnEditFocusGained", sizeImportEditToWell)
+	C_Timer.After(0, sizeImportEditToWell)
 
 	local function setPastePreview(fullText)
 		dialog.pasteText = fullText or ""
