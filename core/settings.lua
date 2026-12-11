@@ -29,10 +29,7 @@ local defaults = {
 	LevelingQueue = {},
 	queueSortMode = "manual", -- manual | asc | median | desc (level order)
 	queueSortRaresFirst = false,
-	queueSortFavoritesFirst = false,
 	queueActiveSort = false,
-	queuePreferLiving = true,
-	queuePreferFullHealth = false,
 	hideLevelingToast = false,
 	lastToastedPetID = nil,
 	showAfterBattle = false,
@@ -94,6 +91,10 @@ rawset(settings, "ApplyDefaults", function()
 		if FightClubSettings.interactMode == nil or FightClubSettings.interactMode == "none" then
 			FightClubSettings.interactMode = "prompt"
 		end
+	end
+	-- Standalone Queue tab removed; queue lives on Pets right pane.
+	if FightClubSettings.currentPanel == "queue" then
+		FightClubSettings.currentPanel = C.DEFAULT_PANEL
 	end
 end)
 

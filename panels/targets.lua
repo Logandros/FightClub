@@ -325,10 +325,14 @@ function panel:UpdateList()
 			button:Show()
 			button.Badge:SetText("")
 			hideEnemyIcons(button)
+			button.Label:ClearAllPoints()
 			if row.kind == "header" then
-				local mark = self:GetExpandedHeaders()[row.headerID] and "v " or "> "
-				button.Label:SetText(mark .. (row.header.name or ("Map " .. row.headerID)))
+				local expanded = self:GetExpandedHeaders()[row.headerID]
+				ns.ink:SetExpandDisc(button, expanded, true)
+				button.Label:SetPoint("LEFT", button.ExpandDisc, "RIGHT", 6, 0)
+				button.Label:SetText(row.header.name or ("Map " .. row.headerID))
 				button.Label:SetFontObject(GameFontNormalSmall)
+				button.Label:SetTextColor(0.95, 0.92, 0.86)
 				ns.panelSurface:ApplyRowBackground(button.Background, "header")
 				local linked = self:CountLinkedInHeader(row.headerID)
 				if linked > 0 then
@@ -339,17 +343,22 @@ function panel:UpdateList()
 					button.Label:SetPoint("RIGHT", -8, 0)
 				end
 			elseif row.kind == "empty" then
+				ns.ink:SetExpandDisc(button, false, false)
+				button.Label:SetPoint("LEFT", 8, 0)
 				button.Label:SetText(row.text or "")
 				button.Label:SetFontObject(GameFontDisableSmall)
 				ns.panelSurface:ApplyRowBackground(button.Background, "normal")
 				button.Label:SetPoint("RIGHT", -8, 0)
 			else
+				ns.ink:SetExpandDisc(button, false, false)
+				button.Label:SetPoint("LEFT", 8, 0)
 				local selected = self.selectedNpcID == row.npcID
 				local hasTeams = ns.savedTargets:HasTeams(row.npcID)
 				local current = ns.targetInfo.currentTarget == row.npcID
-				local prefix = current and "> " or ""
+				local prefix = current and "* " or ""
 				button.Label:SetText(prefix .. npcName(row.npcID))
 				button.Label:SetFontObject(GameFontHighlightSmall)
+				button.Label:SetTextColor(1, 1, 1)
 				ns.panelSurface:ApplyRowBackground(button.Background, selected and "selected" or "normal")
 				local badgePad = 8
 				if hasTeams then

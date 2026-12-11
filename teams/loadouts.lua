@@ -86,22 +86,14 @@ function ns.loadouts:PickLevelingPet(exclude)
 		if type(petID) == "string" and not exclude[petID] then
 			local info = ns.petInfo:Get(petID)
 			if info and info.valid and info.isOwned and info.canBattle and (info.level or 0) < 25 then
-				local living = (info.health or 0) > 0
-				local full = (info.maxHealth or 0) > 0 and (info.health or 0) >= info.maxHealth
-				if ns.settings.queuePreferLiving and not living then
-					-- skip
-				elseif ns.settings.queuePreferFullHealth and not full then
-					-- skip
-				else
-					local remaining = (info.maxXp or 0) - (info.xp or 0)
-					if remaining < 0 then
-						remaining = 0
-					end
-					local score = (info.level or 0) * 100000 + remaining
-					if score > bestRemaining then
-						bestRemaining = score
-						bestID = petID
-					end
+				local remaining = (info.maxXp or 0) - (info.xp or 0)
+				if remaining < 0 then
+					remaining = 0
+				end
+				local score = (info.level or 0) * 100000 + remaining
+				if score > bestRemaining then
+					bestRemaining = score
+					bestID = petID
 				end
 			end
 		end

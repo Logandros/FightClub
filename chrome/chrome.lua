@@ -18,8 +18,6 @@ local rarityStoneBtn
 local felTouchedStoneBtn
 local findBattleBtn
 local battleDatesBtn
-local totalsBtn
-
 local function isSecretValue(value)
 	return issecretvalue and issecretvalue(value)
 end
@@ -405,10 +403,123 @@ function chrome:RefreshSafariShine(teamID)
 	self.safariShine = true
 end
 
+-- Bump when Safari overlay layout changes so /reload rebuilds mid-session frames.
+local SAFARI_VISUAL_VER = 9
+local SAFARI_DOWN_ARROW_TEX = "Interface\\AddOns\\FightClub\\media\\safari-down-arrow"
+
+local function ensureSafariVisuals(btn)
+	if not btn then
+		return
+	end
+	if btn.FightClubSafariVisuals == SAFARI_VISUAL_VER then
+		return
+	end
+
+	-- Tear down prior pulse/arrow if we're upgrading visuals.
+	if btn.PulseAnim then
+		btn.PulseAnim:Stop()
+	end
+	if btn.PulseGlow then
+		btn.PulseGlow:Hide()
+	end
+	if btn.RemoveArrow and btn.RemoveArrow.Hide then
+		btn.RemoveArrow:Hide()
+	end
+	if btn.RemoveArrowFS then
+		btn.RemoveArrowFS:Hide()
+	end
+	if btn.RemoveArrowBg then
+		btn.RemoveArrowBg:Hide()
+		btn.RemoveArrowBg = nil
+	end
+
+	btn.FightClubSafariVisuals = SAFARI_VISUAL_VER
+
+	-- Hide shared green-X cancel / static shine (Safari owns its overlays).
+	if btn.Cancel then
+		btn.Cancel:Hide()
+	end
+	if btn.Shine then
+		btn.Shine:Hide()
+	end
+
+	-- Pulse: solid wash locked to the icon square (edge-to-edge, not ActionButton-Border padding).
+	local glow = btn.PulseGlow or btn:CreateTexture(nil, "OVERLAY", nil, 4)
+	glow:ClearAllPoints()
+	glow:SetAllPoints(btn.Icon)
+	glow:SetTexture("Interface\\Buttons\\WHITE8X8")
+	glow:SetBlendMode("ADD")
+	glow:SetVertexColor(1, 0.78, 0.18, 1)
+	glow:SetAlpha(0.35)
+	glow:Hide()
+	btn.PulseGlow = glow
+
+	if not btn.PulseAnim then
+		local ag = glow:CreateAnimationGroup()
+		ag:SetLooping("REPEAT")
+		local fadeIn = ag:CreateAnimation("Alpha")
+		fadeIn:SetFromAlpha(0.2)
+		fadeIn:SetToAlpha(0.72)
+		fadeIn:SetDuration(0.7)
+		fadeIn:SetSmoothing("IN_OUT")
+		fadeIn:SetOrder(1)
+		local fadeOut = ag:CreateAnimation("Alpha")
+		fadeOut:SetFromAlpha(0.72)
+		fadeOut:SetToAlpha(0.2)
+		fadeOut:SetDuration(0.7)
+		fadeOut:SetSmoothing("IN_OUT")
+		fadeOut:SetOrder(2)
+		btn.PulseAnim = ag
+	end
+
+	-- Wearing: Vito's red down-arrow TGA, centered (~3x prior ~48% icon size).
+	local iconW = (btn.Icon and btn.Icon:GetWidth()) or (btn:GetWidth()) or 28
+	local size = math.max(12, math.floor(iconW * 1.44))
+	local arrow = btn.RemoveArrowTex
+	if not arrow then
+		arrow = btn:CreateTexture(nil, "OVERLAY", nil, 6)
+		btn.RemoveArrowTex = arrow
+	end
+	arrow:ClearAllPoints()
+	arrow:SetSize(size, size)
+	arrow:SetPoint("CENTER", btn.Icon, "CENTER", 0, 0)
+	arrow:SetTexture(SAFARI_DOWN_ARROW_TEX)
+	if arrow.SetRotation then
+		arrow:SetRotation(0)
+	end
+	arrow:SetTexCoord(0, 1, 0, 1)
+	arrow:SetVertexColor(1, 1, 1, 1)
+	arrow:SetAlpha(1)
+	arrow:Hide()
+	btn.RemoveArrow = arrow
+end
+
+local function setSafariPulse(on)
+	if not safariBtn or not safariBtn.PulseGlow then
+		return
+	end
+	if on then
+		-- Keep wash locked to the icon square every show (edge-to-edge).
+		safariBtn.PulseGlow:ClearAllPoints()
+		safariBtn.PulseGlow:SetAllPoints(safariBtn.Icon)
+		safariBtn.PulseGlow:Show()
+		if safariBtn.PulseAnim and not safariBtn.PulseAnim:IsPlaying() then
+			safariBtn.PulseAnim:Play()
+		end
+	else
+		if safariBtn.PulseAnim then
+			safariBtn.PulseAnim:Stop()
+		end
+		safariBtn.PulseGlow:Hide()
+	end
+end
+
 function chrome:UpdateSafariButton()
 	if not safariBtn then
 		return
 	end
+	ensureSafariVisuals(safariBtn)
+
 	local itemID = C.SAFARI_HAT_ITEM_ID
 	safariBtn.Icon:SetTexture(self:GetSafariHatIcon())
 	safariBtn.Icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
@@ -425,26 +536,32 @@ function chrome:UpdateSafariButton()
 		end
 	end
 	if buffName then
-		-- Wearing: full color + cancel badge (click removes buff).
+		-- Wearing: natural icon + centered safari-down-arrow TGA, no pulse.
 		safariBtn.Icon:SetDesaturated(false)
-		safariBtn.Icon:SetVertexColor(0.45, 1, 0.45)
-		safariBtn.Border:SetVertexColor(0.2, 0.9, 0.3, 1)
-		safariBtn.Cancel:Show()
-		safariBtn.Shine:Hide()
+		safariBtn.Icon:SetVertexColor(1, 1, 1)
+		safariBtn.Border:SetVertexColor(0.75, 0.55, 0.2, 1)
+		if safariBtn.RemoveArrow then
+			safariBtn.RemoveArrow:Show()
+		end
+		setSafariPulse(false)
 	elseif hasHat then
-		-- Owned, not wearing: normal hat icon (shine if reminder).
+		-- Owned, not wearing: natural icon + edge-to-edge pulsating wash.
 		safariBtn.Icon:SetDesaturated(false)
 		safariBtn.Icon:SetVertexColor(1, 1, 1)
 		safariBtn.Border:SetVertexColor(0.65, 0.65, 0.65, 0.9)
-		safariBtn.Cancel:Hide()
-		safariBtn.Shine:SetShown(self.safariShine and true or false)
+		if safariBtn.RemoveArrow then
+			safariBtn.RemoveArrow:Hide()
+		end
+		setSafariPulse(true)
 	else
 		-- No toy: dimmed.
 		safariBtn.Icon:SetDesaturated(true)
 		safariBtn.Icon:SetVertexColor(0.5, 0.5, 0.5)
 		safariBtn.Border:SetVertexColor(0.65, 0.65, 0.65, 0.9)
-		safariBtn.Cancel:Hide()
-		safariBtn.Shine:Hide()
+		if safariBtn.RemoveArrow then
+			safariBtn.RemoveArrow:Hide()
+		end
+		setSafariPulse(false)
 	end
 end
 
@@ -486,17 +603,6 @@ function chrome:UpdateFindBattleButton()
 	findBattleBtn.Icon:SetTexture("Interface\\Icons\\PetBattle_Attack")
 end
 
-function chrome:UpdateTotalsButton()
-	if not totalsBtn or not totalsBtn.Text then
-		return
-	end
-	local unique = ns.roster and ns.roster.GetNumUniqueOwned and ns.roster:GetNumUniqueOwned() or 0
-	local owned = ns.roster and ns.roster.GetNumOwned and ns.roster:GetNumOwned() or 0
-	totalsBtn.Text:SetText(format("Unique %d", unique))
-	totalsBtn.owned = owned
-	totalsBtn.unique = unique
-end
-
 function chrome:Update()
 	if not strip then
 		return
@@ -512,7 +618,6 @@ function chrome:Update()
 	self:UpdateSafariButton()
 	self:UpdateConsumableButtons()
 	self:UpdateFindBattleButton()
-	self:UpdateTotalsButton()
 end
 
 function chrome:HandleSafariReminder(teamID)
@@ -591,9 +696,11 @@ function chrome:Setup(parent)
 		GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
 		GameTooltip:SetItemByID(C.SAFARI_HAT_ITEM_ID)
 		if chrome:GetSafariBuffName() then
-			GameTooltip:AddLine("Wearing — click to remove.", 0.45, 1, 0.45, true)
+			GameTooltip:AddLine("Wearing - click to remove.", 1, 0.35, 0.3, true)
 		elseif chrome.safariShine then
 			GameTooltip:AddLine("Reminder: equip Safari Hat for leveling XP.", 1, 0.82, 0, true)
+		else
+			GameTooltip:AddLine("Click to equip Safari Hat.", 0.85, 0.85, 0.85, true)
 		end
 		GameTooltip:Show()
 	end)
@@ -712,26 +819,8 @@ function chrome:Setup(parent)
 		end
 	end)
 
-	totalsBtn = CreateFrame("Button", "FightClubChromeTotals", strip)
-	totalsBtn:SetSize(90, 28)
-	totalsBtn:SetPoint("LEFT", battleDatesBtn, "RIGHT", 8, 0)
-	totalsBtn.Text = totalsBtn:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-	totalsBtn.Text:SetPoint("LEFT", 2, 0)
-	totalsBtn.Text:SetJustifyH("LEFT")
-	totalsBtn:SetScript("OnEnter", function(self)
-		GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
-		GameTooltip:SetText("Pet Totals", 1, 1, 1)
-		GameTooltip:AddLine(format("Unique: %d", self.unique or 0), 1, 1, 1)
-		GameTooltip:AddLine(format("Owned: %d", self.owned or 0), 1, 1, 1)
-		GameTooltip:Show()
-	end)
-	totalsBtn:SetScript("OnLeave", GameTooltip_Hide)
-	totalsBtn:SetScript("OnClick", function()
-		if ns.ui and ns.ui.SetPanel then
-			ns.ui:SetPanel(C.PANEL_PETS)
-			ns.ui:Show()
-		end
-	end)
+	-- Totals ("Unique N") used to sit beside the chrome icon strip; removed —
+	-- Pets count bar already shows Owned / unique.
 
 	self:Update()
 end

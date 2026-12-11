@@ -8,27 +8,31 @@ local ROW_HEIGHT = 44
 local ICON_SIZE = 40
 local ICON_PAD = 2
 local BACK_LEFT = ICON_SIZE + ICON_PAD + 3
-local HEADER_HEIGHT = 52
+local COUNT_BAR_HEIGHT = 22
+local PETS_CHROME_HEIGHT = 28
 local LIST_EDGE_PAD = 2
-local TEAM_PANE_WIDTH = 228
-local SLOT_HEIGHT = 72
-local MODEL_HEIGHT = 120
-local LEVEL_BADGE_W = 18
-local LEVEL_BADGE_H = 12
+-- LOCKED (Vito): Pets | Current Team | Queue @ 280 each (FRAME_WIDTH 864).
+local PANE_WIDTH = 280
+local PANE_GAP = 4
+-- Blizzard-style loadout plates (icon/HP/XP/abilities/model); Target chrome stays above.
+local SLOT_HEIGHT = 104
+local SLOT_ICON = 36
+-- LOCKED (Vito): team slot 3D size + cam (Target host/cam separate).
+local SLOT_MODEL = 80
+local SLOT_ABILITY = 22
+local SLOT_MODEL_CAM = 1.0
+-- Smaller Target model so all 3 team slots fit (proportional Target vs Team).
+local MODEL_HEIGHT = 72
 local C = ns.constants
 local NAME_R, NAME_G, NAME_B = 1, 0.82, 0 -- GameFontNormal / Blizzard journal gold
 
 local function attachLevelBadge(parent, icon)
-	local bg = parent:CreateTexture(nil, "OVERLAY", nil, 6)
-	bg:SetSize(LEVEL_BADGE_W, LEVEL_BADGE_H)
-	bg:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", 1, 0)
-	bg:SetColorTexture(0, 0, 0, 0.9)
-
-	local fs = parent:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-	fs:SetPoint("CENTER", bg, "CENTER", 0, 0)
-	fs:SetJustifyH("CENTER")
-	fs:SetTextColor(1, 0.92, 0.4)
-	return bg, fs
+	local plate, _, fs = ns.ink:CreateRoundLevelBadge(parent, icon, {
+		size = 16,
+		x = 0,
+		y = 2,
+	})
+	return plate, fs
 end
 
 local function petTypeName(petType)
@@ -117,10 +121,11 @@ local function createRow(parent)
 	button.Status:SetColorTexture(1, 0.1, 0.1, 0.35)
 	button.Status:Hide()
 
-	button.TypeDecal = button:CreateTexture(nil, "BORDER")
-	button.TypeDecal:SetSize(58, 41)
-	button.TypeDecal:SetPoint("RIGHT", -1, 0)
-	button.TypeDecal:SetAlpha(0.55)
+	-- Custom ink family badge sits above SpeciesGlow (BACKGROUND).
+	button.TypeDecal = button:CreateTexture(nil, "ARTWORK", nil, 2)
+	button.TypeDecal:SetSize(36, 36)
+	button.TypeDecal:SetPoint("RIGHT", -4, 0)
+	button.TypeDecal:SetAlpha(0.95)
 
 	button.Name = button:CreateFontString(nil, "ARTWORK", "GameFontNormal")
 	button.Name:SetJustifyH("LEFT")
@@ -134,10 +139,9 @@ local function createRow(parent)
 		button.Name:SetFont(font, 12, flags)
 	end
 
-	button.Breed = button:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-	button.Breed:SetPoint("BOTTOMRIGHT", -6, 6)
-	button.Breed:SetJustifyH("RIGHT")
-	button.Breed:SetTextColor(0.8, 0.8, 0.8)
+	-- Breed sits on the species emblem (overlay A: outlined gold) — styled in fillRow.
+	button.Breed = button:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	button.Breed:Hide()
 
 	button.Favorite = button:CreateTexture(nil, "OVERLAY")
 	button.Favorite:SetSize(20, 20)
@@ -145,27 +149,8 @@ local function createRow(parent)
 	button.Favorite:SetAtlas("PetJournal-FavoritesIcon")
 	button.Favorite:Hide()
 
-	button.LevelPlate = button:CreateTexture(nil, "OVERLAY", nil, 1)
-	button.LevelPlate:SetSize(18, 18)
-	button.LevelPlate:SetPoint("CENTER", button.Icon, "BOTTOMRIGHT", -2, 4)
-	button.LevelPlate:SetColorTexture(0.08, 0.07, 0.04, 0.95)
-	button.LevelPlate:Hide()
-
-	button.LevelRing = button:CreateTexture(nil, "OVERLAY", nil, 2)
-	button.LevelRing:SetTexture("Interface\\Common\\WhiteIconFrame")
-	button.LevelRing:SetPoint("TOPLEFT", button.LevelPlate, "TOPLEFT", -1, 1)
-	button.LevelRing:SetPoint("BOTTOMRIGHT", button.LevelPlate, "BOTTOMRIGHT", 1, -1)
-	button.LevelRing:SetVertexColor(0.95, 0.78, 0.25)
-	button.LevelRing:Hide()
-
-	button.Level = button:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-	button.Level:SetPoint("CENTER", button.LevelPlate, "CENTER", 0, -0.5)
-	button.Level:SetJustifyH("CENTER")
-	button.Level:SetTextColor(1, 0.92, 0.55)
-	button.Level:Hide()
-
-	-- Keep LevelBg alias so any leftover callers still work.
-	button.LevelBg = button.LevelPlate
+	ns.ink:CreateRoundLevelBadge(button, button.Icon, { size = 18, x = -2, y = 4 })
+	ns.ink:EnsureSpeciesGlow(button)
 
 	button:SetScript("OnClick", function(self, mouseButton)
 		local cursorPet = getPetOnCursor()
@@ -204,10 +189,10 @@ local function fillRow(button, petKey, index)
 		button.Icon:SetTexture(nil)
 		button.Border:SetVertexColor(0.5, 0.5, 0.5)
 		button.TypeDecal:Hide()
-		button.Breed:Hide()
-		button.Level:Hide()
-		button.LevelPlate:Hide()
-		button.LevelRing:Hide()
+		ns.ink:StyleBreedOnEmblem(button, nil)
+		ns.ink:ShowRoundLevelBadge(button, nil, false)
+		ns.ink:ApplySpeciesGlow(button, nil)
+		ns.ink:ApplyFamilyRowWash(button, nil)
 		button.Favorite:Hide()
 		button.Status:Hide()
 		return
@@ -241,23 +226,16 @@ local function fillRow(button, petKey, index)
 	local typeIcon = ns.petInfo:GetTypeIcon(info.petType)
 	if typeIcon then
 		button.TypeDecal:SetTexture(typeIcon)
-		button.TypeDecal:SetTexCoord(ns.petInfo:GetTypeIconTexCoords())
+		button.TypeDecal:SetTexCoord(ns.petInfo:GetTypeIconTexCoords(info.petType))
 		button.TypeDecal:Show()
 	else
 		button.TypeDecal:Hide()
 	end
 
 	button.Name:SetText(info.name)
-	local breedWidth = 0
-	if info.breedName then
-		button.Breed:SetText(info.breedName)
-		button.Breed:Show()
-		breedWidth = 32
-	else
-		button.Breed:SetText("")
-		button.Breed:Hide()
-	end
-	button.Name:SetPoint("RIGHT", -(4 + breedWidth), 0)
+	-- Breed overlays the emblem; name only needs room for TypeDecal.
+	button.Name:SetPoint("RIGHT", -44, 0)
+	ns.ink:StyleBreedOnEmblem(button, info.breedName)
 
 	if not info.isOwned then
 		button.Name:SetTextColor(0.55, 0.55, 0.55)
@@ -271,74 +249,189 @@ local function fillRow(button, petKey, index)
 
 	button.Favorite:SetShown(not not info.isFavorite)
 
-	if info.isOwned and info.level then
-		button.Level:SetText(tostring(info.level))
-		button.LevelPlate:Show()
-		button.LevelRing:Show()
-		button.Level:Show()
-	else
-		button.Level:SetText("")
-		button.LevelPlate:Hide()
-		button.LevelRing:Hide()
-		button.Level:Hide()
-	end
+	ns.ink:ShowRoundLevelBadge(button, info.isOwned and info.level or nil, info.isOwned and info.level ~= nil)
+	ns.ink:ApplySpeciesGlow(button, typeIcon and info.petType or nil)
 
 	local selected = panel.selectedPetKey ~= nil and panel.selectedPetKey == petKey
 	ns.panelSurface:ApplyRowBackground(button.Background, selected and "selected" or "normal")
 end
 
-local function applyTeamSlotHealthFill(slot)
-	local ratio = slot._healthRatio
-	if not ratio or not slot.HealthTrack then
+local function layoutBarFill(bar, ratio)
+	if not bar or not bar.Fill or not bar.Back then
 		return
 	end
-	local trackWidth = slot.HealthTrack:GetWidth() or 0
-	if trackWidth <= 0 then
+	local width = bar.Back:GetWidth() or 0
+	if width <= 0 then
 		return
 	end
-	slot.HealthFill:SetWidth(math.max(ratio > 0 and 1 or 0, trackWidth * ratio))
+	ratio = math.max(0, math.min(1, ratio or 0))
+	bar.Fill:SetWidth(math.max(ratio > 0 and 1 or 0, width * ratio))
+end
+
+local function createLoadoutBar(parent, r, g, b)
+	local bar = CreateFrame("Frame", nil, parent)
+	bar:SetHeight(8)
+	bar.Back = bar:CreateTexture(nil, "BACKGROUND")
+	bar.Back:SetAllPoints()
+	bar.Back:SetColorTexture(0.08, 0.08, 0.1, 0.95)
+	bar.Fill = bar:CreateTexture(nil, "ARTWORK")
+	bar.Fill:SetPoint("TOPLEFT", bar.Back, "TOPLEFT", 0, 0)
+	bar.Fill:SetPoint("BOTTOMLEFT", bar.Back, "BOTTOMLEFT", 0, 0)
+	bar.Fill:SetWidth(1)
+	bar.Fill:SetTexture("Interface\\TargetingFrame\\UI-StatusBar")
+	bar.Fill:SetVertexColor(r, g, b)
+	bar.Border = bar:CreateTexture(nil, "OVERLAY")
+	bar.Border:SetTexture("Interface\\Common\\WhiteIconFrame")
+	bar.Border:SetPoint("TOPLEFT", bar.Back, "TOPLEFT", -1, 1)
+	bar.Border:SetPoint("BOTTOMRIGHT", bar.Back, "BOTTOMRIGHT", 1, -1)
+	bar.Border:SetVertexColor(0.45, 0.45, 0.45, 0.75)
+	bar:SetScript("OnSizeChanged", function(self)
+		layoutBarFill(self, self._ratio)
+	end)
+	return bar
 end
 
 local function setTeamSlotHealth(slot, info)
-	if not slot.HealthTrack then
+	if not slot.HealthBar then
 		return
 	end
 	local health = info and info.health or 0
 	local maxHealth = info and info.maxHealth or 0
 	if not info or not info.valid or maxHealth <= 0 then
-		slot._healthRatio = nil
-		slot.HealthTrack:Hide()
-		slot.HealthFill:Hide()
-		slot.HealthText:SetText("")
-		slot.HealthText:Hide()
-		if slot.Sub then
-			slot.Sub:SetPoint("RIGHT", -8, 0)
+		slot.HealthBar:Hide()
+		slot.HealthBar._ratio = nil
+		if slot.Heart then
+			slot.Heart:Hide()
+		end
+		if slot.HealthText then
+			slot.HealthText:SetText("")
+			slot.HealthText:Hide()
 		end
 		return
 	end
 
 	local ratio = math.max(0, math.min(1, health / maxHealth))
-	slot._healthRatio = ratio
-
+	slot.HealthBar._ratio = ratio
 	if health <= 0 then
-		slot.HealthFill:SetColorTexture(0.85, 0.2, 0.2, 1)
+		slot.HealthBar.Fill:SetVertexColor(0.85, 0.2, 0.2)
 		slot.HealthText:SetTextColor(1, 0.35, 0.35)
 	elseif ratio < 1 then
-		slot.HealthFill:SetColorTexture(0.95, 0.72, 0.2, 1)
+		slot.HealthBar.Fill:SetVertexColor(0.95, 0.72, 0.2)
 		slot.HealthText:SetTextColor(1, 0.82, 0.4)
 	else
-		slot.HealthFill:SetColorTexture(0.26, 0.78, 0.28, 1)
-		slot.HealthText:SetTextColor(0.7, 0.9, 0.7)
+		slot.HealthBar.Fill:SetVertexColor(0.26, 0.78, 0.28)
+		slot.HealthText:SetTextColor(0.7, 0.95, 0.7)
 	end
-
-	slot.HealthText:SetText(format("%d%%", math.floor(ratio * 100 + 0.5)))
+	slot.HealthText:SetText(format("%d/%d", health, maxHealth))
 	slot.HealthText:Show()
-	if slot.Sub then
-		slot.Sub:SetPoint("RIGHT", slot.HealthText, "LEFT", -6, 0)
+	if slot.Heart then
+		slot.Heart:Show()
 	end
-	slot.HealthTrack:Show()
-	slot.HealthFill:SetShown(ratio > 0)
-	applyTeamSlotHealthFill(slot)
+	slot.HealthBar:Show()
+	slot.HealthBar.Fill:SetShown(ratio > 0)
+	layoutBarFill(slot.HealthBar, ratio)
+end
+
+local function setTeamSlotXP(slot, info)
+	if not slot.XPBar then
+		return
+	end
+	local level = info and info.level or 0
+	local xp = info and info.xp or 0
+	local maxXp = info and info.maxXp or 0
+	if not info or not info.valid or level >= 25 or maxXp <= 0 then
+		slot.XPBar:Hide()
+		slot.XPBar._ratio = nil
+		if slot.XPText then
+			slot.XPText:Hide()
+		end
+		return
+	end
+	local ratio = math.max(0, math.min(1, xp / maxXp))
+	slot.XPBar._ratio = ratio
+	slot.XPBar.Fill:SetVertexColor(0.25, 0.55, 0.95)
+	if slot.XPText then
+		slot.XPText:SetText(format("%d/%d", xp, maxXp))
+		slot.XPText:Show()
+	end
+	slot.XPBar:Show()
+	slot.XPBar.Fill:SetShown(ratio > 0)
+	layoutBarFill(slot.XPBar, ratio)
+end
+
+-- Center the 3 ability buttons under the HP/XP bar column.
+local function layoutAbilityRow(slot)
+	if not slot.AbilityRow or not slot.HealthBar then
+		return
+	end
+	if not slot.HealthBar:IsShown() then
+		slot.AbilityRow:Hide()
+		return
+	end
+	local anchor = (slot.XPBar and slot.XPBar:IsShown()) and slot.XPBar or slot.HealthBar
+	local barW = slot.HealthBar:GetWidth() or 0
+	local rowW = SLOT_ABILITY * 3 + 8
+	local xOff = (barW > rowW) and ((barW - rowW) / 2) or 0
+	slot.AbilityRow:SetSize(rowW, SLOT_ABILITY)
+	slot.AbilityRow:ClearAllPoints()
+	slot.AbilityRow:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", xOff, -3)
+	slot.AbilityRow:Show()
+end
+
+local function openLoadoutAbilityMenu(slotIndex, abilityIndex, anchor)
+	if not canSlotPets() then
+		return
+	end
+	local ok, petID, a1, a2, a3 = pcall(C_PetJournal.GetPetLoadOutInfo, slotIndex)
+	if not ok or type(petID) ~= "string" then
+		return
+	end
+	local info = ns.petInfo:Get(petID)
+	if not info or not info.abilityIDs then
+		return
+	end
+	local current = (abilityIndex == 1 and a1) or (abilityIndex == 2 and a2) or (abilityIndex == 3 and a3) or 0
+	local first = info.abilityIDs[abilityIndex]
+	local second = info.abilityIDs[abilityIndex + 3]
+	local firstName = (info.abilityNames and info.abilityNames[abilityIndex]) or "Ability A"
+	local secondName = (info.abilityNames and info.abilityNames[abilityIndex + 3]) or "Ability B"
+	local level = info.level or 0
+	local firstLvl = info.abilityLevels and info.abilityLevels[abilityIndex]
+	local secondLvl = info.abilityLevels and info.abilityLevels[abilityIndex + 3]
+
+	local menu = {
+		{ text = "Ability " .. abilityIndex, isTitle = true },
+	}
+	if first then
+		local locked = firstLvl and level < firstLvl
+		menu[#menu + 1] = {
+			text = firstName .. (locked and format(" (Lv %d)", firstLvl) or ""),
+			icon = ns.petInfo:GetAbilityIcon(first),
+			checked = current == first or current == 0,
+			disabled = locked,
+			tooltipAbilityID = first,
+			func = function()
+				pcall(C_PetJournal.SetAbility, slotIndex, abilityIndex, first)
+				panel:UpdateTeamPane()
+			end,
+		}
+	end
+	if second then
+		local locked = secondLvl and level < secondLvl
+		menu[#menu + 1] = {
+			text = secondName .. (locked and format(" (Lv %d)", secondLvl) or ""),
+			icon = ns.petInfo:GetAbilityIcon(second),
+			checked = current == second,
+			disabled = locked,
+			tooltipAbilityID = second,
+			func = function()
+				pcall(C_PetJournal.SetAbility, slotIndex, abilityIndex, second)
+				panel:UpdateTeamPane()
+			end,
+		}
+	end
+	menu[#menu + 1] = { text = "Cancel" }
+	showMenu(menu, anchor)
 end
 
 local function createTeamSlot(parent, slotIndex)
@@ -353,71 +446,154 @@ local function createTeamSlot(parent, slotIndex)
 	slot.Background:SetAllPoints()
 	ns.panelSurface:ApplyRowBackground(slot.Background, "header")
 
+	-- A: quiet family wash overlay (no border; does not shrink workspace).
+	slot.FamilyWash = slot:CreateTexture(nil, "BACKGROUND", nil, 1)
+	slot.FamilyWash:SetAllPoints()
+	slot.FamilyWash:Hide()
+
 	slot.Highlight = slot:CreateTexture(nil, "HIGHLIGHT")
 	slot.Highlight:SetAllPoints()
 	ns.panelSurface:ApplyRowBackground(slot.Highlight, "hover")
 
-	slot.DropGlow = slot:CreateTexture(nil, "ARTWORK")
+	slot.DropGlow = slot:CreateTexture(nil, "ARTWORK", nil, 7)
 	slot.DropGlow:SetAllPoints()
 	slot.DropGlow:SetColorTexture(0.25, 0.55, 0.25, 0.25)
 	slot.DropGlow:Hide()
 
 	slot.Icon = slot:CreateTexture(nil, "ARTWORK")
-	slot.Icon:SetSize(40, 40)
-	slot.Icon:SetPoint("LEFT", 8, 6)
+	slot.Icon:SetSize(SLOT_ICON, SLOT_ICON)
+	slot.Icon:SetPoint("TOPLEFT", 8, -8)
+	slot.Icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+
+	slot.IconBorder = slot:CreateTexture(nil, "ARTWORK", nil, 1)
+	slot.IconBorder:SetTexture("Interface\\Common\\WhiteIconFrame")
+	slot.IconBorder:SetPoint("TOPLEFT", slot.Icon, "TOPLEFT", -1, 1)
+	slot.IconBorder:SetPoint("BOTTOMRIGHT", slot.Icon, "BOTTOMRIGHT", 1, -1)
 
 	slot.LevelBg, slot.Level = attachLevelBadge(slot, slot.Icon)
 
+	-- Quiet family watermark under the 3D model (overlay only — no reserved column).
+	slot.TypeDecal = slot:CreateTexture(nil, "ARTWORK", nil, 0)
+	slot.TypeDecal:SetSize(48, 48)
+	slot.TypeDecal:SetPoint("CENTER", 0, 0) -- re-anchored to Model below
+	slot.TypeDecal:SetAlpha(0.32)
+	slot.TypeDecal:Hide()
+
+	slot.Breed = slot:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	slot.Breed:Hide()
+
+	-- Blue leveling arrow (media/levelingstat.blp), left of breed when level 1-24.
+	slot.LevelingArrow = slot:CreateTexture(nil, "OVERLAY", nil, 5)
+	slot.LevelingArrow:SetSize(14, 14)
+	slot.LevelingArrow:SetTexture("Interface\\AddOns\\FightClub\\media\\levelingstat")
+	slot.LevelingArrow:Hide()
+
+	slot.Model = CreateFrame("PlayerModel", nil, slot)
+	slot.Model:SetSize(SLOT_MODEL, SLOT_MODEL)
+	slot.Model:SetPoint("TOPRIGHT", -6, -6)
+	slot.Model:SetFrameLevel(slot:GetFrameLevel() + 2)
+	slot.Model:EnableMouse(false)
+	slot.Model:Hide()
+	slot.TypeDecal:ClearAllPoints()
+	slot.TypeDecal:SetPoint("CENTER", slot.Model, "CENTER", 0, 0)
+
 	slot.Name = slot:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-	slot.Name:SetPoint("TOPLEFT", slot.Icon, "TOPRIGHT", 8, 2)
-	slot.Name:SetPoint("RIGHT", -8, 0)
+	slot.Name:SetPoint("TOPLEFT", slot.Icon, "TOPRIGHT", 6, 2)
+	slot.Name:SetPoint("RIGHT", slot.Model, "LEFT", -4, 0)
 	slot.Name:SetJustifyH("LEFT")
 	slot.Name:SetWordWrap(false)
 
-	slot.HealthText = slot:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
-	slot.HealthText:SetPoint("TOPRIGHT", slot.Name, "BOTTOMRIGHT", 0, -2)
-	slot.HealthText:SetJustifyH("RIGHT")
-	slot.HealthText:SetTextColor(0.85, 0.85, 0.85)
-	slot.HealthText:Hide()
-
+	-- Kept for empty/special copy ("Drop a pet here" / type name when useful).
 	slot.Sub = slot:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
-	slot.Sub:SetPoint("TOPLEFT", slot.Name, "BOTTOMLEFT", 0, -2)
-	slot.Sub:SetPoint("RIGHT", slot.HealthText, "LEFT", -6, 0)
+	slot.Sub:SetPoint("TOPLEFT", slot.Name, "BOTTOMLEFT", 0, -1)
+	slot.Sub:SetPoint("RIGHT", slot.Model, "LEFT", -4, 0)
 	slot.Sub:SetJustifyH("LEFT")
 	slot.Sub:SetWordWrap(false)
 
-	-- Compact bar under the type / percent row (percent lives above, not beside the fill).
-	slot.HealthTrack = CreateFrame("Frame", nil, slot)
-	slot.HealthTrack:SetHeight(4)
-	slot.HealthTrack:SetPoint("TOPLEFT", slot.Sub, "BOTTOMLEFT", 0, -3)
-	slot.HealthTrack:SetPoint("RIGHT", -8, 0)
-	slot.HealthTrack:Hide()
+	-- HP/XP start clear of the round level badge on icon BOTTOMRIGHT (~12px past name left).
+	local BAR_CLEAR = 12
+	slot.Heart = slot:CreateTexture(nil, "ARTWORK")
+	slot.Heart:SetSize(12, 12)
+	slot.Heart:SetPoint("TOPLEFT", slot.Name, "BOTTOMLEFT", BAR_CLEAR, -2)
+	slot.Heart:SetTexture("Interface\\Common\\Friendship-Heart")
+	slot.Heart:Hide()
 
-	slot.HealthTrack.Bg = slot.HealthTrack:CreateTexture(nil, "BACKGROUND")
-	slot.HealthTrack.Bg:SetAllPoints()
-	slot.HealthTrack.Bg:SetColorTexture(0.12, 0.12, 0.14, 0.95)
+	slot.HealthText = slot:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+	slot.HealthText:SetPoint("LEFT", slot.Heart, "RIGHT", 2, 0)
+	slot.HealthText:SetPoint("RIGHT", slot.Model, "LEFT", -4, 0)
+	slot.HealthText:SetJustifyH("LEFT")
+	slot.HealthText:Hide()
 
-	slot.HealthFill = slot.HealthTrack:CreateTexture(nil, "ARTWORK")
-	slot.HealthFill:SetPoint("TOPLEFT")
-	slot.HealthFill:SetPoint("BOTTOMLEFT")
-	slot.HealthFill:SetWidth(1)
-	slot.HealthFill:SetColorTexture(0.26, 0.78, 0.28, 1)
-	slot.HealthFill:Hide()
-
-	slot.HealthTrack:SetScript("OnSizeChanged", function()
-		applyTeamSlotHealthFill(slot)
+	slot.HealthBar = createLoadoutBar(slot, 0.26, 0.78, 0.28)
+	slot.HealthBar:SetPoint("TOPLEFT", slot.Heart, "BOTTOMLEFT", 0, -2)
+	slot.HealthBar:SetPoint("RIGHT", slot.Model, "LEFT", -4, 0)
+	slot.HealthBar:Hide()
+	slot.HealthBar:SetScript("OnSizeChanged", function(self)
+		layoutBarFill(self, self._ratio)
+		if slot.AbilityRow and slot.AbilityRow:IsShown() then
+			layoutAbilityRow(slot)
+		end
 	end)
+
+	slot.XPBar = createLoadoutBar(slot, 0.25, 0.55, 0.95)
+	slot.XPBar:SetPoint("TOPLEFT", slot.HealthBar, "BOTTOMLEFT", 0, -2)
+	slot.XPBar:SetPoint("RIGHT", slot.Model, "LEFT", -4, 0)
+	slot.XPBar:Hide()
+
+	slot.XPText = slot:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+	slot.XPText:SetPoint("CENTER", slot.XPBar, "CENTER", 0, 0)
+	slot.XPText:SetTextColor(0.75, 0.85, 1)
+	slot.XPText:Hide()
+
+	-- Ability row centered under HP/XP bars (layoutAbilityRow after bar updates).
+	slot.AbilityRow = CreateFrame("Frame", nil, slot)
+	slot.AbilityRow:SetSize(SLOT_ABILITY * 3 + 8, SLOT_ABILITY)
+	slot.AbilityRow:Hide()
 
 	slot.Abilities = {}
 	for i = 1, 3 do
-		local icon = slot:CreateTexture(nil, "ARTWORK")
-		icon:SetSize(18, 18)
+		local btn = CreateFrame("Button", nil, slot.AbilityRow)
+		btn:SetSize(SLOT_ABILITY, SLOT_ABILITY)
+		btn:SetFrameLevel(slot:GetFrameLevel() + 2)
+		btn:RegisterForClicks("LeftButtonUp")
+		btn.Icon = btn:CreateTexture(nil, "ARTWORK")
+		btn.Icon:SetAllPoints()
+		btn.Icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+		btn.Border = btn:CreateTexture(nil, "OVERLAY")
+		btn.Border:SetTexture("Interface\\Common\\WhiteIconFrame")
+		btn.Border:SetAllPoints()
+		btn.Border:SetVertexColor(0.75, 0.7, 0.55, 0.9)
+		btn.Arrow = btn:CreateTexture(nil, "OVERLAY")
+		btn.Arrow:SetSize(8, 8)
+		btn.Arrow:SetPoint("BOTTOMRIGHT", 1, -1)
+		btn.Arrow:SetTexture("Interface\\Buttons\\Arrow-Down-Up")
+		btn.abilityIndex = i
 		if i == 1 then
-			icon:SetPoint("TOPLEFT", slot.HealthTrack, "BOTTOMLEFT", 0, -4)
+			btn:SetPoint("LEFT", 0, 0)
 		else
-			icon:SetPoint("LEFT", slot.Abilities[i - 1], "RIGHT", 4, 0)
+			btn:SetPoint("LEFT", slot.Abilities[i - 1], "RIGHT", 4, 0)
 		end
-		slot.Abilities[i] = icon
+		btn:SetScript("OnClick", function(self)
+			openLoadoutAbilityMenu(slot:GetID(), self.abilityIndex, self)
+		end)
+		btn:SetScript("OnEnter", function(self)
+			if self.abilityID and ns.abilityTooltip then
+				ns.abilityTooltip:Show(self, self.abilityID)
+			elseif self.abilityID then
+				GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+				GameTooltip:SetText("Ability", 1, 0.82, 0)
+				GameTooltip:Show()
+			end
+		end)
+		btn:SetScript("OnLeave", function()
+			if ns.abilityTooltip then
+				ns.abilityTooltip:Hide()
+			else
+				GameTooltip_Hide()
+			end
+		end)
+		btn:Hide()
+		slot.Abilities[i] = btn
 	end
 
 	local function receive()
@@ -465,6 +641,7 @@ local function createTeamSlot(parent, slotIndex)
 				if maxHealth > 0 then
 					GameTooltip:AddLine(format("Health %d / %d", health, maxHealth), 0.6, 1, 0.6)
 				end
+				GameTooltip:AddLine("Click ability icons to change loadout", 0.5, 0.5, 0.5)
 				GameTooltip:AddLine("Drag pets here to slot them", 0.5, 0.5, 0.5)
 				GameTooltip:Show()
 			end
@@ -563,7 +740,8 @@ function panel:LayoutRows()
 
 	local height = math.max(0, math.floor((viewport:GetHeight() or 0) + 0.5))
 	local numVisible = math.max(1, math.floor(height / ROW_HEIGHT))
-	-- Keep rows flush to the top; leftover < one row stays as a thin bottom edge.
+	-- Flush to top; leftover < one row stays as a thin bottom edge (do not
+	-- scrap-nudge FRAME/CJ — that overshot Pets by a second row).
 	frame.listTopOffset = 0
 	frame.numVisible = numVisible
 
@@ -696,6 +874,33 @@ local function isPublicString(value)
 	return type(value) == "string" and value ~= ""
 end
 
+local function resolveTargetPetKey(speciesID, npcID)
+	local function keyForSpecies(sid)
+		if not sid or sid <= 0 then
+			return nil, nil
+		end
+		local owned = ns.roster and ns.roster.GetSpeciesPetIDs and ns.roster:GetSpeciesPetIDs(sid)
+		if owned and owned[1] then
+			local info = ns.petInfo:Get(owned[1])
+			return owned[1], info and info.petType or nil
+		end
+		local info = ns.petInfo:Get(sid)
+		return sid, info and info.petType or nil
+	end
+
+	if speciesID then
+		return keyForSpecies(speciesID)
+	end
+	if npcID and ns.notableData and ns.notableData.GetPets then
+		local pets = ns.notableData:GetPets(npcID) or {}
+		local display = pets[1] and ns.notableData:GetEnemyDisplay(pets[1])
+		if display and display.speciesID then
+			return keyForSpecies(display.speciesID)
+		end
+	end
+	return nil, nil
+end
+
 function panel:UpdateTargetPane()
 	local frame = self.frame
 	if not frame or not frame.TargetName then
@@ -756,15 +961,45 @@ function panel:UpdateTargetPane()
 	end
 	frame._targetNpcID = npcID
 
+	-- Quiet family wash (A) on Target area; None → clear.
+	local petKey, petType = resolveTargetPetKey(speciesID, npcID)
+	frame._targetPetKey = petKey
+	frame._targetSpeciesID = speciesID
+	if frame.TargetHost and ns.ink and ns.ink.ApplyTeamSlotWash then
+		ns.ink:ApplyTeamSlotWash(frame.TargetHost, petType)
+	end
+
+	-- If target cleared while its card is open, dismiss like other pet-card closes.
+	if not petKey and ns.petCard and ns.petCard.frame and ns.petCard.frame:IsShown() then
+		local shownKey = ns.petCard.frame.petKey
+		if shownKey and frame._lastTargetPetKey and shownKey == frame._lastTargetPetKey then
+			ns.petCard:Hide()
+		end
+	end
+	frame._lastTargetPetKey = petKey
+
 	-- 3D model only for pet-battle trainers / wild battle pets.
+	local modelShown = false
 	if frame.TargetModel and ns.npcModel then
-		local shown = ns.npcModel:Apply(frame.TargetModel, npcID, { speciesID = speciesID })
+		modelShown = ns.npcModel:Apply(frame.TargetModel, npcID, { speciesID = speciesID }) and true or false
 		if frame.ModelHost then
-			frame.ModelHost:SetHeight(shown and MODEL_HEIGHT or 1)
+			frame.ModelHost:SetHeight(modelShown and MODEL_HEIGHT or 1)
 			frame.ModelHost:SetShown(true)
 		end
 	elseif frame.ModelHost then
 		frame.ModelHost:SetHeight(1)
+	end
+
+	-- Species silhouette behind Target model (same asset/alpha as petCard.ModelType).
+	if frame.TargetSilhouette then
+		local typeIcon = modelShown and petType and ns.petInfo and ns.petInfo:GetTypeIcon(petType)
+		if typeIcon then
+			frame.TargetSilhouette:SetTexture(typeIcon)
+			frame.TargetSilhouette:SetTexCoord(ns.petInfo:GetTypeIconTexCoords(petType))
+			frame.TargetSilhouette:Show()
+		else
+			frame.TargetSilhouette:Hide()
+		end
 	end
 end
 
@@ -856,20 +1091,122 @@ function panel:UpdateTeamPane()
 		local petID = (ok and type(loadedPetID) == "string" and loadedPetID) or (type(displayID) == "string" and displayID:find("^BattlePet%-") and displayID) or nil
 		slot.petID = petID
 
+		local function clearAbilities()
+			for i = 1, 3 do
+				local btn = slot.Abilities[i]
+				btn.abilityID = nil
+				btn.Icon:SetTexture(nil)
+				btn:Hide()
+			end
+		end
+
+		local function clearModel()
+			if slot.Model then
+				slot.Model:ClearModel()
+				slot.Model:Hide()
+				slot.Model.speciesID = nil
+				slot.Model.displayID = nil
+			end
+		end
+
+		local function styleTeamSlotBreed(breedName)
+			local fs = slot.Breed
+			if not fs then
+				return
+			end
+			if not slot.FightClubTeamBreedStyled then
+				local font = fs:GetFont()
+				if font then
+					fs:SetFont(font, 10, "OUTLINE")
+				end
+				fs:SetTextColor(0.94, 0.84, 0.55)
+				fs:SetJustifyH("RIGHT")
+				fs:SetDrawLayer("OVERLAY", 6)
+				slot.FightClubTeamBreedStyled = true
+			end
+			-- Top-right of the slot (over model corner). Overlay only — no layout shift.
+			fs:ClearAllPoints()
+			fs:SetPoint("TOPRIGHT", slot, "TOPRIGHT", -4, -4)
+			if breedName and breedName ~= "" then
+				fs:SetText(breedName)
+				fs:Show()
+			else
+				fs:SetText("")
+				fs:Hide()
+			end
+		end
+
+		local function styleLevelingArrow(info)
+			local arrow = slot.LevelingArrow
+			if not arrow then
+				return
+			end
+			local level = info and tonumber(info.level) or nil
+			local canLevel = info and info.valid and level and level >= 1 and level < 25
+			if not canLevel then
+				arrow:Hide()
+				return
+			end
+			arrow:ClearAllPoints()
+			-- A little left of the breed letters (or breed anchor if breed hidden).
+			if slot.Breed and slot.Breed:IsShown() then
+				arrow:SetPoint("RIGHT", slot.Breed, "LEFT", -3, 0)
+			else
+				arrow:SetPoint("TOPRIGHT", slot, "TOPRIGHT", -28, -4)
+			end
+			arrow:Show()
+		end
+
+		local function clearFamilyMark()
+			if slot.TypeDecal then
+				slot.TypeDecal:Hide()
+			end
+			styleTeamSlotBreed(nil)
+			styleLevelingArrow(nil)
+		end
+
+		local function setFamilyMark(info)
+			if not slot.TypeDecal or not info then
+				clearFamilyMark()
+				return
+			end
+			local typeIcon = ns.petInfo and ns.petInfo:GetTypeIcon(info.petType)
+			if typeIcon then
+				slot.TypeDecal:SetTexture(typeIcon)
+				slot.TypeDecal:SetTexCoord(ns.petInfo:GetTypeIconTexCoords(info.petType))
+				slot.TypeDecal:SetAlpha(0.32)
+				slot.TypeDecal:Show()
+			else
+				slot.TypeDecal:Hide()
+			end
+			styleTeamSlotBreed(info.breedName)
+			styleLevelingArrow(info)
+		end
+
 		local special = ns.tags and ns.tags.IsSpecial and select(1, ns.tags:IsSpecial(displayID))
 		if special and not petID then
 			slot.Icon:SetTexture("Interface\\Icons\\INV_Misc_QuestionMark")
 			slot.Icon:SetDesaturated(false)
 			slot.Name:SetText(special == "leveling" and "Leveling" or special == "random" and "Random" or special == "ignored" and "Ignored" or "Special")
+			slot.Name:SetTextColor(NAME_R, NAME_G, NAME_B)
 			slot.Sub:SetText("")
-			slot.Level:SetText("")
-			slot.LevelBg:Hide()
+			slot.Sub:Show()
+			if slot.IconBorder then
+				slot.IconBorder:SetVertexColor(0.5, 0.5, 0.5, 0.8)
+			end
+			ns.ink:ShowRoundLevelBadge(slot, nil, false)
+			ns.ink:ApplyTeamSlotWash(slot, nil)
+			clearFamilyMark()
 			setTeamSlotHealth(slot, nil)
-			for i = 1, 3 do
-				slot.Abilities[i]:SetTexture(nil)
+			setTeamSlotXP(slot, nil)
+			clearAbilities()
+			clearModel()
+			if slot.AbilityRow then
+				slot.AbilityRow:Hide()
 			end
 		elseif petID then
 			local info = ns.petInfo:Get(petID)
+			local showedAbilities = false
 			if info and info.valid then
 				local health = info.health or 0
 				local maxHealth = info.maxHealth or 0
@@ -885,41 +1222,88 @@ function panel:UpdateTeamPane()
 				else
 					slot.Name:SetTextColor(info.qualityR or 1, info.qualityG or 1, info.qualityB or 1)
 				end
-				slot.Level:SetText(info.level or "")
-				slot.LevelBg:SetShown(info.level ~= nil)
-				slot.Sub:SetText(petTypeName(info.petType or 0))
+				if slot.IconBorder then
+					slot.IconBorder:SetVertexColor(info.qualityR or 0.5, info.qualityG or 0.5, info.qualityB or 0.5, 1)
+				end
+				ns.ink:ShowRoundLevelBadge(slot, info.level, info.level ~= nil)
+				ns.ink:ApplyTeamSlotWash(slot, info.petType)
+				setFamilyMark(info)
+				slot.Sub:SetText("")
+				slot.Sub:Hide()
 				setTeamSlotHealth(slot, info)
+				setTeamSlotXP(slot, info)
+
+				if slot.Model and ns.npcModel and info.speciesID then
+					local shown = ns.npcModel:Apply(slot.Model, nil, {
+						speciesID = info.speciesID,
+						camScale = SLOT_MODEL_CAM,
+					})
+					if shown then
+						slot.Model:Show()
+					else
+						clearModel()
+					end
+				else
+					clearModel()
+				end
 			else
 				slot.Icon:SetTexture(nil)
 				slot.Icon:SetDesaturated(false)
 				slot.Name:SetText("Unknown")
 				slot.Name:SetTextColor(0.7, 0.7, 0.7)
-				slot.Level:SetText("")
-				slot.LevelBg:Hide()
 				slot.Sub:SetText("")
+				slot.Sub:Hide()
+				if slot.IconBorder then
+					slot.IconBorder:SetVertexColor(0.5, 0.5, 0.5, 0.8)
+				end
+				ns.ink:ShowRoundLevelBadge(slot, nil, false)
+				ns.ink:ApplyTeamSlotWash(slot, nil)
+				clearFamilyMark()
 				setTeamSlotHealth(slot, nil)
+				setTeamSlotXP(slot, nil)
+				clearAbilities()
+				clearModel()
 			end
 			local abilities = { a1, a2, a3 }
 			for i = 1, 3 do
-				local icon = abilities[i] and ns.petInfo:GetAbilityIcon(abilities[i])
+				local btn = slot.Abilities[i]
+				local abilityID = abilities[i]
+				local icon = abilityID and ns.petInfo:GetAbilityIcon(abilityID)
 				if icon then
-					slot.Abilities[i]:SetTexture(icon)
-					slot.Abilities[i]:Show()
+					btn.abilityID = abilityID
+					btn.Icon:SetTexture(icon)
+					btn:Show()
+					showedAbilities = true
 				else
-					slot.Abilities[i]:SetTexture(nil)
+					btn.abilityID = nil
+					btn.Icon:SetTexture(nil)
+					btn:Hide()
 				end
+			end
+			if showedAbilities then
+				layoutAbilityRow(slot)
+			elseif slot.AbilityRow then
+				slot.AbilityRow:Hide()
 			end
 		else
 			slot.Icon:SetTexture(nil)
 			slot.Icon:SetDesaturated(false)
 			slot.Name:SetText("Empty")
 			slot.Name:SetTextColor(0.55, 0.55, 0.55)
-			slot.Level:SetText("")
-			slot.LevelBg:Hide()
 			slot.Sub:SetText("Drop a pet here")
+			slot.Sub:Show()
+			if slot.IconBorder then
+				slot.IconBorder:SetVertexColor(0.5, 0.5, 0.5, 0.8)
+			end
+			ns.ink:ShowRoundLevelBadge(slot, nil, false)
+			ns.ink:ApplyTeamSlotWash(slot, nil)
+			clearFamilyMark()
 			setTeamSlotHealth(slot, nil)
-			for i = 1, 3 do
-				slot.Abilities[i]:SetTexture(nil)
+			setTeamSlotXP(slot, nil)
+			clearAbilities()
+			clearModel()
+			if slot.AbilityRow then
+				slot.AbilityRow:Hide()
 			end
 		end
 	end
@@ -929,15 +1313,102 @@ function panel:Setup(frame)
 	frame.Title:Hide()
 	frame.Body:Hide()
 
+	-- Slim top bar: centered Showing / Owned / Journal (ink cream, quiet outline).
 	local top = CreateFrame("Frame", nil, frame)
 	top:SetPoint("TOPLEFT", 0, -2)
 	top:SetPoint("TOPRIGHT", 0, -2)
-	top:SetHeight(HEADER_HEIGHT)
+	top:SetHeight(COUNT_BAR_HEIGHT)
 
-	local search = CreateFrame("EditBox", nil, top, "SearchBoxTemplate")
-	search:SetHeight(22)
-	search:SetPoint("TOPLEFT", 4, -6)
-	search:SetPoint("TOPRIGHT", -160, -6)
+	local count = top:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
+	count:SetPoint("LEFT", top, "LEFT", 8, 0)
+	count:SetPoint("RIGHT", top, "RIGHT", -8, 0)
+	count:SetJustifyH("CENTER")
+	count:SetJustifyV("MIDDLE")
+	count:SetWordWrap(false)
+	local fontPath, fontSize = count:GetFont()
+	if fontPath then
+		count:SetFont(fontPath, fontSize or 11, "OUTLINE")
+	end
+	local cream = ns.ink and ns.ink.COLOR and ns.ink.COLOR.cream
+	if cream then
+		count:SetTextColor(cream[1], cream[2], cream[3])
+	else
+		count:SetTextColor(0.95, 0.92, 0.86)
+	end
+	count:SetText("Loading pets...")
+	frame.CountLabel = count
+
+	-- Three panes @ PANE_WIDTH: Queue pinned RIGHT, Team beside it, Pets fills left
+	-- (≈PANE_WIDTH when FRAME_WIDTH / journal widen fit).
+	-- Search / Filter / Sort live inside the Pets pane chrome (like Team / Queue).
+	local body = CreateFrame("Frame", nil, frame)
+	body:SetPoint("TOPLEFT", top, "BOTTOMLEFT", 0, 0)
+	body:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
+	frame.BodyPane = body
+
+	local queuePane = ns.panelSurface:Create(body)
+	queuePane:SetPoint("TOPRIGHT", 0, 0)
+	queuePane:SetPoint("BOTTOMRIGHT", 0, 0)
+	queuePane:SetWidth(PANE_WIDTH)
+	if queuePane.SetClipsChildren then
+		queuePane:SetClipsChildren(true)
+	end
+	frame.QueuePane = queuePane
+
+	local teamPane = ns.panelSurface:Create(body)
+	teamPane:SetPoint("TOPRIGHT", queuePane, "TOPLEFT", -PANE_GAP, 0)
+	teamPane:SetPoint("BOTTOMRIGHT", queuePane, "BOTTOMLEFT", -PANE_GAP, 0)
+	teamPane:SetWidth(PANE_WIDTH)
+	if teamPane.SetClipsChildren then
+		teamPane:SetClipsChildren(true)
+	end
+	frame.TeamPane = teamPane
+
+	local listHolder = ns.panelSurface:Create(body)
+	listHolder:SetPoint("TOPLEFT", 0, 0)
+	listHolder:SetPoint("BOTTOMLEFT", 0, 0)
+	listHolder:SetPoint("RIGHT", teamPane, "LEFT", -PANE_GAP, 0)
+	if listHolder.SetClipsChildren then
+		listHolder:SetClipsChildren(true)
+	end
+	frame.ListHolder = listHolder
+
+	-- Pets pane chrome: Search / Filter / Sort only (count stays on top bar).
+	local petsChrome = CreateFrame("Frame", nil, listHolder)
+	petsChrome:SetPoint("TOPLEFT", 0, 0)
+	petsChrome:SetPoint("TOPRIGHT", 0, 0)
+	petsChrome:SetHeight(PETS_CHROME_HEIGHT)
+	frame.PetsChrome = petsChrome
+
+	local filterButton = CreateFrame("Button", nil, petsChrome, "UIPanelButtonTemplate")
+	filterButton:SetSize(56, 18)
+	filterButton:SetPoint("TOPRIGHT", -64, -5)
+	filterButton:SetText("Filter")
+	filterButton:SetScript("OnClick", function(button)
+		panel:OpenFilterMenu(button)
+	end)
+	if ns.ink and ns.ink.StylePillTab then
+		-- Gold “hot” Filter control (Full ink sketch toolbar).
+		ns.ink:StylePillTab(filterButton, true)
+	end
+	frame.FilterButton = filterButton
+
+	local sortButton = CreateFrame("Button", nil, petsChrome, "UIPanelButtonTemplate")
+	sortButton:SetSize(56, 18)
+	sortButton:SetPoint("TOPRIGHT", -4, -5)
+	sortButton:SetText("Sort")
+	sortButton:SetScript("OnClick", function(button)
+		panel:OpenSortMenu(button)
+	end)
+	if ns.ink and ns.ink.StylePillTab then
+		ns.ink:StylePillTab(sortButton, false)
+	end
+	frame.SortButton = sortButton
+
+	local search = CreateFrame("EditBox", nil, petsChrome, "SearchBoxTemplate")
+	search:SetHeight(18)
+	search:SetPoint("TOPLEFT", 6, -5)
+	search:SetPoint("RIGHT", filterButton, "LEFT", -4, 0)
 	search:SetAutoFocus(false)
 	search:SetScript("OnTextChanged", function(editBox)
 		if SearchBoxTemplate_OnTextChanged then
@@ -945,42 +1416,16 @@ function panel:Setup(frame)
 		end
 		ns.filters:SetSearch(editBox:GetText() or "")
 	end)
+	frame.SearchBox = search
 
-	local filterButton = CreateFrame("Button", nil, top, "UIPanelButtonTemplate")
-	filterButton:SetSize(70, 22)
-	filterButton:SetPoint("LEFT", search, "RIGHT", 6, 0)
-	filterButton:SetText("Filter")
-	filterButton:SetScript("OnClick", function(button)
-		panel:OpenFilterMenu(button)
+	body:SetScript("OnSizeChanged", function()
+		if ns.panels.queue and ns.panels.queue.RefreshSidePane then
+			ns.panels.queue:RefreshSidePane()
+		end
+		if panel.LayoutRows then
+			panel:LayoutRows()
+		end
 	end)
-
-	local sortButton = CreateFrame("Button", nil, top, "UIPanelButtonTemplate")
-	sortButton:SetSize(70, 22)
-	sortButton:SetPoint("LEFT", filterButton, "RIGHT", 4, 0)
-	sortButton:SetText("Sort")
-	sortButton:SetScript("OnClick", function(button)
-		panel:OpenSortMenu(button)
-	end)
-
-	local count = top:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-	count:SetPoint("TOPLEFT", search, "BOTTOMLEFT", 0, -8)
-	count:SetText("Loading pets...")
-	frame.CountLabel = count
-
-	-- Split body: list left, current team right.
-	local body = CreateFrame("Frame", nil, frame)
-	body:SetPoint("TOPLEFT", top, "BOTTOMLEFT", 0, 0)
-	body:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
-	frame.BodyPane = body
-
-	local teamPane = ns.panelSurface:Create(body)
-	teamPane:SetPoint("TOPRIGHT", 0, 0)
-	teamPane:SetPoint("BOTTOMRIGHT", 0, 0)
-	teamPane:SetWidth(TEAM_PANE_WIDTH)
-	if teamPane.SetClipsChildren then
-		teamPane:SetClipsChildren(true)
-	end
-	frame.TeamPane = teamPane
 
 	-- Top: Target title + Random Team / Load tucked in the top-right (no full-width button row).
 	local randomBtn = CreateFrame("Button", nil, teamPane, "UIPanelButtonTemplate")
@@ -1070,14 +1515,77 @@ function panel:Setup(frame)
 	modelHost:SetPoint("TOPRIGHT", teamPane, "TOPRIGHT", -8, 0)
 	frame.ModelHost = modelHost
 
+	-- Quiet family silhouette behind the 3D model (mirrors petCard.ModelType; not on team slots).
+	local targetSilhouette = modelHost:CreateTexture(nil, "ARTWORK", nil, 0)
+	targetSilhouette:SetSize(64, 64)
+	targetSilhouette:SetPoint("CENTER", 0, 0)
+	targetSilhouette:SetAlpha(0.18)
+	targetSilhouette:Hide()
+	frame.TargetSilhouette = targetSilhouette
+
+	-- Target chrome host: quiet family wash (A) behind name + model only.
+	local targetHost = CreateFrame("Frame", nil, teamPane)
+	targetHost:SetPoint("TOPLEFT", 4, -4)
+	targetHost:SetPoint("TOPRIGHT", -4, -4)
+	targetHost:SetPoint("BOTTOMLEFT", modelHost, "BOTTOMLEFT", -2, -4)
+	targetHost:SetPoint("BOTTOMRIGHT", modelHost, "BOTTOMRIGHT", 2, -4)
+	targetHost:SetFrameLevel(math.max(1, (teamPane:GetFrameLevel() or 1)))
+	frame.TargetHost = targetHost
+	if ns.ink and ns.ink.ApplyTeamSlotWash then
+		ns.ink:ApplyTeamSlotWash(targetHost, nil)
+	end
+
+	-- Click hit over name + model (not Load / Random Team). Same toggle as Pets list.
+	local targetHit = CreateFrame("Button", nil, teamPane)
+	targetHit:SetPoint("TOPLEFT", targetName, "TOPLEFT", -6, 10)
+	targetHit:SetPoint("TOPRIGHT", modelHost, "TOPRIGHT", 4, 10)
+	targetHit:SetPoint("BOTTOMLEFT", modelHost, "BOTTOMLEFT", -2, -2)
+	targetHit:SetPoint("BOTTOMRIGHT", modelHost, "BOTTOMRIGHT", 4, -2)
+	targetHit:SetFrameLevel((teamPane:GetFrameLevel() or 1) + 2)
+	targetHit:RegisterForClicks("LeftButtonUp")
+	targetHit:EnableMouse(true)
+	frame.TargetHit = targetHit
+
+	local function clickTargetCard()
+		local key = frame._targetPetKey
+		if key then
+			panel:OnPetClick(key, "LeftButton")
+		end
+	end
+	targetHit:SetScript("OnClick", clickTargetCard)
+
 	local targetModel = CreateFrame("PlayerModel", nil, modelHost)
 	targetModel:SetAllPoints()
-	targetModel:SetFrameLevel(teamPane:GetFrameLevel() + 1)
+	targetModel:SetFrameLevel(targetHit:GetFrameLevel() + 2)
 	targetModel:Hide()
 	if ns.npcModel then
 		ns.npcModel:AttachDragRotate(targetModel)
 	end
+	-- Model sits above the hit button for drag-rotate; treat a click (no drag) like TargetHit.
+	targetModel:HookScript("OnMouseDown", function(self, button)
+		if button == "LeftButton" then
+			self._fcClickX = GetCursorPosition()
+		end
+	end)
+	targetModel:HookScript("OnMouseUp", function(self, button)
+		if button ~= "LeftButton" then
+			return
+		end
+		local start = self._fcClickX
+		self._fcClickX = nil
+		if start and math.abs((GetCursorPosition() or 0) - start) < 5 then
+			clickTargetCard()
+		end
+	end)
 	frame.TargetModel = targetModel
+
+	-- Keep Load / Random above the Target hit so clicks still work.
+	if frame.RandomTeamButton then
+		frame.RandomTeamButton:SetFrameLevel(targetHit:GetFrameLevel() + 3)
+	end
+	if frame.LoadTargetButton then
+		frame.LoadTargetButton:SetFrameLevel(targetHit:GetFrameLevel() + 3)
+	end
 
 	-- Keep Current Team parked under the model host (not stretched across leftover height).
 	teamTitle:ClearAllPoints()
@@ -1095,17 +1603,15 @@ function panel:Setup(frame)
 		frame.TeamSlots[i]:SetPoint("TOPRIGHT", frame.TeamSlots[i - 1], "BOTTOMRIGHT", 0, -4)
 	end
 
-	local listHolder = ns.panelSurface:Create(body)
-	listHolder:SetPoint("TOPLEFT", 0, 0)
-	listHolder:SetPoint("BOTTOMLEFT", 0, 0)
-	listHolder:SetPoint("RIGHT", teamPane, "LEFT", -4, 0)
-	if listHolder.SetClipsChildren then
-		listHolder:SetClipsChildren(true)
+	if ns.panels.queue and ns.panels.queue.AttachSidePane then
+		local ok, err = pcall(ns.panels.queue.AttachSidePane, ns.panels.queue, queuePane)
+		if not ok then
+			print((ns.constants and ns.constants.CHAT_PREFIX or "Fight Club") .. " queue side pane error:", err)
+		end
 	end
-	frame.ListHolder = listHolder
 
 	local viewport = CreateFrame("Frame", nil, listHolder)
-	viewport:SetPoint("TOPLEFT", 4, -LIST_EDGE_PAD)
+	viewport:SetPoint("TOPLEFT", petsChrome, "BOTTOMLEFT", 4, -LIST_EDGE_PAD)
 	viewport:SetPoint("BOTTOMRIGHT", -22, LIST_EDGE_PAD)
 	if viewport.SetClipsChildren then
 		viewport:SetClipsChildren(true)
@@ -1118,7 +1624,7 @@ function panel:Setup(frame)
 	frame.ListViewport = viewport
 
 	local scrollBar = CreateFrame("Slider", nil, listHolder)
-	scrollBar:SetPoint("TOPRIGHT", -4, -LIST_EDGE_PAD)
+	scrollBar:SetPoint("TOPRIGHT", petsChrome, "BOTTOMRIGHT", -4, -LIST_EDGE_PAD)
 	scrollBar:SetPoint("BOTTOMRIGHT", -4, LIST_EDGE_PAD)
 	scrollBar:SetWidth(16)
 	scrollBar:SetOrientation("VERTICAL")
@@ -1200,6 +1706,9 @@ function panel:OnShow()
 	end
 	self:Refresh()
 	self:UpdateTeamPane()
+	if ns.panels.queue and ns.panels.queue.RefreshSidePane then
+		ns.panels.queue:RefreshSidePane()
+	end
 end
 
 function panel:Refresh()
@@ -1208,6 +1717,9 @@ function panel:Refresh()
 	end
 	if not self.frame.rows then
 		self:LayoutRows()
+	end
+	if ns.panels.queue and ns.panels.queue.RefreshSidePane then
+		ns.panels.queue:RefreshSidePane()
 	end
 
 	local ok, results = pcall(function()
@@ -1224,11 +1736,23 @@ function panel:Refresh()
 	self:UpdateList()
 	self:UpdateTeamPane()
 
+	-- Quiet gold pipes between cream labels (ink chrome, not loud).
+	local gold = "|cffc9b07a"
+	local soft = "|cffefe6d4"
 	self.frame.CountLabel:SetText(format(
-		"Showing %d  |  Owned %d (%d unique)  |  Journal %d",
+		"%sShowing|r %s%d|r  %s·|r  %sOwned|r %s%d|r %s(%d unique)|r  %s·|r  %sJournal|r %s%d|r",
+		gold,
+		soft,
 		#self.results,
+		gold,
+		gold,
+		soft,
 		ns.roster:GetNumOwned(),
+		"|cffb8ad96",
 		ns.roster:GetNumUniqueOwned(),
+		gold,
+		gold,
+		soft,
 		ns.roster:GetNumPets()
 	))
 end
@@ -1344,22 +1868,24 @@ function panel:AddPetToNewTeam(petID)
 	end
 end
 
-function panel:OpenTypeFilterMenu(anchor, title, key)
+local function typeFilterSubmenu(title, key)
 	local filters = ns.filters:Get()
 	local menu = {
 		{ text = title, isTitle = true },
-		{ text = "< Back", func = function() panel:OpenFilterMenu(anchor) end },
 	}
 	local numTypes = C_PetJournal.GetNumPetTypes() or 10
 	for i = 1, numTypes do
+		local l, r, t, b = ns.petInfo:GetTypeIconTexCoords(i)
 		menu[#menu + 1] = {
 			text = petTypeName(i),
+			icon = ns.petInfo:GetTypeIcon(i),
+			iconTexCoord = { l, r, t, b },
 			checked = not not filters[key][i],
 			func = function() ns.filters:Toggle(key, i) end,
 			keepShownOnClick = true,
 		}
 	end
-	showMenu(menu, anchor)
+	return menu
 end
 
 function panel:OpenFilterMenu(anchor)
@@ -1367,7 +1893,6 @@ function panel:OpenFilterMenu(anchor)
 
 	local rarityMenu = {
 		{ text = "Rarity", isTitle = true },
-		{ text = "< Back", func = function() panel:OpenFilterMenu(anchor) end },
 	}
 	for quality = 1, 4 do
 		local name = _G["ITEM_QUALITY" .. (quality - 1) .. "_DESC"] or ("Quality " .. quality)
@@ -1381,7 +1906,6 @@ function panel:OpenFilterMenu(anchor)
 
 	local sourceMenu = {
 		{ text = "Source", isTitle = true },
-		{ text = "< Back", func = function() panel:OpenFilterMenu(anchor) end },
 	}
 	local numSources = C_PetJournal.GetNumPetSources() or 0
 	for i = 1, numSources do
@@ -1395,13 +1919,13 @@ function panel:OpenFilterMenu(anchor)
 
 	local levelMenu = {
 		{ text = "Level", isTitle = true },
-		{ text = "< Back", func = function() panel:OpenFilterMenu(anchor) end },
 		{
 			text = "Any Level",
 			func = function()
 				ns.filters:Set("levelMin", 1, true)
 				ns.filters:Set("levelMax", 25)
 			end,
+			keepShownOnClick = true,
 		},
 		{
 			text = "Level 25",
@@ -1409,6 +1933,7 @@ function panel:OpenFilterMenu(anchor)
 				ns.filters:Set("levelMin", 25, true)
 				ns.filters:Set("levelMax", 25)
 			end,
+			keepShownOnClick = true,
 		},
 		{
 			text = "Level 1-24",
@@ -1416,6 +1941,7 @@ function panel:OpenFilterMenu(anchor)
 				ns.filters:Set("levelMin", 1, true)
 				ns.filters:Set("levelMax", 24)
 			end,
+			keepShownOnClick = true,
 		},
 	}
 
@@ -1446,34 +1972,43 @@ function panel:OpenFilterMenu(anchor)
 			keepShownOnClick = true,
 		},
 		{
-			text = "Family >",
-			func = function() panel:OpenTypeFilterMenu(anchor, "Family", "families") end,
-		},
-		{
-			text = "Strong vs >",
-			func = function() panel:OpenTypeFilterMenu(anchor, "Strong vs", "strong") end,
-		},
-		{
-			text = "Tough vs >",
-			func = function() panel:OpenTypeFilterMenu(anchor, "Tough vs", "tough") end,
-		},
-		{
-			text = "Rarity >",
-			func = function() showMenu(rarityMenu, anchor) end,
-		},
-		{
-			text = "Source >",
-			func = function() showMenu(sourceMenu, anchor) end,
-		},
-		{
-			text = "Level >",
-			func = function() showMenu(levelMenu, anchor) end,
-		},
-		{
-			text = "Unique (one per species)",
+			text = "Hide Duplicates",
 			checked = filters.unique,
 			func = function() ns.filters:Toggle("unique") end,
 			keepShownOnClick = true,
+		},
+		{
+			text = "Family",
+			hasArrow = true,
+			submenu = typeFilterSubmenu("Family", "families"),
+		},
+		{
+			text = "Strong vs",
+			hasArrow = true,
+			submenu = typeFilterSubmenu("Strong vs", "strong"),
+		},
+		{
+			text = "Tough vs",
+			hasArrow = true,
+			submenu = typeFilterSubmenu("Tough vs", "tough"),
+		},
+		{
+			text = "Rarity",
+			hasArrow = true,
+			submenu = rarityMenu,
+			submenuWidth = 140,
+		},
+		{
+			text = "Source",
+			hasArrow = true,
+			submenu = sourceMenu,
+			submenuWidth = 168,
+		},
+		{
+			text = "Level",
+			hasArrow = true,
+			submenu = levelMenu,
+			submenuWidth = 130,
 		},
 		{ text = "Expansion / Tags / Scripts: soon", disabled = true },
 		{
@@ -1482,15 +2017,7 @@ function panel:OpenFilterMenu(anchor)
 				if not ns.queue then
 					return
 				end
-				ns.queue:FillFromFiltered(false)
-			end,
-		},
-		{
-			text = "Why Filtered Skip Queue?",
-			func = function()
-				if ns.queue and ns.queue.ExplainFilteredFill then
-					ns.queue:ExplainFilteredFill(false, true)
-				end
+				ns.queue:FillFromFiltered()
 			end,
 		},
 		{

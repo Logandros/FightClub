@@ -21,8 +21,8 @@ end
 ns.panelSurface.ROW = {
 	normal = { 0, 0, 0, 0 },
 	header = { 0, 0, 0, 0 }, -- same as normal — no muddy overlay on collapsed rows
-	-- Soft gold wash (Blizzard Pet Journal selection, not Rematch blue).
-	selected = { 0.85, 0.70, 0.12, 0.20 },
+	-- Soft gold wash (ink cream/gold selection, not Rematch blue).
+	selected = { 0.91, 0.78, 0.47, 0.18 },
 	hover = { 1, 1, 1, 0.06 },
 }
 

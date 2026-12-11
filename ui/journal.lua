@@ -7,6 +7,54 @@ local journal = ns.journal
 local enteringCombat = false
 local hiddenCollectionsBackdrop
 local setupDone = false
+-- CollectionsJournal stock size before Fight Club widens/tallens for three panes.
+local collectionsOrigWidth
+local collectionsOrigHeight
+
+function journal:EnsureWideCollections()
+	self:EnsureCollectionsSize()
+end
+
+-- Widen + tallen CollectionsJournal so Pets|Team|Queue embed matches FRAME_* (± overhang).
+function journal:EnsureCollectionsSize()
+	if not CollectionsJournal then
+		return
+	end
+	if not collectionsOrigWidth then
+		collectionsOrigWidth = CollectionsJournal:GetWidth() or 0
+	end
+	if not collectionsOrigHeight then
+		collectionsOrigHeight = CollectionsJournal:GetHeight() or 0
+	end
+	-- LOCKED with FRAME_WIDTH 864 / panes 280: widen CJ so 3×280 fit (±10 overhang).
+	local wantW = (C.FRAME_WIDTH or 864) - 20
+	if (CollectionsJournal:GetWidth() or 0) + 0.5 < wantW then
+		CollectionsJournal:SetWidth(wantW)
+	end
+	-- Embed uses TOPLEFT y=+5 / BOTTOMRIGHT y=-5 → FC height = CJ height + 10.
+	-- Keep CJ at FRAME_HEIGHT−10 only (no scrap nudge — that gave Pets +2 rows).
+	local wantH = (C.FRAME_HEIGHT or 624) - 10
+	local curH = CollectionsJournal:GetHeight() or 0
+	if math.abs(curH - wantH) > 0.5 then
+		CollectionsJournal:SetHeight(wantH)
+	end
+end
+
+function journal:RestoreCollectionsWidth()
+	self:RestoreCollectionsSize()
+end
+
+function journal:RestoreCollectionsSize()
+	if not CollectionsJournal then
+		return
+	end
+	if collectionsOrigWidth and collectionsOrigWidth > 0 then
+		CollectionsJournal:SetWidth(collectionsOrigWidth)
+	end
+	if collectionsOrigHeight and collectionsOrigHeight > 0 then
+		CollectionsJournal:SetHeight(collectionsOrigHeight)
+	end
+end
 
 local function setCollectionsBackdropHidden(hidden)
 	if not CollectionsJournal then
@@ -177,6 +225,7 @@ function journal:LeaveEmbed(showPetJournal)
 	end
 	frame:SetParent(UIParent)
 	self:RestoreCollectionsChrome()
+	self:RestoreCollectionsWidth()
 	ns.ui:ConfigureStandalone()
 	self:UpdateCheckboxes()
 
@@ -214,6 +263,7 @@ function journal:PetJournalOnHide()
 	end
 	-- Always restore chrome (matches Rematch leave safety).
 	self:RestoreCollectionsChrome()
+	self:RestoreCollectionsWidth()
 	self:UpdateCheckboxes()
 end
 

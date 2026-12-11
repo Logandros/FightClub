@@ -10,13 +10,15 @@ ns.constants = {
 	PANEL_PETS = "pets",
 	PANEL_TEAMS = "teams",
 	PANEL_TARGETS = "targets",
-	PANEL_QUEUE = "queue",
 	PANEL_OPTIONS = "options",
 
 	DEFAULT_PANEL = "pets",
 
-	FRAME_WIDTH = 720,
-	FRAME_HEIGHT = 580,
+	-- LOCKED (Vito): Pets three panes @ 280 each; FRAME_WIDTH 864.
+	-- Content = FRAME_WIDTH−16; Frame = 16 + 3*280 + 2*4 gaps.
+	-- Height 624 (+44 vs 580): +1 Pets and +1 Queue row (no scrap-nudge).
+	FRAME_WIDTH = 864,
+	FRAME_HEIGHT = 624,
 	FRAME_MINIMIZED_HEIGHT = 58,
 	DEFAULT_SCALE = 1,
 
@@ -45,7 +47,6 @@ ns.panelOrder = {
 	ns.constants.PANEL_PETS,
 	ns.constants.PANEL_TEAMS,
 	ns.constants.PANEL_TARGETS,
-	ns.constants.PANEL_QUEUE,
 	ns.constants.PANEL_OPTIONS,
 }
 
@@ -53,6 +54,5 @@ ns.panelTitles = {
 	[ns.constants.PANEL_PETS] = "Pets",
 	[ns.constants.PANEL_TEAMS] = "Teams",
 	[ns.constants.PANEL_TARGETS] = "Targets",
-	[ns.constants.PANEL_QUEUE] = "Queue",
 	[ns.constants.PANEL_OPTIONS] = "Options",
 }

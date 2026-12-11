@@ -182,8 +182,8 @@ local function layoutStatusBar(wrap, value, maxValue)
 end
 
 function ns.petCard:Create()
-	-- Rebuild if this is an older card missing the XP bar.
-	if self.frame and self.frame.XPBar then
+	-- Rebuild if this is an older card missing XP bar or Expansion label.
+	if self.frame and self.frame.XPBar and self.frame.Expansion then
 		return self.frame
 	end
 	if self.frame then
@@ -276,8 +276,15 @@ function ns.petCard:Create()
 
 	frame.Flags = frame:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
 	frame.Flags:SetPoint("TOPLEFT", frame.Level, "BOTTOMLEFT", 0, -6)
-	frame.Flags:SetPoint("RIGHT", -16, 0)
 	frame.Flags:SetJustifyH("LEFT")
+
+	-- Same row as Flags: expansion name right-aligned. Anchor to Level (not Flags)
+	-- so Flags→Expansion does not create a circular SetPoint dependency.
+	frame.Expansion = frame:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+	frame.Expansion:SetPoint("RIGHT", frame, "RIGHT", -16, 0)
+	frame.Expansion:SetPoint("TOP", frame.Level, "BOTTOM", 0, -6)
+	frame.Expansion:SetJustifyH("RIGHT")
+	frame.Flags:SetPoint("RIGHT", frame.Expansion, "LEFT", -8, 0)
 
 	-- Model stage (right of stats) — fills the empty visual mass Rematch uses.
 	frame.ModelStage = CreateFrame("Frame", nil, frame, "BackdropTemplate")
@@ -585,7 +592,7 @@ function ns.petCard:UpdateModel(info)
 	local typeIcon = ns.petInfo:GetTypeIcon(info.petType)
 	if typeIcon then
 		frame.ModelType:SetTexture(typeIcon)
-		frame.ModelType:SetTexCoord(ns.petInfo:GetTypeIconTexCoords())
+		frame.ModelType:SetTexCoord(ns.petInfo:GetTypeIconTexCoords(info.petType))
 		frame.ModelType:Show()
 	else
 		frame.ModelType:Hide()
@@ -637,6 +644,23 @@ function ns.petCard:Update(petKey)
 	end
 	frame.Flags:SetText(table.concat(flagBits, "  ·  "))
 
+	local expansionName = info.expansionName
+	if frame.Expansion then
+		if expansionName and expansionName ~= "" then
+			frame.Expansion:SetText(expansionName)
+			frame.Expansion:Show()
+			frame.Flags:ClearAllPoints()
+			frame.Flags:SetPoint("TOPLEFT", frame.Level, "BOTTOMLEFT", 0, -6)
+			frame.Flags:SetPoint("RIGHT", frame.Expansion, "LEFT", -8, 0)
+		else
+			frame.Expansion:SetText("")
+			frame.Expansion:Hide()
+			frame.Flags:ClearAllPoints()
+			frame.Flags:SetPoint("TOPLEFT", frame.Level, "BOTTOMLEFT", 0, -6)
+			frame.Flags:SetPoint("RIGHT", frame, "RIGHT", -16, 0)
+		end
+	end
+
 	if info.isOwned then
 		frame.Level:SetText(format("Level %d", info.level or 1))
 		frame.Quality:SetText(qualityName(info.quality))
@@ -658,7 +682,7 @@ function ns.petCard:Update(petKey)
 	local typeIcon = ns.petInfo:GetTypeIcon(info.petType)
 	if typeIcon then
 		frame.FamilyIcon:SetTexture(typeIcon)
-		frame.FamilyIcon:SetTexCoord(ns.petInfo:GetTypeIconTexCoords())
+		frame.FamilyIcon:SetTexCoord(ns.petInfo:GetTypeIconTexCoords(info.petType))
 		frame.FamilyIcon:Show()
 	else
 		frame.FamilyIcon:Hide()
@@ -698,7 +722,7 @@ function ns.petCard:Update(petKey)
 		end
 		local name = familyName(petType)
 		button.Icon:SetTexture(icon)
-		button.Icon:SetTexCoord(ns.petInfo:GetTypeIconTexCoords())
+		button.Icon:SetTexCoord(ns.petInfo:GetTypeIconTexCoords(petType))
 		button.Icon:SetVertexColor(1, 1, 1, 1)
 		button.Label:SetText(name)
 		button.petType = petType
@@ -743,7 +767,7 @@ function ns.petCard:Update(petKey)
 			local aTypeIcon = ns.petInfo:GetTypeIcon(abilityType)
 			if aTypeIcon then
 				button.TypeDecal:SetTexture(aTypeIcon)
-				button.TypeDecal:SetTexCoord(ns.petInfo:GetTypeIconTexCoords())
+				button.TypeDecal:SetTexCoord(ns.petInfo:GetTypeIconTexCoords(abilityType))
 				button.TypeDecal:Show()
 			else
 				button.TypeDecal:Hide()

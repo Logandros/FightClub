@@ -260,18 +260,22 @@ local function styleSelectionPet(petButton, petIndex)
 		icon:SetAlpha(1)
 	end
 
-	if levelUnderlay then
-		levelUnderlay:SetParent(petButton)
-		levelUnderlay:ClearAllPoints()
-		levelUnderlay:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", 1, -1)
-		levelUnderlay:SetDrawLayer("OVERLAY", 1)
-		levelUnderlay:Show()
-	end
-	if level then
-		level:SetParent(petButton)
-		level:ClearAllPoints()
-		level:SetPoint("CENTER", levelUnderlay or icon, "BOTTOMRIGHT", -6, 6)
-		level:SetDrawLayer("OVERLAY", 2)
+	if icon and ns.ink and ns.ink.RestyleBattleLevelBadge then
+		ns.ink:RestyleBattleLevelBadge(petButton, icon)
+	else
+		if levelUnderlay then
+			levelUnderlay:SetParent(petButton)
+			levelUnderlay:ClearAllPoints()
+			levelUnderlay:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", 1, -1)
+			levelUnderlay:SetDrawLayer("OVERLAY", 1)
+			levelUnderlay:Show()
+		end
+		if level then
+			level:SetParent(petButton)
+			level:ClearAllPoints()
+			level:SetPoint("CENTER", levelUnderlay or icon, "BOTTOMRIGHT", -6, 6)
+			level:SetDrawLayer("OVERLAY", 2)
+		end
 	end
 
 	if name then

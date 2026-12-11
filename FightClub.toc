@@ -2,7 +2,7 @@
 ## Title: Fight Club
 ## Notes: Personal pet journal for collections, teams, targets, and leveling
 ## Author: Logandros, with help from Cursor
-## Version: 1.0.0
+## Version: 1.1.0
 ## SavedVariables: FightClubSettings, FightClubSavedTeams, FightClubSavedGroups, FightClubSavedTargets
 ## OptionalDeps: Rematch, tdBattlePetScript
 ## IconTexture: Interface\AddOns\FightClub\media\icon
@@ -27,6 +27,7 @@ core\main.lua
 core\slash.lua
 
 collection\typeChart.lua
+collection\speciesInfo.lua
 collection\petInfo.lua
 collection\roster.lua
 collection\sort.lua
@@ -66,6 +67,7 @@ battle\battleData.lua
 chrome\battleDates.lua
 chrome\chrome.lua
 
+ui\ink.lua
 ui\menu.lua
 ui\panelSurface.lua
 ui\frame.xml

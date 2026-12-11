@@ -3,9 +3,11 @@ local _, ns = ...
 -- Shared PlayerModel fill for trainer NPCs / wild battle pets.
 ns.npcModel = {}
 
+local DEFAULT_CAM = 2.0
+
 local function frameModel(model, scale)
 	if model.SetCamDistanceScale then
-		model:SetCamDistanceScale(scale or 1.55)
+		model:SetCamDistanceScale(scale or DEFAULT_CAM)
 	end
 	if model.SetPortraitZoom then
 		model:SetPortraitZoom(0)
@@ -24,7 +26,7 @@ local function frameModel(model, scale)
 	end
 end
 
-local function trySpeciesDisplay(model, speciesID)
+local function trySpeciesDisplay(model, speciesID, camScale)
 	if not speciesID or speciesID <= 0 or not C_PetJournal or not C_PetJournal.GetPetInfoBySpeciesID then
 		return false
 	end
@@ -35,30 +37,32 @@ local function trySpeciesDisplay(model, speciesID)
 	-- GetPetInfoBySpeciesID: [5]=companionID, [13]=creatureDisplayID (after pcall success).
 	local creatureID = info[5]
 	local creatureDisplayID = info[13]
+	local scale = camScale or DEFAULT_CAM
 	if type(creatureDisplayID) == "number" and creatureDisplayID > 0 and model.SetDisplayInfo then
 		if pcall(model.SetDisplayInfo, model, creatureDisplayID) then
 			model.displayID = creatureDisplayID
-			frameModel(model, 1.7)
+			frameModel(model, scale)
 			return true
 		end
 	end
 	if type(creatureID) == "number" and creatureID > 0 then
 		pcall(model.SetCreature, model, creatureID)
 		model.displayID = creatureID
-		frameModel(model, 1.7)
+		frameModel(model, scale)
 		return true
 	end
 	return false
 end
 
 -- Fill model for a trainer npcID and/or battle-pet speciesID. Returns true if shown.
--- opts: { speciesID = number } optional explicit species (wild pet target).
+-- opts: { speciesID = number, camScale = number } — camScale defaults to 2.0 (Target); team slots pass 1.5.
 function ns.npcModel:Apply(model, npcID, opts)
 	if not model then
 		return false
 	end
 	opts = opts or {}
 	local speciesHint = opts.speciesID
+	local camScale = opts.camScale or DEFAULT_CAM
 
 	if not npcID and not speciesHint then
 		model:Hide()
@@ -69,6 +73,10 @@ function ns.npcModel:Apply(model, npcID, opts)
 	end
 
 	if model.npcID == npcID and model.speciesID == (speciesHint or model.speciesID) and model.displayID then
+		-- Keep cam in sync when callers request a non-default zoom (e.g. team slots).
+		if model.SetCamDistanceScale then
+			model:SetCamDistanceScale(camScale)
+		end
 		model:Show()
 		return true
 	end
@@ -85,7 +93,7 @@ function ns.npcModel:Apply(model, npcID, opts)
 		local displayID = ok and model.GetDisplayInfo and model:GetDisplayInfo() or nil
 		if type(displayID) == "number" and displayID > 0 then
 			model.displayID = displayID
-			frameModel(model, 1.55)
+			frameModel(model, camScale)
 			return true
 		end
 
@@ -93,7 +101,7 @@ function ns.npcModel:Apply(model, npcID, opts)
 		local pets = ns.notableData and ns.notableData:GetPets(npcID)
 		local link = pets and pets[1]
 		local speciesID = link and tonumber(tostring(link):match("battlepet:(%d+)"))
-		if trySpeciesDisplay(model, speciesID) then
+		if trySpeciesDisplay(model, speciesID, camScale) then
 			model.speciesID = speciesID
 			return true
 		end
@@ -104,7 +112,7 @@ function ns.npcModel:Apply(model, npcID, opts)
 	if (not speciesID or speciesID <= 0) and UnitExists("target") and UnitBattlePetSpeciesID then
 		speciesID = UnitBattlePetSpeciesID("target")
 	end
-	if speciesID and speciesID > 0 and trySpeciesDisplay(model, speciesID) then
+	if speciesID and speciesID > 0 and trySpeciesDisplay(model, speciesID, camScale) then
 		model.speciesID = speciesID
 		return true
 	end

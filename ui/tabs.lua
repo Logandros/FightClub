@@ -35,7 +35,9 @@ function ui:UpdateTabs()
 	-- Never Disable() tabs: a disabled active tab looks stuck and blocks re-clicks.
 	local current = ns.settings.currentPanel
 	for panelID, tab in pairs(self.tabs) do
-		if panelID == current then
+		if ns.ink and ns.ink.StylePillTab then
+			ns.ink:StylePillTab(tab, panelID == current)
+		elseif panelID == current then
 			tab:SetAlpha(0.65)
 		else
 			tab:SetAlpha(1)

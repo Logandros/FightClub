@@ -164,19 +164,23 @@ function panel:UpdateList()
 					button.ScriptBadge:Hide()
 				end
 				button.Label:ClearAllPoints()
-				button.Label:SetPoint("LEFT", 8, 0)
 				button.Label:SetPoint("RIGHT", -TEAM_ICON_RESERVE, 0)
 				if row.kind == "group" then
-					local mark = row.group.isExpanded and "v " or "> "
-					button.Label:SetText(mark .. (row.group.name or row.groupID))
+					ns.ink:SetExpandDisc(button, row.group.isExpanded, true)
+					button.Label:SetPoint("LEFT", button.ExpandDisc, "RIGHT", 6, 0)
+					button.Label:SetText(row.group.name or row.groupID)
 					button.Label:SetFontObject(GameFontNormalSmall)
+					button.Label:SetTextColor(0.95, 0.92, 0.86)
 					ns.panelSurface:ApplyRowBackground(button.Background, "header")
 				else
+					ns.ink:SetExpandDisc(button, false, false)
+					button.Label:SetPoint("LEFT", 8, 0)
 					local selected = self.selectedTeamID == row.teamID
 					local loaded = ns.settings.currentTeamID == row.teamID
 					local prefix = loaded and "* " or ""
 					button.Label:SetText(prefix .. (row.team.name or row.teamID))
 					button.Label:SetFontObject(GameFontHighlightSmall)
+					button.Label:SetTextColor(1, 1, 1)
 					ns.panelSurface:ApplyRowBackground(button.Background, selected and "selected" or "normal")
 					for s = 1, 3 do
 						local icon = button["Icon" .. s]
