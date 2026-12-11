@@ -18,6 +18,8 @@ local rarityStoneBtn
 local felTouchedStoneBtn
 local findBattleBtn
 local battleDatesBtn
+local importTeamsBtn
+local exportTeamsBtn
 local function isSecretValue(value)
 	return issecretvalue and issecretvalue(value)
 end
@@ -815,6 +817,41 @@ function chrome:Setup(parent)
 		if ns.battleDates then
 			ns.battleDates:TogglePopup()
 		end
+	end)
+
+	-- Import / Export teams (same dialogs as Teams → Import… / Export).
+	importTeamsBtn = createClickButton(strip, "FightClubChromeImportTeams")
+	importTeamsBtn:SetPoint("LEFT", battleDatesBtn, "RIGHT", gap, 0)
+	importTeamsBtn.Icon:SetTexture("Interface\\AddOns\\FightClub\\media\\chrome-import-teams")
+	importTeamsBtn.Icon:SetTexCoord(0, 1, 0, 1)
+	importTeamsBtn:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+		GameTooltip:SetText("Import Teams", 1, 1, 1)
+		GameTooltip:AddLine("Import from Xu-Fu's Pet Guides, Fight Club, or Rematch", nil, nil, nil, true)
+		GameTooltip:Show()
+	end)
+	importTeamsBtn:SetScript("OnClick", function()
+		if ns.rematchMigrate and ns.rematchMigrate.ShowImportDialog then
+			ns.rematchMigrate:ShowImportDialog()
+		end
+	end)
+
+	exportTeamsBtn = createClickButton(strip, "FightClubChromeExportTeams")
+	exportTeamsBtn:SetPoint("LEFT", importTeamsBtn, "RIGHT", gap, 0)
+	exportTeamsBtn.Icon:SetTexture("Interface\\AddOns\\FightClub\\media\\chrome-export-teams")
+	exportTeamsBtn.Icon:SetTexCoord(0, 1, 0, 1)
+	exportTeamsBtn:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+		GameTooltip:SetText("Export Teams", 1, 1, 1)
+		GameTooltip:AddLine("Export for sharing with others", nil, nil, nil, true)
+		GameTooltip:Show()
+	end)
+	exportTeamsBtn:SetScript("OnClick", function()
+		if not ns.rematchMigrate or not ns.rematchMigrate.ShowExportDialog then
+			return
+		end
+		local text = ns.teamStrings and ns.teamStrings.ExportAll and ns.teamStrings:ExportAll() or ""
+		ns.rematchMigrate:ShowExportDialog(text, "Teams export ready — Ctrl+C to copy.")
 	end)
 
 	-- Totals ("Unique N") used to sit beside the chrome icon strip; removed —
