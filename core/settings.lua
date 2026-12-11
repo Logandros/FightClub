@@ -26,6 +26,7 @@ local defaults = {
 	currentTeamID = nil,
 	SpecialSlots = {},
 	interactMode = "prompt", -- none | prompt | window | autoload
+	mouseoverInteractMode = "none", -- none | prompt | window | autoload (hover tamer)
 	LevelingQueue = {},
 	queueSortMode = "manual", -- manual | asc | median | desc (level order)
 	queueSortRaresFirst = false,

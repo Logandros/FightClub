@@ -4,6 +4,10 @@ ns.interact = {}
 
 local lastInteract
 local lastInjuredWarn
+local lastMouseoverInteract
+local mouseoverToken = 0
+local mouseoverPending
+local MOUSEOVER_DEBOUNCE = 0.2
 
 local MODES = {
 	none = true,
@@ -14,6 +18,14 @@ local MODES = {
 
 local function mode()
 	local value = ns.settings.interactMode or "none"
+	if not MODES[value] then
+		return "none"
+	end
+	return value
+end
+
+local function mouseoverMode()
+	local value = ns.settings.mouseoverInteractMode or "none"
 	if not MODES[value] then
 		return "none"
 	end
@@ -256,6 +268,7 @@ function ns.interact:OnTargetChanged(npcID)
 	end
 	if self:ShouldInteract(npcID) then
 		lastInteract = npcID
+		lastMouseoverInteract = npcID
 		local m = mode()
 		if m == "prompt" then
 			self:ShowPrompt(npcID)
@@ -272,6 +285,96 @@ function ns.interact:OnTargetChanged(npcID)
 		lastInjuredWarn = npcID
 		self:ShowInjuredPrompt(npcID)
 	end
+end
+
+function ns.interact:ShouldMouseoverInteract(npcID)
+	if not npcID then
+		return false
+	end
+	if mouseoverMode() == "none" then
+		return false
+	end
+	if npcID == lastMouseoverInteract then
+		return false
+	end
+	if not ns.savedTargets:HasTeams(npcID) then
+		return false
+	end
+	if InCombatLockdown() then
+		return false
+	end
+	local preferred = ns.savedTargets:GetPreferredTeamID(npcID)
+	if not preferred then
+		return false
+	end
+	if self:IsTeamLoadedForTarget(npcID) then
+		return false
+	end
+	return true
+end
+
+function ns.interact:ApplyMouseoverInteract(npcID)
+	if not self:ShouldMouseoverInteract(npcID) then
+		return
+	end
+	if ns.loadTeam and ns.loadTeam.ValidateLoadedTeam then
+		ns.loadTeam:ValidateLoadedTeam()
+	end
+	-- Re-check after validate (loadout may now match preferred).
+	if self:IsTeamLoadedForTarget(npcID) then
+		lastMouseoverInteract = npcID
+		return
+	end
+	lastMouseoverInteract = npcID
+	lastInteract = npcID
+	local m = mouseoverMode()
+	if m == "prompt" then
+		self:ShowPrompt(npcID)
+	elseif m == "window" then
+		self:ShowWindow(npcID)
+	elseif m == "autoload" then
+		if not InCombatLockdown() then
+			self:LoadPreferred(npcID)
+		end
+	end
+end
+
+-- Debounced mouseover: wait until hover settles on the same npcID.
+function ns.interact:OnMouseoverUnit()
+	if mouseoverMode() == "none" then
+		return
+	end
+	if not UnitExists("mouseover") then
+		mouseoverToken = mouseoverToken + 1
+		mouseoverPending = nil
+		lastMouseoverInteract = nil
+		return
+	end
+	if not ns.targetInfo or not ns.targetInfo.GetUnitNpcID then
+		return
+	end
+	local npcID = ns.targetInfo:GetUnitNpcID("mouseover")
+	if not npcID then
+		mouseoverToken = mouseoverToken + 1
+		mouseoverPending = nil
+		return
+	end
+	mouseoverToken = mouseoverToken + 1
+	local token = mouseoverToken
+	mouseoverPending = npcID
+	C_Timer.After(MOUSEOVER_DEBOUNCE, function()
+		if token ~= mouseoverToken or mouseoverPending ~= npcID then
+			return
+		end
+		if not UnitExists("mouseover") then
+			return
+		end
+		local still = ns.targetInfo:GetUnitNpcID("mouseover")
+		if still ~= npcID then
+			return
+		end
+		ns.interact:ApplyMouseoverInteract(npcID)
+	end)
 end
 
 function ns.interact:EnsurePrompt()
@@ -647,11 +750,16 @@ ns.events:Register(ns.interact, "FIGHTCLUB_TARGET_CHANGED", function(self, npcID
 	self:OnTargetChanged(npcID)
 end)
 
+ns.events:Register(ns.interact, "UPDATE_MOUSEOVER_UNIT", function(self)
+	self:OnMouseoverUnit()
+end)
+
 function ns.interact:SuppressCurrent()
 	local npcID = ns.targetInfo and ns.targetInfo.currentTarget
 	if npcID then
 		lastInteract = npcID
 		lastInjuredWarn = npcID
+		lastMouseoverInteract = npcID
 	end
 	if self.prompt and self.prompt:IsShown() then
 		self.prompt:Hide()
@@ -664,6 +772,9 @@ end
 function ns.interact:ResetGuard()
 	lastInteract = nil
 	lastInjuredWarn = nil
+	lastMouseoverInteract = nil
+	mouseoverToken = mouseoverToken + 1
+	mouseoverPending = nil
 end
 
 function ns.interact:RetryCurrent()
