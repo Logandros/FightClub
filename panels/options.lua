@@ -151,7 +151,7 @@ function panel:Setup(frame)
 	help:SetWordWrap(true)
 	help:SetTextColor(INK_R, INK_G, INK_B)
 	-- ASCII-only: WoW default fonts render Unicode arrows/dashes as missing boxes.
-	help:SetText("When you hard-target (click) an NPC that has a Fight Club team: do nothing, prompt to load, open Fight Club on Targets, or autoload the preferred team. Mouseover alone does not trigger this. If Rematch is also set to autoload/prompt on target or mouseover, disable Rematch's interact options while testing Fight Club - they will race.")
+	help:SetText("When you hard-target (click) an NPC that has a Fight Club team: do nothing, prompt to load, open Fight Club on Targets, or autoload the preferred team. Mouseover alone does not trigger this.")
 
 	local button = CreateFrame("Button", nil, child, "UIPanelButtonTemplate")
 	button:SetSize(140, 22)
