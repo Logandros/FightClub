@@ -203,14 +203,18 @@ function module:ApplyAutobattleBinding()
 		end
 	end
 
-	if auto and auto.HotKey then
-		auto.HotKey:SetText(binding or "")
-		-- Keep the bind left of Fight Club's gold + badge; match + / button gold.
-		if not rematchOwnsAutobattleKeybind() then
+	if auto and not rematchOwnsAutobattleKeybind() then
+		-- Shorter label so the gold + and hotkey both fit.
+		auto:SetText("Auto")
+		if auto.HotKey then
+			auto.HotKey:SetText(binding or "")
+			-- TOPLEFT clears centered "Auto" and the TOPRIGHT + badge.
 			auto.HotKey:ClearAllPoints()
-			auto.HotKey:SetPoint("TOPRIGHT", auto, "TOPRIGHT", -18, -2)
+			auto.HotKey:SetPoint("TOPLEFT", auto, "TOPLEFT", 4, -2)
 			auto.HotKey:SetTextColor(1, 0.69, 0.20, 1)
 		end
+	elseif auto and auto.HotKey then
+		auto.HotKey:SetText(binding or "")
 	end
 end
 
