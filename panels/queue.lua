@@ -361,15 +361,6 @@ function panel:OpenQueueMenu(anchor)
 				ns.rematchMigrate:ImportQueueFromRematch()
 			end,
 		},
-		{
-			text = "Export",
-			func = function()
-				ns.rematchMigrate:ShowExportDialog(
-					ns.teamStrings:ExportQueue(),
-					"Queue export ready — Ctrl+C to copy."
-				)
-			end,
-		},
 		{ text = "Cancel" },
 	}
 	showMenu(menu, anchor)

@@ -1150,13 +1150,13 @@ local function ensureExportDialog()
 
 	dialog.Title = dialog:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
 	dialog.Title:SetPoint("TOP", 0, -16)
-	dialog.Title:SetText("Export")
+	dialog.Title:SetText("Export Teams")
 
 	dialog.Hint = dialog:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
 	dialog.Hint:SetPoint("TOPLEFT", 24, -42)
 	dialog.Hint:SetPoint("TOPRIGHT", -24, -42)
 	dialog.Hint:SetJustifyH("LEFT")
-	dialog.Hint:SetText("Select all (Ctrl+A) and copy (Ctrl+C). Use the buttons below to switch Teams vs Queue export.")
+	dialog.Hint:SetText("Select all (Ctrl+A) and copy (Ctrl+C).")
 
 	dialog.EditWell, dialog.Scroll, dialog.Edit = makeEditWell(dialog, -70, 110)
 	dialog.Edit:SetMaxBytes(0)
@@ -1183,15 +1183,10 @@ local function ensureExportDialog()
 		dialog.Summary:SetText(label or "")
 	end
 
-	dialog.ExportTeams = makeBtn("Export Teams", 110, function()
+	dialog.Export = makeBtn("Export", 80, function()
 		showExportText(ns.teamStrings:ExportAll() or "", "Teams export ready — Ctrl+C to copy.")
 	end)
-	dialog.ExportTeams:SetPoint("BOTTOMLEFT", 24, 36)
-
-	dialog.ExportQueue = makeBtn("Export Queue", 110, function()
-		showExportText(ns.teamStrings:ExportQueue() or "", "Queue export ready — Ctrl+C to copy.")
-	end)
-	dialog.ExportQueue:SetPoint("LEFT", dialog.ExportTeams, "RIGHT", 6, 0)
+	dialog.Export:SetPoint("BOTTOMLEFT", 24, 36)
 
 	dialog.Close = makeBtn("Close", 80, function()
 		dialog:Hide()
@@ -1227,7 +1222,7 @@ function ns.rematchMigrate:ShowImportDialog()
 	d.Edit:SetFocus()
 end
 
--- Export window (separate from Import). optionalText preloads Teams or Queue export.
+-- Export window (teams only; no queue export).
 function ns.rematchMigrate:ShowExportDialog(optionalText, summaryLabel)
 	local d = ensureExportDialog()
 	if importDialog and importDialog:IsShown() then
@@ -1237,7 +1232,7 @@ function ns.rematchMigrate:ShowExportDialog(optionalText, summaryLabel)
 		end
 		importDialog:Hide()
 	end
-	d.Title:SetText("Export")
+	d.Title:SetText("Export Teams")
 	if optionalText and optionalText ~= "" then
 		d.ShowExportText(optionalText, summaryLabel or format("Loaded %d characters — Ctrl+C to copy.", #optionalText))
 	else
