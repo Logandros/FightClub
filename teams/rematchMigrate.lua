@@ -863,9 +863,7 @@ local function ensureImportDialog()
 	dialog.Hint:SetPoint("TOPLEFT", 24, -42)
 	dialog.Hint:SetPoint("TOPRIGHT", -24, -42)
 	dialog.Hint:SetJustifyH("LEFT")
-	dialog.Hint:SetText(
-		"Paste a Rematch or Xu-Fu team / queue string (Ctrl+V). Fight Club buffers the paste, then click Import once."
-	)
+	dialog.Hint:SetText("Paste a Xu-Fu, Fight Club, or Rematch Team. Choose a group then click Import.")
 
 	dialog.GroupLabel = dialog:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
 	dialog.GroupLabel:SetPoint("TOPLEFT", 24, -68)
@@ -1214,6 +1212,9 @@ function ns.rematchMigrate:ShowImportDialog()
 		d.Group:SetEnabled(true)
 	end
 	d.Title:SetText("Import Teams")
+	if d.Hint then
+		d.Hint:SetText("Paste a Xu-Fu, Fight Club, or Rematch Team. Choose a group then click Import.")
+	end
 	d.pasteText = ""
 	d.Edit:SetMaxBytes(2500)
 	d.Edit:SetText("")
