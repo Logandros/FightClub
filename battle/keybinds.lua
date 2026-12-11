@@ -209,9 +209,9 @@ function module:ApplyAutobattleBinding()
 		if auto.HotKey then
 			auto.HotKey:SetText(binding or "")
 			-- TOPLEFT clears centered "Auto" and the TOPRIGHT + badge.
-			-- Inset from left inner edge (x=+8); nudge up to sit on the top edge (y=+1).
+			-- Inset from left inner edge (x=+12); slight drop from top (y=-3).
 			auto.HotKey:ClearAllPoints()
-			auto.HotKey:SetPoint("TOPLEFT", auto, "TOPLEFT", 8, 1)
+			auto.HotKey:SetPoint("TOPLEFT", auto, "TOPLEFT", 12, -3)
 			auto.HotKey:SetTextColor(1, 0.69, 0.20, 1)
 		end
 	elseif auto and auto.HotKey then
