@@ -10,6 +10,9 @@ local setupDone = false
 -- CollectionsJournal stock size before Fight Club widens/tallens for three panes.
 local collectionsOrigWidth
 local collectionsOrigHeight
+-- SetWidth/SetHeight on CollectionsJournal is protected in combat; defer until regen.
+local pendingEnsureSize = false
+local pendingRestoreSize = false
 
 function journal:EnsureWideCollections()
 	self:EnsureCollectionsSize()
@@ -26,6 +29,12 @@ function journal:EnsureCollectionsSize()
 	if not collectionsOrigHeight then
 		collectionsOrigHeight = CollectionsJournal:GetHeight() or 0
 	end
+	if InCombatLockdown() or enteringCombat then
+		pendingEnsureSize = true
+		pendingRestoreSize = false
+		return
+	end
+	pendingEnsureSize = false
 	-- LOCKED with FRAME_WIDTH 864 / panes 280: widen CJ so 3×280 fit (±10 overhang).
 	local wantW = (C.FRAME_WIDTH or 864) - 20
 	if (CollectionsJournal:GetWidth() or 0) + 0.5 < wantW then
@@ -48,6 +57,12 @@ function journal:RestoreCollectionsSize()
 	if not CollectionsJournal then
 		return
 	end
+	if InCombatLockdown() or enteringCombat then
+		pendingRestoreSize = true
+		pendingEnsureSize = false
+		return
+	end
+	pendingRestoreSize = false
 	if collectionsOrigWidth and collectionsOrigWidth > 0 then
 		CollectionsJournal:SetWidth(collectionsOrigWidth)
 	end
@@ -276,6 +291,7 @@ function journal:PetJournalOnSetShown(shown)
 end
 
 function journal:PLAYER_REGEN_DISABLED()
+	enteringCombat = true
 	-- Stay embedded through combat. Leaving used to flash Blizzard's journal and
 	-- make the Fight Club checkbox look "off" until REGEN_ENABLED. Summon is
 	-- disabled below; parenting is already set and does not need to change.
@@ -291,6 +307,16 @@ function journal:PLAYER_REGEN_DISABLED()
 end
 
 function journal:PLAYER_REGEN_ENABLED()
+	enteringCombat = false
+	-- Apply deferred CollectionsJournal size once (restore wins over ensure if both were queued).
+	if pendingRestoreSize then
+		pendingRestoreSize = false
+		pendingEnsureSize = false
+		self:RestoreCollectionsSize()
+	elseif pendingEnsureSize then
+		pendingEnsureSize = false
+		self:EnsureCollectionsSize()
+	end
 	if self.petJournalCheck then
 		self.petJournalCheck:Enable()
 	end
