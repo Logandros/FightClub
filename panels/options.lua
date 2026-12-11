@@ -19,19 +19,12 @@ local function interactLabel(value)
 	return "None"
 end
 
--- Dark ink on parchment (Options only). Avoid GameFontHighlight white.
-local INK_R, INK_G, INK_B = 0.18, 0.12, 0.06
-local INK_DIM_R, INK_DIM_G, INK_DIM_B = 0.32, 0.24, 0.14
--- Headers: dark espresso on parchment. Plain GameFontNormal — no OUTLINE
--- (outline + Friz made headers tight/blobbed and unreadable).
-local HEADER_R, HEADER_G, HEADER_B = 0.10, 0.07, 0.04
-
+-- Same recessed InsetFrame well as Teams / Targets (no Options parchment).
 local function styleHeader(fs)
 	if not fs then
 		return
 	end
 	fs:SetFontObject(GameFontNormal)
-	fs:SetTextColor(HEADER_R, HEADER_G, HEADER_B)
 end
 
 local function makeCheckbox(parent, label, checked, onClick)
@@ -41,7 +34,6 @@ local function makeCheckbox(parent, label, checked, onClick)
 	local text = btn:CreateFontString(nil, "ARTWORK", "GameFontNormal")
 	text:SetPoint("LEFT", btn, "RIGHT", 2, 0)
 	text:SetText(label)
-	text:SetTextColor(INK_R, INK_G, INK_B)
 	btn.Label = text
 	btn:SetScript("OnClick", function(self)
 		onClick(self:GetChecked())
@@ -97,26 +89,25 @@ function panel:Setup(frame)
 	self.frame = frame
 	frame.Body:Hide()
 
-	-- Options tab only: parchment fill. Pets / Teams / Targets keep their own wells.
-	if not frame.OptionsParchment then
-		local parchment = frame:CreateTexture(nil, "BACKGROUND", nil, -8)
-		parchment:SetAllPoints(frame)
-		parchment:SetTexture([[Interface\AchievementFrame\UI-Achievement-Parchment-Horizontal]])
-		parchment:SetTexCoord(0.05, 0.95, 0.02, 0.55)
-		parchment:SetVertexColor(1, 1, 1, 1)
-		frame.OptionsParchment = parchment
+	if frame.OptionsParchment then
+		frame.OptionsParchment:Hide()
+		frame.OptionsParchment = nil
 	end
+
+	local well = ns.panelSurface:Create(frame)
+	well:SetPoint("TOPLEFT", 0, 0)
+	well:SetPoint("BOTTOMRIGHT", 0, 0)
+	self.well = well
 
 	local title = frame.Title
 	title:ClearAllPoints()
-	title:SetPoint("TOPLEFT", 16, -16)
+	title:SetPoint("TOPLEFT", well, "TOPLEFT", 16, -16)
 	title:SetText("Options")
 	title:SetFontObject(GameFontNormalLarge)
-	title:SetTextColor(HEADER_R, HEADER_G, HEADER_B)
 
-	local scroll = CreateFrame("ScrollFrame", nil, frame, "UIPanelScrollFrameTemplate")
+	local scroll = CreateFrame("ScrollFrame", nil, well, "UIPanelScrollFrameTemplate")
 	scroll:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -8)
-	scroll:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -28, 8)
+	scroll:SetPoint("BOTTOMRIGHT", well, "BOTTOMRIGHT", -28, 8)
 	self.scroll = scroll
 
 	local child = CreateFrame("Frame", nil, scroll)
@@ -149,7 +140,6 @@ function panel:Setup(frame)
 	help:SetPoint("RIGHT", child, "RIGHT", -8, 0)
 	help:SetJustifyH("LEFT")
 	help:SetWordWrap(true)
-	help:SetTextColor(INK_R, INK_G, INK_B)
 	-- ASCII-only: WoW default fonts render Unicode arrows/dashes as missing boxes.
 	help:SetText("When you hard-target (click) an NPC that has a Fight Club team: do nothing, prompt to load, open Fight Club on Targets, or autoload the preferred team. Mouseover alone does not trigger this.")
 
@@ -167,7 +157,6 @@ function panel:Setup(frame)
 	queueNote:SetPoint("RIGHT", child, "RIGHT", -8, 0)
 	queueNote:SetJustifyH("LEFT")
 	queueNote:SetWordWrap(true)
-	queueNote:SetTextColor(INK_R, INK_G, INK_B)
 	queueNote:SetText("Queue sort and Active Sort are under Pets > Queue (right pane) > Queue menu. Add pets from the Pets list (Queue Pet) or Fill Queue.")
 
 	local battleTitle = child:CreateFontString(nil, "ARTWORK", "GameFontNormal")
@@ -205,7 +194,6 @@ function panel:Setup(frame)
 	battleHelp:SetPoint("RIGHT", child, "RIGHT", -8, 0)
 	battleHelp:SetJustifyH("LEFT")
 	battleHelp:SetWordWrap(true)
-	battleHelp:SetTextColor(INK_DIM_R, INK_DIM_G, INK_DIM_B)
 	battleHelp:SetText("During battles: notes button on the action bar; enemy abilities appear above it (Shift-drag to move).")
 
 	local chromeTitle = child:CreateFontString(nil, "ARTWORK", "GameFontNormal")
@@ -254,7 +242,6 @@ function panel:Setup(frame)
 	chromeHelp:SetPoint("RIGHT", child, "RIGHT", -8, 0)
 	chromeHelp:SetJustifyH("LEFT")
 	chromeHelp:SetWordWrap(true)
-	chromeHelp:SetTextColor(INK_DIM_R, INK_DIM_G, INK_DIM_B)
 	chromeHelp:SetText("Safari reminder only after loading a team from a target when that team can still level. Injured warning only checks pets on the preferred team for that target (not your whole journal), and stays quiet when Revive is unavailable and you have no bandages - e.g. mid-instance runs.")
 	child.bottomAnchor = chromeHelp
 end
