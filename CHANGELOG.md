@@ -1,33 +1,27 @@
-# Fight Club Pets 1.1.0
+# Fight Club Pets 1.1.1
 
-In-game addon: **Fight Club** (`FightClub`, `/fc`).
+In-game addon: **Fight Club** (`FightClub`, `/fc`). CurseForge display name: **Fight Club Pets**.
 
 ## Highlights
 
-Major UI polish pass over the 1.0.0 baseline: Pets three-pane journal, ink-sketch chrome, Current Team loadout plates, Options parchment, and Safari Hat worn feedback.
+Quality-of-life and polish on top of 1.1.0: Import/Export dialogs, Target Interact (including mouseover Autoload), Autoload success sound, combat-safe journal sizing, Auto button hotkey, and Safari worn arrow size.
 
-### Pets journal
-- **Three panes** left-to-right: Pets | Current Team | Queue (no standalone Queue tab)
-- Pane widths locked at **280** each; frame **864×624**
-- Species-row **family-color glow**, round level badges, outlined gold breed overlay
-- Filter flyouts; **Hide Duplicates** (species dedupe) under Battle Pets Only
-- Centered Pets status line with quiet ink cream/gold outline typography
+### Import & Export
+- **Import Teams** dialog: solid opaque ink-sketch chrome (not translucent glass); renamed from Paste Rematch / Xu-Fu; group picker (default Ungrouped)
+- **Save Team As** stacks correctly above other frames; paste well focuses for paste
+- Separate **Import** and **Export** dialogs; Export is **teams-only** (no Export Queue)
 
-### Current Team & Target
-- Blizzard-style team slots: HP current/max + bar, XP under 25, abilities + dropdown, per-slot 3D model
-- Quiet family-color wash on slots; breed letters top-right
-- **Blue leveling arrow** (`levelingstat.blp`) left of breed when pet level is 1–24
-- Target pane: family wash, species silhouette behind the 3D model, click name/model for pet card
-- Pet card flags row shows **expansion name** right-aligned when known
+### Options & Target Interact
+- Options uses the same recessed InsetFrame well as Teams/Targets (parchment removed)
+- Rematch-related Options copy trimmed
+- Target Interact: **Click** and **Mouseover** on one row, mutually exclusive (Click defaults to Prompt; Mouseover defaults to None)
+- Mouseover Autoload / Prompt / Window (Rematch-like); re-prompt after decline when hovering a different trainer then returning
+- **Autoload sound** dropdown (None + Whoosh…Beep pack, alphabetized A–Z); plays only after a successful preferred-team Autoload; selection previews the sound
 
-### Options & Safari Hat
-- Options tab: parchment background, dark ink body text, ASCII help strings
-- Readable Options headers (plain GameFont, no outline blob)
-- Safari Hat chrome: **pulsating wash** when owned but not worn; when worn, pulse stops and a **red brush down-arrow** overlay appears centered (~1.44× icon / ~3× the prior small mark)
-
-### Media cleanup
-- Runtime media trimmed to textures/sounds the addon actually loads
-- Removed unused CurseForge-only icon PNG duplicates from the addon package (`icon.png` / `icon64.png` / `icon128.png`); in-game icon remains `media/icon.tga`
+### Journal & battle UI
+- CollectionsJournal width/height restore deferred in combat (avoids `ADDON_ACTION_BLOCKED` on `SetWidth`)
+- Autobattle button label → **Auto**; hotkey gold, positioned `TOPLEFT (12, -5)` clear of the + and label
+- Safari Hat worn red down-arrow fixed at **30×30**
 
 ### Still included
-- Teams, targets, Rematch import, leveling queue, battle UI, Squirt/Battle Dates, PBS Autobattle hooks
+- Everything from 1.1.0: Pets three-pane journal, teams/targets, Rematch import, leveling queue, battle UI, Squirt/Battle Dates, PBS Autobattle hooks
