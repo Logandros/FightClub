@@ -197,7 +197,6 @@ function panel:Setup(frame)
 	local clickLabel = child:CreateFontString(nil, "ARTWORK", "GameFontNormal")
 	clickLabel:SetPoint("TOPLEFT", help, "BOTTOMLEFT", 0, -14)
 	clickLabel:SetText("Click")
-	clickLabel:SetWidth(80)
 	clickLabel:SetJustifyH("LEFT")
 
 	local button = CreateFrame("Button", nil, child, "UIPanelButtonTemplate")
@@ -209,9 +208,8 @@ function panel:Setup(frame)
 	self.interactButton = button
 
 	local mouseoverLabel = child:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-	mouseoverLabel:SetPoint("TOPLEFT", clickLabel, "BOTTOMLEFT", 0, -12)
+	mouseoverLabel:SetPoint("LEFT", button, "RIGHT", 16, 0)
 	mouseoverLabel:SetText("Mouseover")
-	mouseoverLabel:SetWidth(80)
 	mouseoverLabel:SetJustifyH("LEFT")
 
 	local mouseoverButton = CreateFrame("Button", nil, child, "UIPanelButtonTemplate")
@@ -224,7 +222,7 @@ function panel:Setup(frame)
 	self:NormalizeInteractModes()
 
 	local queueNote = child:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-	queueNote:SetPoint("TOPLEFT", mouseoverLabel, "BOTTOMLEFT", 0, -24)
+	queueNote:SetPoint("TOPLEFT", clickLabel, "BOTTOMLEFT", 0, -24)
 	queueNote:SetPoint("RIGHT", child, "RIGHT", -8, 0)
 	queueNote:SetJustifyH("LEFT")
 	queueNote:SetWordWrap(true)
