@@ -325,8 +325,8 @@ function ns.interact:ApplyMouseoverInteract(npcID)
 		lastMouseoverInteract = npcID
 		return
 	end
+	-- Mouseover-only guard — do not set lastInteract (that blocked click re-prompts).
 	lastMouseoverInteract = npcID
-	lastInteract = npcID
 	local m = mouseoverMode()
 	if m == "prompt" then
 		self:ShowPrompt(npcID)
@@ -340,6 +340,8 @@ function ns.interact:ApplyMouseoverInteract(npcID)
 end
 
 -- Debounced mouseover: wait until hover settles on the same npcID.
+-- UPDATE_MOUSEOVER_UNIT often jumps A→B without a nil gap, so clear the
+-- one-shot guard whenever the hovered npcID changes or cannot be resolved.
 function ns.interact:OnMouseoverUnit()
 	if mouseoverMode() == "none" then
 		return
@@ -355,9 +357,15 @@ function ns.interact:OnMouseoverUnit()
 	end
 	local npcID = ns.targetInfo:GetUnitNpcID("mouseover")
 	if not npcID then
+		-- Battle pets / unresolved units: treat as left the previous trainer.
 		mouseoverToken = mouseoverToken + 1
 		mouseoverPending = nil
+		lastMouseoverInteract = nil
 		return
+	end
+	-- Hovered a different NPC than the last prompt — allow returning to the old one.
+	if lastMouseoverInteract and lastMouseoverInteract ~= npcID then
+		lastMouseoverInteract = nil
 	end
 	mouseoverToken = mouseoverToken + 1
 	local token = mouseoverToken
