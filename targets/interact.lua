@@ -32,6 +32,29 @@ local function mouseoverMode()
 	return value
 end
 
+local function autoloadSoundFile(key)
+	local list = ns.constants.AUTOLOAD_SOUNDS
+	if not list then
+		return nil
+	end
+	key = key or "none"
+	for i = 1, #list do
+		local opt = list[i]
+		if opt.key == key then
+			return opt.file
+		end
+	end
+	return nil
+end
+
+function ns.interact:PlayAutoloadSound(previewKey)
+	local file = autoloadSoundFile(previewKey or ns.settings.autoloadSound or "none")
+	if not file or file == "" then
+		return
+	end
+	PlaySoundFile(file, "Master")
+end
+
 function ns.interact:IsTeamLoadedForTarget(npcID)
 	if not npcID or not ns.settings.currentTeamID then
 		return false
@@ -275,8 +298,8 @@ function ns.interact:OnTargetChanged(npcID)
 		elseif m == "window" then
 			self:ShowWindow(npcID)
 		elseif m == "autoload" then
-			if not InCombatLockdown() then
-				self:LoadPreferred(npcID)
+			if not InCombatLockdown() and self:LoadPreferred(npcID) then
+				self:PlayAutoloadSound()
 			end
 		end
 		return
@@ -333,8 +356,8 @@ function ns.interact:ApplyMouseoverInteract(npcID)
 	elseif m == "window" then
 		self:ShowWindow(npcID)
 	elseif m == "autoload" then
-		if not InCombatLockdown() then
-			self:LoadPreferred(npcID)
+		if not InCombatLockdown() and self:LoadPreferred(npcID) then
+			self:PlayAutoloadSound()
 		end
 	end
 end

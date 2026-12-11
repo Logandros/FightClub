@@ -27,6 +27,7 @@ local defaults = {
 	SpecialSlots = {},
 	interactMode = "prompt", -- none | prompt | window | autoload
 	mouseoverInteractMode = "none", -- none | prompt | window | autoload (hover tamer)
+	autoloadSound = "none", -- none | whoosh | warningBuzz | … (see C.AUTOLOAD_SOUNDS)
 	LevelingQueue = {},
 	queueSortMode = "manual", -- manual | asc | median | desc (level order)
 	queueSortRaresFirst = false,

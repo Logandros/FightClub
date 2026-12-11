@@ -19,6 +19,19 @@ local function interactLabel(value)
 	return "None"
 end
 
+local function autoloadSoundLabel(key)
+	local list = ns.constants.AUTOLOAD_SOUNDS
+	key = key or "none"
+	if list then
+		for i = 1, #list do
+			if list[i].key == key then
+				return list[i].label
+			end
+		end
+	end
+	return "None"
+end
+
 -- Same recessed InsetFrame well as Teams / Targets (no Options parchment).
 local function styleHeader(fs)
 	if not fs then
@@ -77,10 +90,40 @@ function panel:UpdateInteractButtons()
 	if self.mouseoverInteractButton then
 		self.mouseoverInteractButton:SetText(interactLabel(ns.settings.mouseoverInteractMode or "none"))
 	end
+	if self.autoloadSoundButton then
+		self.autoloadSoundButton:SetText(autoloadSoundLabel(ns.settings.autoloadSound or "none"))
+	end
 end
 
 panel.UpdateInteractButton = panel.UpdateInteractButtons
 panel.UpdateMouseoverInteractButton = panel.UpdateInteractButtons
+
+function panel:SetAutoloadSound(key)
+	key = key or "none"
+	ns.settings.autoloadSound = key
+	self:UpdateInteractButtons()
+	if ns.interact and ns.interact.PlayAutoloadSound then
+		ns.interact:PlayAutoloadSound(key)
+	end
+end
+
+function panel:OpenAutoloadSoundMenu(anchor)
+	local menu = { { text = "Autoload sound", isTitle = true } }
+	local current = ns.settings.autoloadSound or "none"
+	local list = ns.constants.AUTOLOAD_SOUNDS or {}
+	for i = 1, #list do
+		local opt = list[i]
+		menu[#menu + 1] = {
+			text = opt.label,
+			checked = current == opt.key,
+			func = function()
+				panel:SetAutoloadSound(opt.key)
+			end,
+		}
+	end
+	menu[#menu + 1] = { text = "Cancel" }
+	ns.menu:Show(menu, anchor)
+end
 
 function panel:OpenInteractMenu(anchor)
 	local menu = { { text = "Click", isTitle = true } }
@@ -221,8 +264,29 @@ function panel:Setup(frame)
 	self.mouseoverInteractButton = mouseoverButton
 	self:NormalizeInteractModes()
 
+	local soundLabel = child:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+	soundLabel:SetPoint("TOPLEFT", clickLabel, "BOTTOMLEFT", 0, -14)
+	soundLabel:SetText("Autoload sound")
+	soundLabel:SetJustifyH("LEFT")
+
+	local soundButton = CreateFrame("Button", nil, child, "UIPanelButtonTemplate")
+	soundButton:SetSize(160, 22)
+	soundButton:SetPoint("LEFT", soundLabel, "RIGHT", 8, 0)
+	soundButton:SetScript("OnClick", function(self)
+		panel:OpenAutoloadSoundMenu(self)
+	end)
+	self.autoloadSoundButton = soundButton
+	self:UpdateInteractButtons()
+
+	local soundHelp = child:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+	soundHelp:SetPoint("TOPLEFT", soundLabel, "BOTTOMLEFT", 0, -6)
+	soundHelp:SetPoint("RIGHT", child, "RIGHT", -8, 0)
+	soundHelp:SetJustifyH("LEFT")
+	soundHelp:SetWordWrap(true)
+	soundHelp:SetText("Plays only after a successful preferred-team Autoload (click or mouseover). Selecting a sound previews it.")
+
 	local battleTitle = child:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-	battleTitle:SetPoint("TOPLEFT", clickLabel, "BOTTOMLEFT", 0, -24)
+	battleTitle:SetPoint("TOPLEFT", soundHelp, "BOTTOMLEFT", 0, -20)
 	battleTitle:SetText("Battle")
 	styleHeader(battleTitle)
 
