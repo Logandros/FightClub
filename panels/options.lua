@@ -221,15 +221,8 @@ function panel:Setup(frame)
 	self.mouseoverInteractButton = mouseoverButton
 	self:NormalizeInteractModes()
 
-	local queueNote = child:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-	queueNote:SetPoint("TOPLEFT", clickLabel, "BOTTOMLEFT", 0, -24)
-	queueNote:SetPoint("RIGHT", child, "RIGHT", -8, 0)
-	queueNote:SetJustifyH("LEFT")
-	queueNote:SetWordWrap(true)
-	queueNote:SetText("Queue sort and Active Sort are under Pets > Queue (right pane) > Queue menu. Add pets from the Pets list (Queue Pet) or Fill Queue.")
-
 	local battleTitle = child:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-	battleTitle:SetPoint("TOPLEFT", queueNote, "BOTTOMLEFT", 0, -24)
+	battleTitle:SetPoint("TOPLEFT", clickLabel, "BOTTOMLEFT", 0, -24)
 	battleTitle:SetText("Battle")
 	styleHeader(battleTitle)
 
