@@ -93,6 +93,15 @@ rawset(settings, "ApplyDefaults", function()
 			FightClubSettings.interactMode = "prompt"
 		end
 	end
+	-- Click vs Mouseover: only one may be active. Prefer Click if both were set.
+	if FightClubSettings.mouseoverInteractMode == nil then
+		FightClubSettings.mouseoverInteractMode = "none"
+	end
+	local click = FightClubSettings.interactMode or "none"
+	local hover = FightClubSettings.mouseoverInteractMode or "none"
+	if click ~= "none" and hover ~= "none" then
+		FightClubSettings.mouseoverInteractMode = "none"
+	end
 	-- Standalone Queue tab removed; queue lives on Pets right pane.
 	if FightClubSettings.currentPanel == "queue" then
 		FightClubSettings.currentPanel = C.DEFAULT_PANEL

@@ -41,20 +41,49 @@ local function makeCheckbox(parent, label, checked, onClick)
 	return btn
 end
 
-function panel:UpdateInteractButton()
+-- Click and Mouseover are mutually exclusive: at most one may be non-none.
+function panel:SetClickInteractMode(value)
+	value = value or "none"
+	ns.settings.interactMode = value
+	if value ~= "none" then
+		ns.settings.mouseoverInteractMode = "none"
+	end
+	self:UpdateInteractButtons()
+end
+
+function panel:SetMouseoverInteractMode(value)
+	value = value or "none"
+	ns.settings.mouseoverInteractMode = value
+	if value ~= "none" then
+		ns.settings.interactMode = "none"
+	end
+	self:UpdateInteractButtons()
+end
+
+function panel:NormalizeInteractModes()
+	local click = ns.settings.interactMode or "none"
+	local hover = ns.settings.mouseoverInteractMode or "none"
+	if click ~= "none" and hover ~= "none" then
+		-- Prefer Click; clear Mouseover.
+		ns.settings.mouseoverInteractMode = "none"
+	end
+	self:UpdateInteractButtons()
+end
+
+function panel:UpdateInteractButtons()
 	if self.interactButton then
 		self.interactButton:SetText(interactLabel(ns.settings.interactMode or "none"))
 	end
-end
-
-function panel:UpdateMouseoverInteractButton()
 	if self.mouseoverInteractButton then
 		self.mouseoverInteractButton:SetText(interactLabel(ns.settings.mouseoverInteractMode or "none"))
 	end
 end
 
+panel.UpdateInteractButton = panel.UpdateInteractButtons
+panel.UpdateMouseoverInteractButton = panel.UpdateInteractButtons
+
 function panel:OpenInteractMenu(anchor)
-	local menu = { { text = "On Target", isTitle = true } }
+	local menu = { { text = "Click", isTitle = true } }
 	local current = ns.settings.interactMode or "none"
 	for i = 1, #INTERACT_OPTIONS do
 		local opt = INTERACT_OPTIONS[i]
@@ -62,8 +91,7 @@ function panel:OpenInteractMenu(anchor)
 			text = opt.label,
 			checked = current == opt.value,
 			func = function()
-				ns.settings.interactMode = opt.value
-				panel:UpdateInteractButton()
+				panel:SetClickInteractMode(opt.value)
 			end,
 		}
 	end
@@ -72,7 +100,7 @@ function panel:OpenInteractMenu(anchor)
 end
 
 function panel:OpenMouseoverInteractMenu(anchor)
-	local menu = { { text = "On Mouseover", isTitle = true } }
+	local menu = { { text = "Mouseover", isTitle = true } }
 	local current = ns.settings.mouseoverInteractMode or "none"
 	for i = 1, #INTERACT_OPTIONS do
 		local opt = INTERACT_OPTIONS[i]
@@ -80,8 +108,7 @@ function panel:OpenMouseoverInteractMenu(anchor)
 			text = opt.label,
 			checked = current == opt.value,
 			func = function()
-				ns.settings.mouseoverInteractMode = opt.value
-				panel:UpdateMouseoverInteractButton()
+				panel:SetMouseoverInteractMode(opt.value)
 			end,
 		}
 	end
@@ -165,40 +192,39 @@ function panel:Setup(frame)
 	help:SetJustifyH("LEFT")
 	help:SetWordWrap(true)
 	-- ASCII-only: WoW default fonts render Unicode arrows/dashes as missing boxes.
-	help:SetText("When you hard-target (click) an NPC with a Fight Club team: None, Prompt, Show Window, or Autoload the preferred team.")
+	help:SetText("When you click or mouse over an NPC with a Fight Club team: Choose what will happen.")
+
+	local clickLabel = child:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+	clickLabel:SetPoint("TOPLEFT", help, "BOTTOMLEFT", 0, -14)
+	clickLabel:SetText("Click")
+	clickLabel:SetWidth(80)
+	clickLabel:SetJustifyH("LEFT")
 
 	local button = CreateFrame("Button", nil, child, "UIPanelButtonTemplate")
 	button:SetSize(140, 22)
-	button:SetPoint("TOPLEFT", help, "BOTTOMLEFT", 0, -10)
+	button:SetPoint("LEFT", clickLabel, "RIGHT", 8, 0)
 	button:SetScript("OnClick", function(self)
 		panel:OpenInteractMenu(self)
 	end)
 	self.interactButton = button
-	self:UpdateInteractButton()
 
 	local mouseoverLabel = child:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-	mouseoverLabel:SetPoint("TOPLEFT", button, "BOTTOMLEFT", 0, -16)
+	mouseoverLabel:SetPoint("TOPLEFT", clickLabel, "BOTTOMLEFT", 0, -12)
 	mouseoverLabel:SetText("Mouseover")
-	styleHeader(mouseoverLabel)
-
-	local mouseoverHelp = child:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-	mouseoverHelp:SetPoint("TOPLEFT", mouseoverLabel, "BOTTOMLEFT", 0, -6)
-	mouseoverHelp:SetPoint("RIGHT", child, "RIGHT", -8, 0)
-	mouseoverHelp:SetJustifyH("LEFT")
-	mouseoverHelp:SetWordWrap(true)
-	mouseoverHelp:SetText("Same modes when you mouse over a tamer NPC (debounced). Default is None.")
+	mouseoverLabel:SetWidth(80)
+	mouseoverLabel:SetJustifyH("LEFT")
 
 	local mouseoverButton = CreateFrame("Button", nil, child, "UIPanelButtonTemplate")
 	mouseoverButton:SetSize(140, 22)
-	mouseoverButton:SetPoint("TOPLEFT", mouseoverHelp, "BOTTOMLEFT", 0, -10)
+	mouseoverButton:SetPoint("LEFT", mouseoverLabel, "RIGHT", 8, 0)
 	mouseoverButton:SetScript("OnClick", function(self)
 		panel:OpenMouseoverInteractMenu(self)
 	end)
 	self.mouseoverInteractButton = mouseoverButton
-	self:UpdateMouseoverInteractButton()
+	self:NormalizeInteractModes()
 
 	local queueNote = child:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-	queueNote:SetPoint("TOPLEFT", mouseoverButton, "BOTTOMLEFT", 0, -24)
+	queueNote:SetPoint("TOPLEFT", mouseoverLabel, "BOTTOMLEFT", 0, -24)
 	queueNote:SetPoint("RIGHT", child, "RIGHT", -8, 0)
 	queueNote:SetJustifyH("LEFT")
 	queueNote:SetWordWrap(true)
@@ -296,8 +322,7 @@ function panel:UpdateJournalCheckbox()
 end
 
 function panel:OnShow()
-	self:UpdateInteractButton()
-	self:UpdateMouseoverInteractButton()
+	self:NormalizeInteractModes()
 	if self.showAfter then
 		self.showAfter:SetChecked(ns.settings.showAfterBattle and true or false)
 	end
