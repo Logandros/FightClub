@@ -250,6 +250,23 @@ local function buildSpecies(info, speciesID)
 	info.health, info.maxHealth, info.power, info.speed, info.quality = 0, 0, 0, 0, 0
 end
 
+-- Training/rarity stones (and similar items) enter spell targeting. A click on
+-- a pet must then call SpellTargetBattlePet; the row click would otherwise
+-- select the pet or show its card and leave the stone unused.
+-- Returns true when targeting was active, so the caller skips normal click handling.
+function ns.petInfo:SpellTargetIfTargeting(petKey)
+	if not SpellIsTargeting or not SpellIsTargeting() then
+		return false
+	end
+	if type(petKey) == "string" and C_PetJournal and C_PetJournal.SpellTargetBattlePet then
+		local info = self:Get(petKey)
+		if info and info.valid and info.isOwned and info.petID then
+			C_PetJournal.SpellTargetBattlePet(info.petID)
+		end
+	end
+	return true
+end
+
 function ns.petInfo:Invalidate(petKey)
 	if petKey then
 		cache[petKey] = nil

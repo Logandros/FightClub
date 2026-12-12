@@ -213,6 +213,9 @@ function panel:OnRowClick(petID, mouseButton, anchor)
 	if not petID then
 		return
 	end
+	if mouseButton == "LeftButton" and ns.petInfo:SpellTargetIfTargeting(petID) then
+		return
+	end
 	if mouseButton == "RightButton" then
 		self:OpenPetMenu(petID, anchor)
 		return
