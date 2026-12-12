@@ -8,6 +8,9 @@ local nameCache = {}
 
 ns.targetInfo.currentTarget = nil
 ns.targetInfo.recentTarget = nil
+-- Trainer whose team was loaded by mouseover interact. Mouseover does not
+-- change the hard target, so the Pets pane uses this while nothing is targeted.
+ns.targetInfo.interactTarget = nil
 
 local function isSecretValue(value)
 	return issecretvalue and issecretvalue(value)
@@ -206,6 +209,7 @@ function ns.targetInfo:PLAYER_TARGET_CHANGED()
 	end
 
 	if npcID then
+		self.interactTarget = nil
 		self:SetRecentTarget(npcID)
 		self.currentTarget = npcID
 		-- Cache live name when available.

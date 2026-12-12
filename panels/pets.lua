@@ -333,6 +333,12 @@ local function setTeamSlotHealth(slot, info)
 	slot.HealthBar:Show()
 	slot.HealthBar.Fill:SetShown(ratio > 0)
 	layoutBarFill(slot.HealthBar, ratio)
+	-- Width can still be 0 on the load frame; paint again once layout settles.
+	C_Timer.After(0, function()
+		if slot.HealthBar and slot.HealthBar:IsShown() and slot.HealthBar._ratio then
+			layoutBarFill(slot.HealthBar, slot.HealthBar._ratio)
+		end
+	end)
 end
 
 local function setTeamSlotXP(slot, info)
@@ -782,7 +788,15 @@ end
 -- trainer after the player targets a normal (non-battle) NPC.
 local function getCurrentNpcID()
 	if UnitExists("target") and ns.targetInfo and ns.targetInfo.GetUnitNpcID then
-		return ns.targetInfo:GetUnitNpcID("target")
+		local targeted = ns.targetInfo:GetUnitNpcID("target")
+		if targeted then
+			return targeted
+		end
+	end
+	-- Mouseover autoload does not change the hard target. Prefer that trainer
+	-- while nothing is targeted, instead of the previous recent trainer.
+	if ns.targetInfo and ns.targetInfo.interactTarget and not UnitExists("target") then
+		return ns.targetInfo.interactTarget
 	end
 	if ns.targetInfo and ns.targetInfo.currentTarget then
 		return ns.targetInfo.currentTarget
@@ -1211,6 +1225,8 @@ function panel:UpdateTeamPane()
 				slot.AbilityRow:Hide()
 			end
 		elseif petID then
+			-- Health can change without a cache drop; read current journal stats.
+			ns.petInfo:Invalidate(petID)
 			local info = ns.petInfo:Get(petID)
 			local showedAbilities = false
 			if info and info.valid then
@@ -1662,12 +1678,16 @@ function panel:Setup(frame)
 
 	ns.events:Register(panel, "FIGHTCLUB_ROSTER_UPDATED", function()
 		panel:Refresh()
+		panel:UpdateTeamPane()
 	end)
 	ns.events:Register(panel, "FIGHTCLUB_FILTERS_CHANGED", function()
 		panel:Refresh()
 	end)
 	ns.events:Register(panel, "FIGHTCLUB_TEAM_LOADED", function()
 		panel:UpdateTeamPane()
+		C_Timer.After(0.15, function()
+			panel:UpdateTeamPane()
+		end)
 	end)
 	ns.events:Register(panel, "FIGHTCLUB_TARGET_CHANGED", function()
 		panel:UpdateTargetPane()
