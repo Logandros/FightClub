@@ -1,4 +1,4 @@
-# CurseForge project draft (Fight Club Pets 1.1.1)
+# CurseForge project draft (Fight Club Pets 1.1.2)
 
 Paste these into **Create Project** on CurseForge (WoW → Addons). Upload a zip of the `FightClub` folder (include `FightClub.toc` at the zip root as `FightClub/FightClub.toc`).
 
@@ -19,7 +19,7 @@ In-game name stays **Fight Club**; CurseForge listing name is **Fight Club Pets*
 | **Authors** | Logandros (primary). Credit in description: with help from Cursor. |
 | **Logo** | Upload from `media/icon.tga` (or export a PNG for the project page) |
 | **Game versions** | Retail (match TOC Interface: 12.0.x / current) |
-| **Release type** | Release · **File name** e.g. `FightClub-1.1.1.zip` |
+| **Release type** | Release · **File name** e.g. `FightClub-1.1.2.zip` |
 
 ## Description (Markdown — paste in Markdown mode)
 
@@ -27,10 +27,10 @@ In-game name stays **Fight Club**; CurseForge listing name is **Fight Club Pets*
 **Fight Club Pets** (in-game: **Fight Club**) is a retail pet journal alternative for managing battle pet teams, targets, and leveling — with battle UI polish, Squirt/bonus date tracking, and optional Rematch / Pet Battle Scripts integration.
 
 **Author:** Logandros, with help from Cursor  
-**Version:** 1.1.1  
+**Version:** 1.1.2  
 **Source:** https://github.com/Logandros/FightClub
 
-**UI polish is a main focus right now.** **1.1.1** builds on the ink-sketch Pets three-pane layout with Import/Export polish, Target Interact mouseover Autoload, Autoload success sound, combat-safe journal sizing, Auto button hotkey, and Safari worn arrow at 30×30 — fully usable for teams, targets, queue, import, and battles. Expect more visual refinements; feedback on what feels rough is welcome.
+**UI polish is a main focus right now.** **1.1.2** builds on the ink-sketch Pets three-pane layout with Import/Export polish, Target Interact mouseover Autoload, Autoload success sound, combat-safe journal sizing, Auto button hotkey, and Safari worn arrow at 30×30 — fully usable for teams, targets, queue, import, and battles. Expect more visual refinements; feedback on what feels rough is welcome.
 
 ### Features
 
