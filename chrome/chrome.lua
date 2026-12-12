@@ -666,6 +666,65 @@ function chrome:Update()
 	self:UpdateFindBattleButton()
 end
 
+-- Small notice in front of Pets explaining why a reminder opened the journal.
+function chrome:ShowPetsOpenNotice(safariMissing, teamHurt)
+	if not safariMissing and not teamHurt then
+		return
+	end
+	local parent = ns.ui and ns.ui.frame
+	if not parent then
+		return
+	end
+	local notice = self.petsOpenNotice
+	if not notice then
+		notice = CreateFrame("Frame", "FightClubPetsOpenNotice", parent, "BackdropTemplate")
+		notice:SetSize(250, 108)
+		notice:SetPoint("CENTER", parent, "CENTER", 0, 24)
+		notice:SetFrameStrata("DIALOG")
+		notice:SetFrameLevel((parent:GetFrameLevel() or 1) + 20)
+		notice:SetBackdrop({
+			bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
+			edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
+			tile = true,
+			tileSize = 32,
+			edgeSize = 24,
+			insets = { left = 6, right = 6, top = 6, bottom = 6 },
+		})
+		notice:EnableMouse(true)
+		notice.Text = notice:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+		notice.Text:SetPoint("TOPLEFT", 18, -20)
+		notice.Text:SetPoint("TOPRIGHT", -18, -20)
+		notice.Text:SetJustifyH("CENTER")
+		notice.Text:SetJustifyV("TOP")
+		notice.Okay = CreateFrame("Button", nil, notice, "UIPanelButtonTemplate")
+		notice.Okay:SetSize(80, 22)
+		notice.Okay:SetPoint("BOTTOM", 0, 14)
+		notice.Okay:SetText("Okay")
+		notice.Okay:SetScript("OnClick", function()
+			notice:Hide()
+		end)
+		parent:HookScript("OnHide", function()
+			if notice:IsShown() then
+				notice:Hide()
+			end
+		end)
+		self.petsOpenNotice = notice
+	end
+	local lines = {}
+	if safariMissing then
+		lines[#lines + 1] = "Safari Hat not loaded"
+	end
+	if teamHurt then
+		lines[#lines + 1] = "Team not at full health"
+	end
+	notice.Text:SetText(table.concat(lines, "\n"))
+	notice:SetHeight(#lines > 1 and 126 or 108)
+	notice:ClearAllPoints()
+	notice:SetPoint("CENTER", parent, "CENTER", 0, 24)
+	notice:Show()
+	notice:Raise()
+end
+
 -- Injured and Safari reminders need the team and the Heal / Safari strip.
 -- ui:Show() restores the last tab, which can be Options and hide the team.
 local function showJournalOnPets()
@@ -691,6 +750,7 @@ function chrome:HandleSafariReminder(teamID)
 	-- After a target load that needs the hat, bring Fight Club forward on Pets.
 	if fromTarget and self.safariShine and ns.ui and ns.ui.frame and not ns.ui.frame:IsShown() then
 		showJournalOnPets()
+		self:ShowPetsOpenNotice(true, teamID and self:TeamHasInjuredPets(teamID))
 	end
 	self:Update()
 end
@@ -703,6 +763,7 @@ function chrome:OnBattleClose()
 	if self:AnyPetInjured() then
 		if ns.ui and ns.ui.frame and not ns.ui.frame:IsShown() then
 			showJournalOnPets()
+			self:ShowPetsOpenNotice(false, true)
 		end
 	end
 	self:Update()

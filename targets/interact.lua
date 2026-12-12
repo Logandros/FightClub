@@ -166,6 +166,12 @@ local function openJournalForInjuredLoad(teamID)
 	if ns.ui.SetPanel and ns.constants then
 		ns.ui:SetPanel(ns.constants.PANEL_PETS)
 	end
+	if ns.chrome and ns.chrome.ShowPetsOpenNotice then
+		if ns.chrome.RefreshSafariShine then
+			ns.chrome:RefreshSafariShine(teamID)
+		end
+		ns.chrome:ShowPetsOpenNotice(ns.chrome.safariShine and true or false, true)
+	end
 	-- Paint health fills after the Pets pane has a real width.
 	if ns.panels and ns.panels.pets and ns.panels.pets.UpdateTeamPane then
 		ns.panels.pets:UpdateTeamPane()
