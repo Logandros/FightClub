@@ -620,13 +620,31 @@ function chrome:Update()
 	self:UpdateFindBattleButton()
 end
 
+-- Injured and Safari reminders need the team and the Heal / Safari strip.
+-- ui:Show() restores the last tab, which can be Options and hide the team.
+local function showJournalOnPets()
+	if not ns.ui or not ns.ui.frame then
+		return
+	end
+	ns.ui:Show()
+	if InCombatLockdown and InCombatLockdown() then
+		return
+	end
+	if ns.settings.minimized and ns.ui.SetMinimized then
+		ns.ui:SetMinimized(false)
+	end
+	if ns.ui.SetPanel and ns.constants then
+		ns.ui:SetPanel(ns.constants.PANEL_PETS)
+	end
+end
+
 function chrome:HandleSafariReminder(teamID)
 	local fromTarget = self.loadedFromTarget
 	self.loadedFromTarget = false
 	self:RefreshSafariShine(teamID)
-	-- After a target load that needs the hat, bring Fight Club forward.
+	-- After a target load that needs the hat, bring Fight Club forward on Pets.
 	if fromTarget and self.safariShine and ns.ui and ns.ui.frame and not ns.ui.frame:IsShown() then
-		ns.ui:Show()
+		showJournalOnPets()
 	end
 	self:Update()
 end
@@ -638,7 +656,7 @@ function chrome:OnBattleClose()
 	end
 	if self:AnyPetInjured() then
 		if ns.ui and ns.ui.frame and not ns.ui.frame:IsShown() then
-			ns.ui:Show()
+			showJournalOnPets()
 		end
 	end
 	self:Update()
