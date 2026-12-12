@@ -55,13 +55,27 @@ local function getItemCount(itemID)
 	return publicNumber(count) or 0
 end
 
+-- Ownership is the toy collection, not cached item or spell data.
+-- PlayerHasToy can be false until the toy box finishes loading; callers
+-- recheck on TOYS_UPDATED. A missing, secret, or failed result is not ownership.
+function chrome:PlayerOwnsSafariHat()
+	if not PlayerHasToy then
+		return false
+	end
+	local ok, hasToy = pcall(PlayerHasToy, C.SAFARI_HAT_ITEM_ID)
+	if not ok or isSecretValue(hasToy) then
+		return false
+	end
+	return hasToy == true
+end
+
 local function safariAuraBySpell(spellID)
 	if not spellID or isSecretValue(spellID) then
 		return nil
 	end
 	if C_UnitAuras and C_UnitAuras.GetPlayerAuraBySpellID then
-		local aura = C_UnitAuras.GetPlayerAuraBySpellID(spellID)
-		if aura then
+		local ok, aura = pcall(C_UnitAuras.GetPlayerAuraBySpellID, spellID)
+		if ok and aura then
 			return aura
 		end
 	end
@@ -90,7 +104,10 @@ function chrome:GetSafariBuffName()
 	end
 	local buffName, spellID
 	if C_Item and C_Item.GetItemSpell then
-		buffName, spellID = C_Item.GetItemSpell(itemID)
+		local ok, name, id = pcall(C_Item.GetItemSpell, itemID)
+		if ok then
+			buffName, spellID = name, id
+		end
 	end
 	if isSecretValue(buffName) or isSecretValue(spellID) then
 		buffName, spellID = nil, nil
@@ -105,8 +122,8 @@ function chrome:GetSafariBuffName()
 	-- Last check: the aura can be present even when a spell-id lookup misses.
 	if C_UnitAuras and C_UnitAuras.GetAuraDataByIndex then
 		for i = 1, 80 do
-			local aura = C_UnitAuras.GetAuraDataByIndex("player", i, "HELPFUL")
-			if not aura then
+			local ok, aura = pcall(C_UnitAuras.GetAuraDataByIndex, "player", i, "HELPFUL")
+			if not ok or not aura then
 				break
 			end
 			local auraSpell = aura.spellId
@@ -420,8 +437,8 @@ function chrome:GetSafariHatIcon()
 	end
 	local icon = getItemIcon(itemID)
 	if (not icon or icon == 0) and C_ToyBox and C_ToyBox.GetToyInfo then
-		local _, _, toyIcon = C_ToyBox.GetToyInfo(itemID)
-		if toyIcon and toyIcon ~= 0 then
+		local ok, _, _, toyIcon = pcall(C_ToyBox.GetToyInfo, itemID)
+		if ok and toyIcon and not isSecretValue(toyIcon) and toyIcon ~= 0 then
 			icon = toyIcon
 		end
 	end
@@ -441,8 +458,7 @@ function chrome:RefreshSafariShine(teamID)
 	if not teamID or not self:TeamCanLevel(teamID) then
 		return
 	end
-	local itemID = C.SAFARI_HAT_ITEM_ID
-	if not (PlayerHasToy and PlayerHasToy(itemID)) then
+	if not self:PlayerOwnsSafariHat() then
 		return
 	end
 	if self:GetSafariBuffName() then
@@ -569,8 +585,8 @@ function chrome:UpdateSafariButton()
 	local itemID = C.SAFARI_HAT_ITEM_ID
 	safariBtn.Icon:SetTexture(self:GetSafariHatIcon())
 	safariBtn.Icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-	local hasHat = PlayerHasToy and PlayerHasToy(itemID)
-	local buffName = self:GetSafariBuffName()
+	local hasHat = self:PlayerOwnsSafariHat()
+	local buffName = hasHat and self:GetSafariBuffName() or nil
 	if not InCombatLockdown() then
 		if buffName then
 			safariBtn:SetAttribute("type", "cancelaura")
@@ -711,8 +727,11 @@ function chrome:ShowPetsOpenNotice(safariMissing, teamHurt)
 		self.petsOpenNotice = notice
 	end
 	local lines = {}
-	if safariMissing then
+	if safariMissing and self:PlayerOwnsSafariHat() then
 		lines[#lines + 1] = "Safari Hat not loaded"
+	end
+	if #lines == 0 and not teamHurt then
+		return
 	end
 	if teamHurt then
 		lines[#lines + 1] = "Team not at full health"
@@ -750,7 +769,7 @@ function chrome:HandleSafariReminder(teamID)
 	-- After a target load that needs the hat, bring Fight Club forward on Pets.
 	if fromTarget and self.safariShine and ns.ui and ns.ui.frame and not ns.ui.frame:IsShown() then
 		showJournalOnPets()
-		self:ShowPetsOpenNotice(true, teamID and self:TeamHasInjuredPets(teamID))
+		self:ShowPetsOpenNotice(self:PlayerOwnsSafariHat(), teamID and self:TeamHasInjuredPets(teamID))
 	end
 	self:Update()
 end
@@ -820,7 +839,9 @@ function chrome:Setup(parent)
 	safariBtn:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
 		GameTooltip:SetItemByID(C.SAFARI_HAT_ITEM_ID)
-		if chrome:GetSafariBuffName() then
+		if not chrome:PlayerOwnsSafariHat() then
+			GameTooltip:AddLine("Safari Hat is not in the toy box.", 0.7, 0.7, 0.7, true)
+		elseif chrome:GetSafariBuffName() then
 			GameTooltip:AddLine("Wearing - click to remove.", 1, 0.35, 0.3, true)
 		elseif chrome.safariShine then
 			GameTooltip:AddLine("Reminder: equip Safari Hat for leveling XP.", 1, 0.82, 0, true)
@@ -1050,6 +1071,16 @@ ns.events:Register(chrome, "GET_ITEM_INFO_RECEIVED", function(self, itemID)
 		self:RefreshSafariShine(ns.settings.currentTeamID)
 		self:UpdateSafariButton()
 	end
+end)
+
+ns.events:Register(chrome, "TOYS_UPDATED", function(self)
+	self:RefreshSafariShine(ns.settings.currentTeamID)
+	self:UpdateSafariButton()
+end)
+
+ns.events:Register(chrome, "NEW_TOY_ADDED", function(self)
+	self:RefreshSafariShine(ns.settings.currentTeamID)
+	self:UpdateSafariButton()
 end)
 
 ns.events:Register(chrome, "COMPANION_UPDATE", function(self)

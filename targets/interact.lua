@@ -170,7 +170,8 @@ local function openJournalForInjuredLoad(teamID)
 		if ns.chrome.RefreshSafariShine then
 			ns.chrome:RefreshSafariShine(teamID)
 		end
-		ns.chrome:ShowPetsOpenNotice(ns.chrome.safariShine and true or false, true)
+		local hatMissing = ns.chrome.safariShine and ns.chrome.PlayerOwnsSafariHat and ns.chrome:PlayerOwnsSafariHat()
+		ns.chrome:ShowPetsOpenNotice(hatMissing and true or false, true)
 	end
 	-- Paint health fills after the Pets pane has a real width.
 	if ns.panels and ns.panels.pets and ns.panels.pets.UpdateTeamPane then
@@ -242,8 +243,8 @@ function ns.interact:ShowPrompt(npcID)
 	local showSafari = false
 	local itemID = ns.constants.SAFARI_HAT_ITEM_ID
 	if dialog.Safari and ns.settings.safariHatReminder ~= false and teamID and ns.chrome then
-		local hasHat = PlayerHasToy and PlayerHasToy(itemID)
-		local wearing = ns.chrome.GetSafariBuffName and ns.chrome:GetSafariBuffName()
+		local hasHat = ns.chrome.PlayerOwnsSafariHat and ns.chrome:PlayerOwnsSafariHat()
+		local wearing = hasHat and ns.chrome.GetSafariBuffName and ns.chrome:GetSafariBuffName()
 		if hasHat and not wearing and ns.chrome:TeamCanLevel(teamID) then
 			showSafari = true
 			local icon = ns.chrome.GetSafariHatIcon and ns.chrome:GetSafariHatIcon()
