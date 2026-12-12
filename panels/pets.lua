@@ -259,16 +259,40 @@ local function fillRow(button, petKey, index)
 	ns.panelSurface:ApplyRowBackground(button.Background, selected and "selected" or "normal")
 end
 
+local function barFillWidth(bar)
+	local width = bar.Back and bar.Back:GetWidth() or 0
+	if width <= 0 then
+		width = bar:GetWidth() or 0
+	end
+	if width <= 0 and bar.GetParent then
+		local parent = bar:GetParent()
+		width = parent and parent:GetWidth() or 0
+	end
+	return width
+end
+
 local function layoutBarFill(bar, ratio)
 	if not bar or not bar.Fill or not bar.Back then
 		return
 	end
-	local width = bar.Back:GetWidth() or 0
+	local width = barFillWidth(bar)
 	if width <= 0 then
+		-- Hidden or not laid out yet: keep the ratio and paint when a width exists.
+		bar._fillTries = (bar._fillTries or 0) + 1
+		if bar._fillTries <= 8 then
+			C_Timer.After(0.05, function()
+				if bar._ratio then
+					layoutBarFill(bar, bar._ratio)
+				end
+			end)
+		end
 		return
 	end
-	ratio = math.max(0, math.min(1, ratio or 0))
+	bar._fillTries = 0
+	ratio = math.max(0, math.min(1, ratio or bar._ratio or 0))
+	bar.Fill:SetHeight(bar:GetHeight() or 8)
 	bar.Fill:SetWidth(math.max(ratio > 0 and 1 or 0, width * ratio))
+	bar.Fill:SetShown(ratio > 0)
 end
 
 local function createLoadoutBar(parent, r, g, b)
@@ -333,6 +357,12 @@ local function setTeamSlotHealth(slot, info)
 	slot.HealthBar:Show()
 	slot.HealthBar.Fill:SetShown(ratio > 0)
 	layoutBarFill(slot.HealthBar, ratio)
+	-- Width can still be 0 on the load frame; paint again once layout settles.
+	C_Timer.After(0, function()
+		if slot.HealthBar and slot.HealthBar:IsShown() and slot.HealthBar._ratio then
+			layoutBarFill(slot.HealthBar, slot.HealthBar._ratio)
+		end
+	end)
 end
 
 local function setTeamSlotXP(slot, info)
@@ -782,7 +812,15 @@ end
 -- trainer after the player targets a normal (non-battle) NPC.
 local function getCurrentNpcID()
 	if UnitExists("target") and ns.targetInfo and ns.targetInfo.GetUnitNpcID then
-		return ns.targetInfo:GetUnitNpcID("target")
+		local targeted = ns.targetInfo:GetUnitNpcID("target")
+		if targeted then
+			return targeted
+		end
+	end
+	-- Mouseover autoload does not change the hard target. Prefer that trainer
+	-- while nothing is targeted, instead of the previous recent trainer.
+	if ns.targetInfo and ns.targetInfo.interactTarget and not UnitExists("target") then
+		return ns.targetInfo.interactTarget
 	end
 	if ns.targetInfo and ns.targetInfo.currentTarget then
 		return ns.targetInfo.currentTarget
@@ -1211,6 +1249,8 @@ function panel:UpdateTeamPane()
 				slot.AbilityRow:Hide()
 			end
 		elseif petID then
+			-- Health can change without a cache drop; read current journal stats.
+			ns.petInfo:Invalidate(petID)
 			local info = ns.petInfo:Get(petID)
 			local showedAbilities = false
 			if info and info.valid then
@@ -1662,12 +1702,16 @@ function panel:Setup(frame)
 
 	ns.events:Register(panel, "FIGHTCLUB_ROSTER_UPDATED", function()
 		panel:Refresh()
+		panel:UpdateTeamPane()
 	end)
 	ns.events:Register(panel, "FIGHTCLUB_FILTERS_CHANGED", function()
 		panel:Refresh()
 	end)
 	ns.events:Register(panel, "FIGHTCLUB_TEAM_LOADED", function()
 		panel:UpdateTeamPane()
+		C_Timer.After(0.15, function()
+			panel:UpdateTeamPane()
+		end)
 	end)
 	ns.events:Register(panel, "FIGHTCLUB_TARGET_CHANGED", function()
 		panel:UpdateTargetPane()

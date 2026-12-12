@@ -124,6 +124,66 @@ function ns.interact:ShouldWarnInjured(npcID)
 	return true
 end
 
+local pendingInjuredOpen = false
+
+local function loadedPetsInjured(teamID)
+	if not teamID or not ns.chrome then
+		return false
+	end
+	-- Cached health can lag the loadout change; read current stats.
+	if ns.petInfo and ns.petInfo.Invalidate and ns.loadouts then
+		for slot = 1, 3 do
+			local ok, petID = pcall(C_PetJournal.GetPetLoadOutInfo, slot)
+			if ok and type(petID) == "string" then
+				ns.petInfo:Invalidate(petID)
+			end
+		end
+	end
+	if ns.chrome.TeamHasInjuredPets then
+		return ns.chrome:TeamHasInjuredPets(teamID)
+	end
+	return false
+end
+
+local function openJournalForInjuredLoad(teamID)
+	if not pendingInjuredOpen then
+		return
+	end
+	pendingInjuredOpen = false
+	if not loadedPetsInjured(teamID) then
+		return
+	end
+	if not ns.ui or not ns.ui.frame or ns.ui.frame:IsShown() then
+		return
+	end
+	ns.ui:Show()
+	if InCombatLockdown and InCombatLockdown() then
+		return
+	end
+	if ns.settings.minimized and ns.ui.SetMinimized then
+		ns.ui:SetMinimized(false)
+	end
+	if ns.ui.SetPanel and ns.constants then
+		ns.ui:SetPanel(ns.constants.PANEL_PETS)
+	end
+	if ns.chrome and ns.chrome.ShowPetsOpenNotice then
+		if ns.chrome.RefreshSafariShine then
+			ns.chrome:RefreshSafariShine(teamID)
+		end
+		local hatMissing = ns.chrome.safariShine and ns.chrome.PlayerOwnsSafariHat and ns.chrome:PlayerOwnsSafariHat()
+		ns.chrome:ShowPetsOpenNotice(hatMissing and true or false, true)
+	end
+	-- Paint health fills after the Pets pane has a real width.
+	if ns.panels and ns.panels.pets and ns.panels.pets.UpdateTeamPane then
+		ns.panels.pets:UpdateTeamPane()
+		C_Timer.After(0.05, function()
+			if ns.panels.pets and ns.panels.pets.UpdateTeamPane then
+				ns.panels.pets:UpdateTeamPane()
+			end
+		end)
+	end
+end
+
 function ns.interact:LoadPreferred(npcID)
 	local teamID = ns.savedTargets:GetPreferredTeamID(npcID)
 	if teamID then
@@ -183,8 +243,8 @@ function ns.interact:ShowPrompt(npcID)
 	local showSafari = false
 	local itemID = ns.constants.SAFARI_HAT_ITEM_ID
 	if dialog.Safari and ns.settings.safariHatReminder ~= false and teamID and ns.chrome then
-		local hasHat = PlayerHasToy and PlayerHasToy(itemID)
-		local wearing = ns.chrome.GetSafariBuffName and ns.chrome:GetSafariBuffName()
+		local hasHat = ns.chrome.PlayerOwnsSafariHat and ns.chrome:PlayerOwnsSafariHat()
+		local wearing = hasHat and ns.chrome.GetSafariBuffName and ns.chrome:GetSafariBuffName()
 		if hasHat and not wearing and ns.chrome:TeamCanLevel(teamID) then
 			showSafari = true
 			local icon = ns.chrome.GetSafariHatIcon and ns.chrome:GetSafariHatIcon()
@@ -298,8 +358,17 @@ function ns.interact:OnTargetChanged(npcID)
 		elseif m == "window" then
 			self:ShowWindow(npcID)
 		elseif m == "autoload" then
-			if not InCombatLockdown() and self:LoadPreferred(npcID) then
-				self:PlayAutoloadSound()
+			if not InCombatLockdown() then
+				pendingInjuredOpen = true
+				local teamID = self:LoadPreferred(npcID)
+				if teamID then
+					self:PlayAutoloadSound()
+					if not (ns.loadTeam and ns.loadTeam.IsLoading and ns.loadTeam:IsLoading()) then
+						openJournalForInjuredLoad(teamID)
+					end
+				else
+					pendingInjuredOpen = false
+				end
 			end
 		end
 		return
@@ -356,8 +425,26 @@ function ns.interact:ApplyMouseoverInteract(npcID)
 	elseif m == "window" then
 		self:ShowWindow(npcID)
 	elseif m == "autoload" then
-		if not InCombatLockdown() and self:LoadPreferred(npcID) then
-			self:PlayAutoloadSound()
+		if not InCombatLockdown() then
+			pendingInjuredOpen = true
+			local teamID = self:LoadPreferred(npcID)
+			if teamID then
+				if ns.targetInfo then
+					ns.targetInfo.interactTarget = npcID
+					if ns.targetInfo.SetRecentTarget then
+						ns.targetInfo:SetRecentTarget(npcID)
+					end
+				end
+				self:PlayAutoloadSound()
+				if ns.panels and ns.panels.pets and ns.panels.pets.UpdateTargetPane then
+					ns.panels.pets:UpdateTargetPane()
+				end
+				if not (ns.loadTeam and ns.loadTeam.IsLoading and ns.loadTeam:IsLoading()) then
+					openJournalForInjuredLoad(teamID)
+				end
+			else
+				pendingInjuredOpen = false
+			end
 		end
 	end
 end
@@ -779,6 +866,13 @@ end)
 
 ns.events:Register(ns.interact, "FIGHTCLUB_TARGET_CHANGED", function(self, npcID)
 	self:OnTargetChanged(npcID)
+end)
+
+ns.events:Register(ns.interact, "FIGHTCLUB_TEAM_LOADED", function(self, teamID)
+	openJournalForInjuredLoad(teamID)
+	if ns.panels and ns.panels.pets and ns.panels.pets.UpdateTeamPane then
+		ns.panels.pets:UpdateTeamPane()
+	end
 end)
 
 ns.events:Register(ns.interact, "UPDATE_MOUSEOVER_UNIT", function(self)
