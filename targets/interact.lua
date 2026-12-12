@@ -166,6 +166,15 @@ local function openJournalForInjuredLoad(teamID)
 	if ns.ui.SetPanel and ns.constants then
 		ns.ui:SetPanel(ns.constants.PANEL_PETS)
 	end
+	-- Paint health fills after the Pets pane has a real width.
+	if ns.panels and ns.panels.pets and ns.panels.pets.UpdateTeamPane then
+		ns.panels.pets:UpdateTeamPane()
+		C_Timer.After(0.05, function()
+			if ns.panels.pets and ns.panels.pets.UpdateTeamPane then
+				ns.panels.pets:UpdateTeamPane()
+			end
+		end)
+	end
 end
 
 function ns.interact:LoadPreferred(npcID)

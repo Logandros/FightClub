@@ -259,16 +259,40 @@ local function fillRow(button, petKey, index)
 	ns.panelSurface:ApplyRowBackground(button.Background, selected and "selected" or "normal")
 end
 
+local function barFillWidth(bar)
+	local width = bar.Back and bar.Back:GetWidth() or 0
+	if width <= 0 then
+		width = bar:GetWidth() or 0
+	end
+	if width <= 0 and bar.GetParent then
+		local parent = bar:GetParent()
+		width = parent and parent:GetWidth() or 0
+	end
+	return width
+end
+
 local function layoutBarFill(bar, ratio)
 	if not bar or not bar.Fill or not bar.Back then
 		return
 	end
-	local width = bar.Back:GetWidth() or 0
+	local width = barFillWidth(bar)
 	if width <= 0 then
+		-- Hidden or not laid out yet: keep the ratio and paint when a width exists.
+		bar._fillTries = (bar._fillTries or 0) + 1
+		if bar._fillTries <= 8 then
+			C_Timer.After(0.05, function()
+				if bar._ratio then
+					layoutBarFill(bar, bar._ratio)
+				end
+			end)
+		end
 		return
 	end
-	ratio = math.max(0, math.min(1, ratio or 0))
+	bar._fillTries = 0
+	ratio = math.max(0, math.min(1, ratio or bar._ratio or 0))
+	bar.Fill:SetHeight(bar:GetHeight() or 8)
 	bar.Fill:SetWidth(math.max(ratio > 0 and 1 or 0, width * ratio))
+	bar.Fill:SetShown(ratio > 0)
 end
 
 local function createLoadoutBar(parent, r, g, b)
