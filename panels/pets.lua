@@ -153,6 +153,9 @@ local function createRow(parent)
 	ns.ink:EnsureSpeciesGlow(button)
 
 	button:SetScript("OnClick", function(self, mouseButton)
+		if mouseButton == "LeftButton" and ns.petInfo:SpellTargetIfTargeting(self.petKey) then
+			return
+		end
 		local cursorPet = getPetOnCursor()
 		if mouseButton == "LeftButton" and cursorPet then
 			-- Dropping on a list row does nothing; clear only if Shift not held.
@@ -605,6 +608,9 @@ local function createTeamSlot(parent, slotIndex)
 
 	slot:SetScript("OnClick", function(self, mouseButton)
 		if mouseButton == "RightButton" then
+			return
+		end
+		if mouseButton == "LeftButton" and self.petID and ns.petInfo:SpellTargetIfTargeting(self.petID) then
 			return
 		end
 		if getPetOnCursor() then
