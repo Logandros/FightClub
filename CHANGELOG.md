@@ -1,4 +1,4 @@
-﻿# Fight Club Pets 1.1.2
+# Fight Club Pets 1.1.2
 
 In-game addon: **Fight Club** (`FightClub`, `/fc`). CurseForge display name: **Fight Club Pets**.
 
