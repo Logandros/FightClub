@@ -55,18 +55,64 @@ local function getItemCount(itemID)
 	return publicNumber(count) or 0
 end
 
+local function safariAuraBySpell(spellID)
+	if not spellID or isSecretValue(spellID) then
+		return nil
+	end
+	if C_UnitAuras and C_UnitAuras.GetPlayerAuraBySpellID then
+		local aura = C_UnitAuras.GetPlayerAuraBySpellID(spellID)
+		if aura then
+			return aura
+		end
+	end
+	return nil
+end
+
+local function safariAuraName(aura, fallback)
+	if type(aura) == "table" and aura.name and not isSecretValue(aura.name) then
+		return aura.name
+	end
+	return fallback
+end
+
+-- Worn state must not depend on toy item data. GetItemSpell returns nil until
+-- the Safari Hat record is cached, which made a worn hat look unequipped.
 function chrome:GetSafariBuffName()
+	local knownID = C.SAFARI_HAT_SPELL_ID or 158486
+	local knownAura = safariAuraBySpell(knownID)
+	if knownAura then
+		return safariAuraName(knownAura, "Safari Hat"), knownID
+	end
+
 	local itemID = C.SAFARI_HAT_ITEM_ID
+	if C_Item and C_Item.RequestLoadItemDataByID then
+		pcall(C_Item.RequestLoadItemDataByID, itemID)
+	end
 	local buffName, spellID
 	if C_Item and C_Item.GetItemSpell then
 		buffName, spellID = C_Item.GetItemSpell(itemID)
 	end
 	if isSecretValue(buffName) or isSecretValue(spellID) then
-		return nil
+		buffName, spellID = nil, nil
 	end
-	if buffName and spellID and C_UnitAuras and C_UnitAuras.GetPlayerAuraBySpellID then
-		if C_UnitAuras.GetPlayerAuraBySpellID(spellID) then
-			return buffName, spellID
+	if spellID and spellID ~= knownID then
+		local aura = safariAuraBySpell(spellID)
+		if aura then
+			return safariAuraName(aura, buffName or "Safari Hat"), spellID
+		end
+	end
+
+	-- Last check: the aura can be present even when a spell-id lookup misses.
+	if C_UnitAuras and C_UnitAuras.GetAuraDataByIndex then
+		for i = 1, 80 do
+			local aura = C_UnitAuras.GetAuraDataByIndex("player", i, "HELPFUL")
+			if not aura then
+				break
+			end
+			local auraSpell = aura.spellId
+			if auraSpell and not isSecretValue(auraSpell) and (auraSpell == knownID or (spellID and auraSpell == spellID)) then
+				return safariAuraName(aura, buffName or "Safari Hat"), auraSpell
+			end
 		end
 	end
 	return nil
@@ -933,6 +979,14 @@ end)
 
 ns.events:Register(chrome, "UNIT_AURA", function(self, unit)
 	if unit == "player" then
+		self:RefreshSafariShine(ns.settings.currentTeamID)
+		self:UpdateSafariButton()
+	end
+end)
+
+ns.events:Register(chrome, "GET_ITEM_INFO_RECEIVED", function(self, itemID)
+	if itemID == C.SAFARI_HAT_ITEM_ID then
+		self:RefreshSafariShine(ns.settings.currentTeamID)
 		self:UpdateSafariButton()
 	end
 end)
