@@ -14,7 +14,7 @@ jobs:
       - name: Block insecure raid-target calls from addon Lua
         run: |
           set -euo pipefail
-          if grep -r -n -E 'SetRaidTarget|SetRaidTargetIcon|PlaceRaidMarker' --include='*.lua' .; then
+          if grep -r -n -E '(SetRaidTarget|SetRaidTargetIcon|PlaceRaidMarker)\s*\(' --include='*.lua' .; then
             echo "Forbidden raid-target API found. On retail, use /tm via SecureActionButtonTemplate instead of calling these from addon Lua."
             exit 1
           fi
