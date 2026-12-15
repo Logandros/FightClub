@@ -1,0 +1,122 @@
+local _, ns = ...
+local C = ns.constants
+
+-- Account-wide tables owned by this addon. Rematch savedvars are never written.
+FightClubSettings = {}
+FightClubSavedTeams = {}
+FightClubSavedGroups = {}
+FightClubSavedTargets = {}
+
+local defaults = {
+	currentPanel = C.DEFAULT_PANEL,
+	framePoint = "CENTER",
+	frameRelativePoint = "CENTER",
+	frameX = 0,
+	frameY = 0,
+	frameScale = C.DEFAULT_SCALE,
+	minimized = false,
+	useJournalReplacement = false,
+	showMinimapButton = true,
+	cardSpeed = 0.2,
+	tooltipSpeed = 0.2,
+	confirmDeletes = true,
+	autobattleKey = "A",
+	PetNotes = {},
+	GroupOrder = { "group:favorites", "group:none" },
+	currentTeamID = nil,
+	SpecialSlots = {},
+	interactMode = "prompt", -- none | prompt | window | autoload
+	mouseoverInteractMode = "none", -- none | prompt | window | autoload (hover tamer)
+	autoloadSound = "none", -- none | whoosh | warningBuzz | … (see C.AUTOLOAD_SOUNDS)
+	LevelingQueue = {},
+	queueSortMode = "manual", -- manual | asc | median | desc (level order)
+	queueSortRaresFirst = false,
+	queueActiveSort = false,
+	hideLevelingToast = false,
+	lastToastedPetID = nil,
+	showAfterBattle = false,
+	showAfterPveOnly = true,
+	showEnemyAbilityBar = true,
+	enemyAbilityBarX = nil,
+	enemyAbilityBarY = nil,
+	showChromeStrip = true,
+	showPetModels = true,
+	petDisplayMode = "3d", -- 3d | 2d
+	chromeShowAfterBattleIfInjured = true,
+	safariHatReminder = true,
+	showReminderPopup = true,
+	notifySquirtDay = false,
+	notifySuperSquirtDay = false,
+	notifyPetBattleBonus = false,
+	warnInjuredOnTarget = true,
+	rematchMigrationDone = false,
+	rematchMigrationDontAsk = false,
+	-- Set when Rematch must be enabled + /reload to expose its SavedVariables.
+	rematchImportPendingReload = false,
+	-- If true, disable Rematch again after a successful pending import.
+	rematchImportDisableAfter = false,
+	-- Pending import after reload should only pull the leveling queue.
+	rematchImportQueueOnly = false,
+	importConflictOverwrite = false,
+}
+
+local function copyDefaults(target, source)
+	for key, value in pairs(source) do
+		if target[key] == nil then
+			if type(value) == "table" then
+				target[key] = CopyTable(value)
+			else
+				target[key] = value
+			end
+		elseif type(value) == "table" and type(target[key]) == "table" then
+			copyDefaults(target[key], value)
+		end
+	end
+end
+
+-- Proxy always reads/writes the live global so PLAYER_LOGIN sees loaded SavedVariables.
+local settings = {}
+ns.settings = setmetatable(settings, {
+	__index = function(_, key)
+		return FightClubSettings[key]
+	end,
+	__newindex = function(_, key, value)
+		FightClubSettings[key] = value
+	end,
+})
+
+-- Methods must use rawset so they are not written into SavedVariables.
+rawset(settings, "ApplyDefaults", function()
+	copyDefaults(FightClubSettings, defaults)
+	-- Older builds defaulted Target Interact to "none", which silently skips load prompts
+	-- inside dungeons. Promote once to Rematch-like "prompt" unless the player already
+	-- chose window/autoload.
+	if FightClubSettings.interactModePromoted == nil then
+		FightClubSettings.interactModePromoted = true
+		if FightClubSettings.interactMode == nil or FightClubSettings.interactMode == "none" then
+			FightClubSettings.interactMode = "prompt"
+		end
+	end
+	-- Click vs Mouseover: only one may be active. Prefer Click if both were set.
+	if FightClubSettings.mouseoverInteractMode == nil then
+		FightClubSettings.mouseoverInteractMode = "none"
+	end
+	local click = FightClubSettings.interactMode or "none"
+	local hover = FightClubSettings.mouseoverInteractMode or "none"
+	if click ~= "none" and hover ~= "none" then
+		FightClubSettings.mouseoverInteractMode = "none"
+	end
+	-- Standalone Queue tab removed; queue lives on Pets right pane.
+	if FightClubSettings.currentPanel == "queue" then
+		FightClubSettings.currentPanel = C.DEFAULT_PANEL
+	end
+	-- Keep the older boolean in sync. Missing or true stays 3D; false becomes 2D portraits.
+	if FightClubSettings.petDisplayMode ~= "2d" and FightClubSettings.petDisplayMode ~= "3d" then
+		FightClubSettings.petDisplayMode = (FightClubSettings.showPetModels == false) and "2d" or "3d"
+	end
+	FightClubSettings.showPetModels = FightClubSettings.petDisplayMode ~= "2d"
+end)
+
+rawset(settings, "GetDefaults", function()
+	return defaults
+end)

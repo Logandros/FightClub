@@ -1,0 +1,13 @@
+.cursor/
+*.bak
+*.tmp
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+*.zip
+FightClub-*.zip
+
+# Type-icon pipeline intermediates (runtime uses media/types/*.tga).
+media/types/*.png
+
