@@ -1,5 +1,6 @@
 Fight Club Pets 1.1.4
 
+- Fix retail raid marker on target: stop re-running target resolution on every mouseover while a unit is targeted (was tainting Blizzard's SetRaidTarget menu).
 - Retail secure execution: addon Lua must not call `SetRaidTarget` from Target Interact or other automated paths (use player-initiated `/tm` via secure buttons if marking is needed).
 - CI check blocks `SetRaidTarget` / related raid-marker APIs from shipping Lua.
 

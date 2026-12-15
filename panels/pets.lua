@@ -919,6 +919,13 @@ local function isPublicString(value)
 	return type(value) == "string" and value ~= ""
 end
 
+local function isPublicNumber(value)
+	if issecretvalue and issecretvalue(value) then
+		return false
+	end
+	return type(value) == "number"
+end
+
 local function resolveTargetPetKey(speciesID, npcID)
 	local function keyForSpecies(sid)
 		if not sid or sid <= 0 then
@@ -955,9 +962,9 @@ function panel:UpdateTargetPane()
 	local npcID = getCurrentNpcID()
 	local speciesID
 	if UnitExists("target") and UnitBattlePetSpeciesID then
-		speciesID = UnitBattlePetSpeciesID("target")
-		if type(speciesID) ~= "number" or speciesID <= 0 then
-			speciesID = nil
+		local rawSpecies = UnitBattlePetSpeciesID("target")
+		if isPublicNumber(rawSpecies) and rawSpecies > 0 then
+			speciesID = rawSpecies
 		end
 	end
 
