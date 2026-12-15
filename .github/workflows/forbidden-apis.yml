@@ -1,0 +1,21 @@
+name: Forbidden APIs
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+jobs:
+  raid-target-apis:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Block insecure raid-target calls from addon Lua
+        run: |
+          set -euo pipefail
+          if grep -r -n -E '(SetRaidTarget|SetRaidTargetIcon|PlaceRaidMarker)\s*\(' --include='*.lua' .; then
+            echo "Forbidden raid-target API found. On retail, use /tm via SecureActionButtonTemplate instead of calling these from addon Lua."
+            exit 1
+          fi
+          echo "OK: no forbidden raid-target APIs in Lua."

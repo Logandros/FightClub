@@ -231,9 +231,15 @@ ns.events:Register(ns.targetInfo, "PLAYER_TARGET_CHANGED", function(self)
 	self:PLAYER_TARGET_CHANGED()
 end)
 
--- Restricted instances sometimes reveal public identity a beat after target change.
+-- Mouseover must not re-run target resolution while something is hard-targeted.
+-- Every UPDATE_MOUSEOVER_UNIT (including hovering the TargetFrame raid-marker menu)
+-- used to dispatch FIGHTCLUB_TARGET_CHANGED and taint Blizzard's SetRaidTarget path.
+-- Retry for secret/delayed ids on target uses PLAYER_TARGET_CHANGED and scenario events.
 ns.events:Register(ns.targetInfo, "UPDATE_MOUSEOVER_UNIT", function(self)
-	if UnitExists("target") or UnitExists("npc") or UnitExists("softinteract") then
+	if UnitExists("target") then
+		return
+	end
+	if UnitExists("npc") or UnitExists("softinteract") or UnitExists("mouseover") then
 		self:PLAYER_TARGET_CHANGED()
 	end
 end)

@@ -443,6 +443,9 @@ function ns.interact:OnMouseoverUnit()
 	if mouseoverMode() == "none" then
 		return
 	end
+	if UnitExists("target") then
+		return
+	end
 	if not UnitExists("mouseover") then
 		mouseoverToken = mouseoverToken + 1
 		mouseoverPending = nil

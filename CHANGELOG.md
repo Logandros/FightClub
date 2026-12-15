@@ -1,3 +1,9 @@
+Fight Club Pets 1.1.4
+
+- Fix retail raid marker on target: stop re-running target resolution on every mouseover while a unit is targeted (was tainting Blizzard's SetRaidTarget menu).
+- Retail secure execution: addon Lua must not call `SetRaidTarget` from Target Interact or other automated paths (use player-initiated `/tm` via secure buttons if marking is needed).
+- CI check blocks `SetRaidTarget` / related raid-marker APIs from shipping Lua.
+
 Fight Club Pets 1.1.3
 
 Injury and Safari Hat reminders now appear on a standalone popup with heal, bandage, and hat actions, and the journal stays closed unless it was already open. The earlier Pets-tab reminder change is included as well, and the later popup is the behavior those reminders use. Mouseover autoload shows the trainer under the cursor while nothing is targeted, and Current Team health bars refresh from the journal and paint their fills after that load. Safari Hat reminders stay quiet when the toy is not owned, and a worn hat is recognized without waiting for toy item data.
