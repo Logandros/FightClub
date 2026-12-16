@@ -1,6 +1,7 @@
 Fight Club Pets (unreleased)
 
-- Pet swap UI: hide Blizzard 3D pet previews on selection cards so large models do not show through Fight Club card backgrounds.
+- Options adds **Use 3D models for Switch Pet** under **Use 3D models**, off by default and independent of journal/target 3D.
+- With Switch Pet 3D enabled, pet swap selection cards show a clipped Blizzard 3D preview in the card header (about 48px) with the ground shadow hidden; with it off, cards stay portrait-only (no 3D bleed through Fight Club backgrounds).
 
 Fight Club Pets 1.1.4
 

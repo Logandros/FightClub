@@ -53,6 +53,47 @@ local function hideRegion(region)
 	end
 end
 
+local function swapModelsEnabled()
+	if not ns.settings then
+		return false
+	end
+	return ns.settings.showSwapPetModels == true
+end
+
+local function hideSwapModelShadow(petButton, scene)
+	if scene and scene.Shadow then
+		hideRegion(scene.Shadow)
+	end
+	if petButton and petButton.Shadow then
+		hideRegion(petButton.Shadow)
+	end
+end
+
+local function applySwapModelScene(petButton, use3d)
+	local scene = petButton and petButton.PetModelScene
+	if not scene then
+		return false
+	end
+	if use3d then
+		if petButton.SetClipsChildren then
+			petButton:SetClipsChildren(true)
+		end
+		hideSwapModelShadow(petButton, scene)
+		scene:ClearAllPoints()
+		scene:SetSize(PORTRAIT, PORTRAIT)
+		scene:SetPoint("TOP", petButton, "TOP", 0, -PAD)
+		scene:Show()
+		if scene.SetAlpha then
+			scene:SetAlpha(1)
+		end
+		return true
+	end
+	if scene.Hide then
+		scene:Hide()
+	end
+	return false
+end
+
 local function ensureAbilityButton(parent, index)
 	parent.FightClubAbilities = parent.FightClubAbilities or {}
 	local button = parent.FightClubAbilities[index]
@@ -223,10 +264,8 @@ local function styleSelectionPet(petButton, petIndex)
 		hideRegion(petButton:GetCheckedTexture())
 	end
 
-	-- Portrait-only cards: Blizzard's 3D preview bleeds through translucent backgrounds.
-	if petButton.PetModelScene and petButton.PetModelScene.Hide then
-		petButton.PetModelScene:Hide()
-	end
+	local useSwap3d = swapModelsEnabled()
+	local portraitAnchor
 
 	if not petButton.FightClubCardBG then
 		local bg = petButton:CreateTexture(nil, "BACKGROUND", nil, -7)
@@ -254,6 +293,8 @@ local function styleSelectionPet(petButton, petIndex)
 	local levelUnderlay = petButton.LevelUnderlay
 	local deadOverlay = petButton.DeadOverlay
 
+	local showing3d = useSwap3d and applySwapModelScene(petButton, true)
+
 	if icon then
 		icon:SetParent(petButton)
 		icon:ClearAllPoints()
@@ -261,9 +302,16 @@ local function styleSelectionPet(petButton, petIndex)
 		icon:SetPoint("TOP", petButton, "TOP", 0, -PAD)
 		icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
 		icon:SetDrawLayer("ARTWORK", 1)
-		icon:Show()
-		icon:SetAlpha(1)
+		if showing3d then
+			icon:Hide()
+		else
+			applySwapModelScene(petButton, false)
+			icon:Show()
+			icon:SetAlpha(1)
+		end
 	end
+
+	portraitAnchor = (showing3d and petButton.PetModelScene) or icon or petButton
 
 	if icon and ns.ink and ns.ink.RestyleBattleLevelBadge then
 		ns.ink:RestyleBattleLevelBadge(petButton, icon)
@@ -286,14 +334,14 @@ local function styleSelectionPet(petButton, petIndex)
 	if name then
 		name:SetParent(petButton)
 		name:ClearAllPoints()
-		name:SetPoint("TOP", icon, "BOTTOM", 0, -3)
+		name:SetPoint("TOP", portraitAnchor, "BOTTOM", 0, -3)
 		name:SetWidth(CARD_WIDTH - PAD * 2)
 		name:SetJustifyH("CENTER")
 		name:SetTextColor(1, 0.82, 0)
 		name:Show()
 	end
 
-	local healthAnchor = name or icon
+	local healthAnchor = name or portraitAnchor
 	local barLeft = PAD + 4
 	local barRight = PAD + 4
 	if healthBG then
@@ -334,7 +382,9 @@ local function styleSelectionPet(petButton, petIndex)
 	if deadOverlay then
 		deadOverlay:SetParent(petButton)
 		deadOverlay:ClearAllPoints()
-		if icon then
+		if portraitAnchor and portraitAnchor ~= petButton then
+			deadOverlay:SetAllPoints(portraitAnchor)
+		elseif icon then
 			deadOverlay:SetAllPoints(icon)
 		end
 		deadOverlay:SetDrawLayer("OVERLAY", 4)

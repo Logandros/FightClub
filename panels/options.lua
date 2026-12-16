@@ -371,7 +371,23 @@ function panel:Setup(frame)
 	end)
 	petModels:SetPoint("TOPLEFT", injuredWarn, "BOTTOMLEFT", 0, -2)
 	self.petModels = petModels
-	child.bottomAnchor = petModels
+
+	local swapModelsOn = ns.settings.showSwapPetModels == true
+	local swapPetModels = makeCheckbox(child, "Use 3D models for Switch Pet", swapModelsOn, function(checked)
+		ns.settings.showSwapPetModels = checked and true or false
+		if ns.petSwitcher then
+			if C_PetBattles and C_PetBattles.IsInBattle and C_PetBattles.IsInBattle() then
+				if ns.petSwitcher.ScheduleRefresh then
+					ns.petSwitcher:ScheduleRefresh()
+				elseif ns.petSwitcher.RefreshSelection then
+					ns.petSwitcher:RefreshSelection()
+				end
+			end
+		end
+	end)
+	swapPetModels:SetPoint("TOPLEFT", petModels, "BOTTOMLEFT", 16, -2)
+	self.swapPetModels = swapPetModels
+	child.bottomAnchor = swapPetModels
 end
 
 function panel:UpdateJournalCheckbox()
@@ -411,6 +427,9 @@ function panel:OnShow()
 	if self.petModels then
 		local modelsOn = not ns.npcModel or not ns.npcModel.ModelsEnabled or ns.npcModel:ModelsEnabled()
 		self.petModels:SetChecked(modelsOn and true or false)
+	end
+	if self.swapPetModels then
+		self.swapPetModels:SetChecked(ns.settings.showSwapPetModels == true)
 	end
 	C_Timer.After(0, function()
 		panel:LayoutScroll()

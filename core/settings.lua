@@ -42,6 +42,7 @@ local defaults = {
 	showChromeStrip = true,
 	showPetModels = true,
 	petDisplayMode = "3d", -- 3d | 2d
+	showSwapPetModels = false,
 	chromeShowAfterBattleIfInjured = true,
 	safariHatReminder = true,
 	showReminderPopup = true,
