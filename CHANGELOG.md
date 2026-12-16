@@ -1,3 +1,7 @@
+Fight Club Pets (unreleased)
+
+- Pet swap UI: hide Blizzard 3D pet previews on selection cards so large models do not show through Fight Club card backgrounds.
+
 Fight Club Pets 1.1.4
 
 - Fix retail raid marker on target: stop re-running target resolution on every mouseover while a unit is targeted (was tainting Blizzard's SetRaidTarget menu).

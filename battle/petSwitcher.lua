@@ -223,6 +223,11 @@ local function styleSelectionPet(petButton, petIndex)
 		hideRegion(petButton:GetCheckedTexture())
 	end
 
+	-- Portrait-only cards: Blizzard's 3D preview bleeds through translucent backgrounds.
+	if petButton.PetModelScene and petButton.PetModelScene.Hide then
+		petButton.PetModelScene:Hide()
+	end
+
 	if not petButton.FightClubCardBG then
 		local bg = petButton:CreateTexture(nil, "BACKGROUND", nil, -7)
 		bg:SetAllPoints()
