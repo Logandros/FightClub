@@ -54,44 +54,64 @@ local function hideRegion(region)
 end
 
 local function swapModelsEnabled()
-	if not ns.settings then
-		return false
-	end
 	return ns.settings.showSwapPetModels == true
 end
 
-local function hideSwapModelShadow(petButton, scene)
-	if scene and scene.Shadow then
-		hideRegion(scene.Shadow)
+local function hideModelSceneShadow(scene, petButton)
+	if not scene and not petButton then
+		return
 	end
-	if petButton and petButton.Shadow then
-		hideRegion(petButton.Shadow)
+	local shadow = scene and scene.Shadow or petButton and petButton.Shadow
+	if shadow then
+		hideRegion(shadow)
 	end
 end
 
-local function applySwapModelScene(petButton, use3d)
-	local scene = petButton and petButton.PetModelScene
-	if not scene then
-		return false
+local function ensurePortraitClip(petButton)
+	if not petButton.FightClubPortraitClip then
+		local clip = CreateFrame("Frame", nil, petButton)
+		clip:SetClipsChildren(true)
+		petButton.FightClubPortraitClip = clip
 	end
-	if use3d then
-		if petButton.SetClipsChildren then
-			petButton:SetClipsChildren(true)
+	return petButton.FightClubPortraitClip
+end
+
+-- Returns the frame abilities/name should anchor under (clip for 3D, icon for 2D).
+local function applySwapPortrait(petButton, modelsOn)
+	local scene = petButton.PetModelScene
+	local icon = petButton.Icon or petButton.icon
+	local portraitAnchor = icon
+
+	if modelsOn and scene then
+		local clip = ensurePortraitClip(petButton)
+		clip:ClearAllPoints()
+		clip:SetSize(PORTRAIT, PORTRAIT)
+		clip:SetPoint("TOP", petButton, "TOP", 0, -PAD)
+		clip:Show()
+
+		if scene:GetParent() ~= clip then
+			scene:SetParent(clip)
 		end
-		hideSwapModelShadow(petButton, scene)
 		scene:ClearAllPoints()
-		scene:SetSize(PORTRAIT, PORTRAIT)
-		scene:SetPoint("TOP", petButton, "TOP", 0, -PAD)
+		scene:SetAllPoints(clip)
 		scene:Show()
 		if scene.SetAlpha then
 			scene:SetAlpha(1)
 		end
-		return true
-	end
-	if scene.Hide then
+		hideModelSceneShadow(scene, petButton)
+
+		if icon then
+			icon:Hide()
+		end
+		portraitAnchor = clip
+	elseif scene and scene.Hide then
+		if petButton.FightClubPortraitClip then
+			petButton.FightClubPortraitClip:Hide()
+		end
 		scene:Hide()
 	end
-	return false
+
+	return portraitAnchor
 end
 
 local function ensureAbilityButton(parent, index)
@@ -264,8 +284,8 @@ local function styleSelectionPet(petButton, petIndex)
 		hideRegion(petButton:GetCheckedTexture())
 	end
 
-	local useSwap3d = swapModelsEnabled()
-	local portraitAnchor
+	local modelsOn = swapModelsEnabled()
+	local portraitAnchor = applySwapPortrait(petButton, modelsOn)
 
 	if not petButton.FightClubCardBG then
 		local bg = petButton:CreateTexture(nil, "BACKGROUND", nil, -7)
@@ -293,40 +313,33 @@ local function styleSelectionPet(petButton, petIndex)
 	local levelUnderlay = petButton.LevelUnderlay
 	local deadOverlay = petButton.DeadOverlay
 
-	local showing3d = useSwap3d and applySwapModelScene(petButton, true)
-
-	if icon then
+	local showIconPortrait = not (modelsOn and petButton.PetModelScene)
+	if icon and showIconPortrait then
 		icon:SetParent(petButton)
 		icon:ClearAllPoints()
 		icon:SetSize(PORTRAIT, PORTRAIT)
 		icon:SetPoint("TOP", petButton, "TOP", 0, -PAD)
 		icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
 		icon:SetDrawLayer("ARTWORK", 1)
-		if showing3d then
-			icon:Hide()
-		else
-			applySwapModelScene(petButton, false)
-			icon:Show()
-			icon:SetAlpha(1)
-		end
+		icon:Show()
+		icon:SetAlpha(1)
 	end
 
-	portraitAnchor = (showing3d and petButton.PetModelScene) or icon or petButton
-
-	if icon and ns.ink and ns.ink.RestyleBattleLevelBadge then
-		ns.ink:RestyleBattleLevelBadge(petButton, icon)
+	local levelAnchor = portraitAnchor or icon
+	if levelAnchor and ns.ink and ns.ink.RestyleBattleLevelBadge then
+		ns.ink:RestyleBattleLevelBadge(petButton, levelAnchor)
 	else
-		if levelUnderlay then
+		if levelUnderlay and levelAnchor then
 			levelUnderlay:SetParent(petButton)
 			levelUnderlay:ClearAllPoints()
-			levelUnderlay:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", 1, -1)
+			levelUnderlay:SetPoint("BOTTOMRIGHT", levelAnchor, "BOTTOMRIGHT", 1, -1)
 			levelUnderlay:SetDrawLayer("OVERLAY", 1)
 			levelUnderlay:Show()
 		end
 		if level then
 			level:SetParent(petButton)
 			level:ClearAllPoints()
-			level:SetPoint("CENTER", levelUnderlay or icon, "BOTTOMRIGHT", -6, 6)
+			level:SetPoint("CENTER", levelUnderlay or levelAnchor, "BOTTOMRIGHT", -6, 6)
 			level:SetDrawLayer("OVERLAY", 2)
 		end
 	end
@@ -334,14 +347,14 @@ local function styleSelectionPet(petButton, petIndex)
 	if name then
 		name:SetParent(petButton)
 		name:ClearAllPoints()
-		name:SetPoint("TOP", portraitAnchor, "BOTTOM", 0, -3)
+		name:SetPoint("TOP", levelAnchor or icon, "BOTTOM", 0, -3)
 		name:SetWidth(CARD_WIDTH - PAD * 2)
 		name:SetJustifyH("CENTER")
 		name:SetTextColor(1, 0.82, 0)
 		name:Show()
 	end
 
-	local healthAnchor = name or portraitAnchor
+	local healthAnchor = name or levelAnchor or icon
 	local barLeft = PAD + 4
 	local barRight = PAD + 4
 	if healthBG then
@@ -375,15 +388,17 @@ local function styleSelectionPet(petButton, petIndex)
 
 	local health, maxHealth = getHealthRatio(petIndex)
 	local dead = maxHealth > 0 and health <= 0
-	if icon then
+	if icon and showIconPortrait then
 		icon:SetDesaturated(dead)
 		icon:SetVertexColor(dead and 0.55 or 1, dead and 0.55 or 1, dead and 0.55 or 1)
+	elseif modelsOn and petButton.PetModelScene and petButton.PetModelScene.SetDesaturated then
+		petButton.PetModelScene:SetDesaturated(dead)
 	end
 	if deadOverlay then
 		deadOverlay:SetParent(petButton)
 		deadOverlay:ClearAllPoints()
-		if portraitAnchor and portraitAnchor ~= petButton then
-			deadOverlay:SetAllPoints(portraitAnchor)
+		if levelAnchor then
+			deadOverlay:SetAllPoints(levelAnchor)
 		elseif icon then
 			deadOverlay:SetAllPoints(icon)
 		end
