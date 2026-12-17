@@ -1,5 +1,6 @@
 Fight Club Pets (unreleased)
 
+- Releases now come as a `FightClub-<version>.zip` on the GitHub Releases page. It contains a `FightClub` folder that extracts straight into `Interface\AddOns`.
 - Options has a **Leveling Queue** section. **Add new pets to the leveling queue** (off by default) queues pets you catch, learn, or uncage when they can battle and are under level 25, and says so in chat. **Skip if one is at 25 or queued** leaves the pet out when that species already has a level 25 or is already in the queue. **Minimum quality** (Any, Common or better, Uncommon or better, Rare) sets the lowest quality that gets added. **Show leveling-pet toast** moved here from Extras.
 - The Options page uses two columns (Battle and Leveling Queue on the left, Extras on the right), so all options fit without scrolling. Target Interact's Click, Mouseover, and Autoload sound share one row, and the Autoload sound help text is gone.
 - Pets tab right-click menu adds **Rename**, **Release**, and **Put in Cage**, each with a confirmation. Release and Put in Cage only appear for pets that allow them, and are greyed out while the pet is in a battle slot, during a pet battle, or (for caging) while it is injured.

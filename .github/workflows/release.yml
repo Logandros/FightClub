@@ -1,0 +1,28 @@
+name: Release
+
+# Push a version tag (for example v1.1.5) to build FightClub-<tag>.zip with a
+# top-level FightClub folder and attach it to a GitHub Release.
+# Uploads to CurseForge too when the CF_API_KEY secret is set and FightClub.toc
+# has an X-Curse-Project-ID line.
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    env:
+      CF_API_KEY: ${{ secrets.CF_API_KEY }}
+      GITHUB_OAUTH: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Package and release
+        uses: BigWigsMods/packager@v2

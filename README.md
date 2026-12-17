@@ -82,6 +82,12 @@ Tooltips cover a lot of the UI — poke around the Filter, Sort, Teams, and Pets
 
 ## Install
 
+Download the latest `FightClub-<version>.zip` from the [Releases page](https://github.com/Logandros/FightClub/releases/latest) and extract it into `World of Warcraft\_retail_\Interface\AddOns\`. The zip already contains a `FightClub` folder with the right name.
+
+Don't use **Code → Download ZIP**. That zip's folder is named `FightClub-main`, and WoW won't load the addon from a folder with that name.
+
+Or clone it with git:
+
 ```bash
 git clone https://github.com/Logandros/FightClubPets.git "FightClub"
 ```
