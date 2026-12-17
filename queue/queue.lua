@@ -529,6 +529,83 @@ ns.events:Register(ns.queue, "FIGHTCLUB_READY", function(self)
 	self:Process()
 end)
 
+--[[ Auto-add newly learned pets (Options > Leveling Queue) ]]
+
+local function speciesInQueue(speciesID, exceptPetID)
+	local q = getQueue()
+	for i = 1, #q do
+		local petID = q[i] and q[i].petID
+		if petID and petID ~= exceptPetID then
+			local info = ns.petInfo:Get(petID)
+			if info and info.valid and info.speciesID == speciesID then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+local function announceAutoAdd(info)
+	local name = info.name or "Pet"
+	if info.qualityR then
+		name = format("|cff%02x%02x%02x[%s]|r", info.qualityR * 255, info.qualityG * 255, info.qualityB * 255, name)
+	end
+	local color = ChatTypeInfo and ChatTypeInfo.SYSTEM
+	local text = format("%s has also been added to your leveling queue!", name)
+	if DEFAULT_CHAT_FRAME then
+		DEFAULT_CHAT_FRAME:AddMessage(text, color and color.r or 1, color and color.g or 1, color and color.b or 0)
+	end
+end
+
+function ns.queue:TryAutoAddNewPet(petID, tries)
+	if not ns.settings or not ns.settings.queueAutoAddNew or type(petID) ~= "string" then
+		return
+	end
+	tries = tries or 0
+	-- Pets caught in battle: wait until the battle is over before touching the queue.
+	if C_PetBattles and C_PetBattles.IsInBattle and C_PetBattles.IsInBattle() then
+		if tries < 60 then
+			C_Timer.After(1, function()
+				ns.queue:TryAutoAddNewPet(petID, tries + 1)
+			end)
+		end
+		return
+	end
+
+	ns.petInfo:Invalidate(petID)
+	local info = ns.petInfo:Get(petID)
+	if not info or not info.valid then
+		-- Journal data can lag a moment behind NEW_PET_ADDED.
+		if tries < 5 then
+			C_Timer.After(0.5, function()
+				ns.queue:TryAutoAddNewPet(petID, tries + 1)
+			end)
+		end
+		return
+	end
+	if not self:PetIDCanLevel(petID) or self:IsPetLeveling(petID) then
+		return
+	end
+
+	local minQuality = tonumber(ns.settings.queueAutoAddMinQuality) or 1
+	if (info.quality or 0) < minQuality then
+		return
+	end
+	if ns.settings.queueAutoAddSkipDupes then
+		if speciesHasLevel25(info.speciesID) or speciesInQueue(info.speciesID, petID) then
+			return
+		end
+	end
+
+	if self:AddPetID(petID) then
+		announceAutoAdd(info)
+	end
+end
+
+ns.events:Register(ns.queue, "NEW_PET_ADDED", function(self, petID)
+	self:TryAutoAddNewPet(petID)
+end)
+
 ns.events:Register(ns.queue, "FIGHTCLUB_ROSTER_UPDATED", function(self)
 	self:Process()
 end)

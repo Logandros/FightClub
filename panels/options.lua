@@ -54,6 +54,36 @@ local function makeCheckbox(parent, label, checked, onClick)
 	return btn
 end
 
+-- Second column starts this far right of the first (Options well is ~800px wide).
+local COLUMN_OFFSET = 400
+
+local QUALITY_OPTIONS = {
+	{ value = 1, label = "Any quality" },
+	{ value = 2, label = "Common or better" },
+	{ value = 3, label = "Uncommon or better" },
+	{ value = 4, label = "Rare" },
+}
+
+local function qualityLabel(value)
+	for i = 1, #QUALITY_OPTIONS do
+		if QUALITY_OPTIONS[i].value == value then
+			return QUALITY_OPTIONS[i].label
+		end
+	end
+	return QUALITY_OPTIONS[1].label
+end
+
+-- Enable/disable a checkbox and grey its label to match.
+local function setCheckEnabled(btn, enabled)
+	if not btn then
+		return
+	end
+	btn:SetEnabled(enabled and true or false)
+	if btn.Label then
+		btn.Label:SetFontObject(enabled and GameFontNormal or GameFontDisable)
+	end
+end
+
 -- Click and Mouseover are mutually exclusive: at most one may be non-none.
 function panel:SetClickInteractMode(value)
 	value = value or "none"
@@ -162,14 +192,21 @@ end
 function panel:LayoutScroll()
 	local scroll = self.scroll
 	local child = self.scrollChild
-	if not scroll or not child or not child.bottomAnchor then
+	if not scroll or not child or not (child.bottomAnchors or child.bottomAnchor) then
 		return
 	end
 	local width = math.max(200, scroll:GetWidth() or 200)
 	child:SetWidth(width)
 	-- Height from content bottom so the scrollbar can reach clipped Extras options.
 	local top = 0
-	local bottom = child.bottomAnchor:GetBottom()
+	-- Lowest point of either column.
+	local bottom
+	for _, anchor in ipairs(child.bottomAnchors or { child.bottomAnchor }) do
+		local b = anchor:GetBottom()
+		if b and (not bottom or b < bottom) then
+			bottom = b
+		end
+	end
 	local childTop = child:GetTop()
 	local height = 400
 	if childTop and bottom then
@@ -177,6 +214,50 @@ function panel:LayoutScroll()
 	end
 	child:SetHeight(height)
 	scroll:UpdateScrollChildRect()
+end
+
+function panel:SetAutoAddMinQuality(value)
+	ns.settings.queueAutoAddMinQuality = value or 1
+	self:UpdateQueueOptions()
+end
+
+function panel:OpenMinQualityMenu(anchor)
+	local menu = { { text = "Minimum quality", isTitle = true } }
+	local current = tonumber(ns.settings.queueAutoAddMinQuality) or 1
+	for i = 1, #QUALITY_OPTIONS do
+		local opt = QUALITY_OPTIONS[i]
+		menu[#menu + 1] = {
+			text = opt.label,
+			checked = current == opt.value,
+			func = function()
+				panel:SetAutoAddMinQuality(opt.value)
+			end,
+		}
+	end
+	menu[#menu + 1] = { text = "Cancel" }
+	ns.menu:Show(menu, anchor)
+end
+
+-- Sync the Leveling Queue controls; filters grey out (keeping values) when auto-add is off.
+function panel:UpdateQueueOptions()
+	local on = ns.settings.queueAutoAddNew and true or false
+	if self.queueAutoAdd then
+		self.queueAutoAdd:SetChecked(on)
+	end
+	if self.queueSkipDupes then
+		self.queueSkipDupes:SetChecked(ns.settings.queueAutoAddSkipDupes and true or false)
+		setCheckEnabled(self.queueSkipDupes, on)
+	end
+	if self.minQualityButton then
+		self.minQualityButton:SetText(qualityLabel(tonumber(ns.settings.queueAutoAddMinQuality) or 1))
+		self.minQualityButton:SetEnabled(on)
+	end
+	if self.minQualityLabel then
+		self.minQualityLabel:SetFontObject(on and GameFontNormal or GameFontDisable)
+	end
+	if self.levelingToast then
+		self.levelingToast:SetChecked(ns.settings.hideLevelingToast ~= true)
+	end
 end
 
 function panel:Setup(frame)
@@ -257,7 +338,8 @@ function panel:Setup(frame)
 	self:NormalizeInteractModes()
 
 	local soundLabel = child:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-	soundLabel:SetPoint("TOPLEFT", clickLabel, "BOTTOMLEFT", 0, -14)
+	-- Same row as Click / Mouseover.
+	soundLabel:SetPoint("LEFT", mouseoverButton, "RIGHT", 16, 0)
 	soundLabel:SetText("Autoload sound")
 	soundLabel:SetJustifyH("LEFT")
 
@@ -270,15 +352,8 @@ function panel:Setup(frame)
 	self.autoloadSoundButton = soundButton
 	self:UpdateInteractButtons()
 
-	local soundHelp = child:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-	soundHelp:SetPoint("TOPLEFT", soundLabel, "BOTTOMLEFT", 0, -6)
-	soundHelp:SetPoint("RIGHT", child, "RIGHT", -8, 0)
-	soundHelp:SetJustifyH("LEFT")
-	soundHelp:SetWordWrap(true)
-	soundHelp:SetText("Plays only after a successful preferred-team Autoload (click or mouseover). Selecting a sound previews it.")
-
 	local battleTitle = child:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-	battleTitle:SetPoint("TOPLEFT", soundHelp, "BOTTOMLEFT", 0, -20)
+	battleTitle:SetPoint("TOPLEFT", clickLabel, "BOTTOMLEFT", 0, -22)
 	battleTitle:SetText("Battle")
 	styleHeader(battleTitle)
 
@@ -307,8 +382,49 @@ function panel:Setup(frame)
 	enemyBar:SetPoint("TOPLEFT", pveOnly, "BOTTOMLEFT", -16, -6)
 	self.showEnemyAbilityBar = enemyBar
 
+	-- Left column, continued: Leveling Queue.
+	local queueTitle = child:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+	queueTitle:SetPoint("TOPLEFT", enemyBar, "BOTTOMLEFT", 4, -16)
+	queueTitle:SetText("Leveling Queue")
+	styleHeader(queueTitle)
+
+	local queueAutoAdd = makeCheckbox(child, "Add new pets to the leveling queue", ns.settings.queueAutoAddNew, function(checked)
+		ns.settings.queueAutoAddNew = checked and true or false
+		panel:UpdateQueueOptions()
+	end)
+	queueAutoAdd:SetPoint("TOPLEFT", queueTitle, "BOTTOMLEFT", -4, -8)
+	self.queueAutoAdd = queueAutoAdd
+
+	local queueSkipDupes = makeCheckbox(child, "Skip if one is at 25 or queued", ns.settings.queueAutoAddSkipDupes, function(checked)
+		ns.settings.queueAutoAddSkipDupes = checked and true or false
+	end)
+	queueSkipDupes:SetPoint("TOPLEFT", queueAutoAdd, "BOTTOMLEFT", 16, -2)
+	self.queueSkipDupes = queueSkipDupes
+
+	local minQualityLabel = child:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+	minQualityLabel:SetPoint("TOPLEFT", queueSkipDupes, "BOTTOMLEFT", 4, -8)
+	minQualityLabel:SetText("Minimum quality:")
+	minQualityLabel:SetJustifyH("LEFT")
+	self.minQualityLabel = minQualityLabel
+
+	local minQualityButton = CreateFrame("Button", nil, child, "UIPanelButtonTemplate")
+	minQualityButton:SetSize(150, 22)
+	minQualityButton:SetPoint("LEFT", minQualityLabel, "RIGHT", 8, 0)
+	minQualityButton:SetScript("OnClick", function(btn)
+		panel:OpenMinQualityMenu(btn)
+	end)
+	self.minQualityButton = minQualityButton
+
+	local levelingToast = makeCheckbox(child, "Show leveling-pet toast", ns.settings.hideLevelingToast ~= true, function(checked)
+		ns.settings.hideLevelingToast = (not checked) and true or false
+	end)
+	levelingToast:SetPoint("TOPLEFT", minQualityLabel, "BOTTOMLEFT", -20, -8)
+	self.levelingToast = levelingToast
+	self:UpdateQueueOptions()
+
+	-- Right column: Extras, level with the Battle header.
 	local chromeTitle = child:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-	chromeTitle:SetPoint("TOPLEFT", enemyBar, "BOTTOMLEFT", 4, -16)
+	chromeTitle:SetPoint("TOPLEFT", battleTitle, "TOPLEFT", COLUMN_OFFSET, 0)
 	chromeTitle:SetText("Extras")
 	styleHeader(chromeTitle)
 
@@ -349,16 +465,10 @@ function panel:Setup(frame)
 	reminderPopup:SetPoint("TOPLEFT", safariRem, "BOTTOMLEFT", 0, -2)
 	self.reminderPopup = reminderPopup
 
-	local levelingToast = makeCheckbox(child, "Show leveling-pet toast", ns.settings.hideLevelingToast ~= true, function(checked)
-		ns.settings.hideLevelingToast = (not checked) and true or false
-	end)
-	levelingToast:SetPoint("TOPLEFT", reminderPopup, "BOTTOMLEFT", 0, -2)
-	self.levelingToast = levelingToast
-
 	local injuredWarn = makeCheckbox(child, "Warn when targeting an injured loaded team", ns.settings.warnInjuredOnTarget ~= false, function(checked)
 		ns.settings.warnInjuredOnTarget = checked and true or false
 	end)
-	injuredWarn:SetPoint("TOPLEFT", levelingToast, "BOTTOMLEFT", 0, -2)
+	injuredWarn:SetPoint("TOPLEFT", reminderPopup, "BOTTOMLEFT", 0, -2)
 	self.injuredWarn = injuredWarn
 
 	local modelsOn = not ns.npcModel or not ns.npcModel.ModelsEnabled or ns.npcModel:ModelsEnabled()
@@ -387,7 +497,7 @@ function panel:Setup(frame)
 	end)
 	swapPetModels:SetPoint("TOPLEFT", petModels, "BOTTOMLEFT", 16, -2)
 	self.swapPetModels = swapPetModels
-	child.bottomAnchor = swapPetModels
+	child.bottomAnchors = { levelingToast, swapPetModels }
 end
 
 function panel:UpdateJournalCheckbox()
@@ -418,9 +528,7 @@ function panel:OnShow()
 	if self.reminderPopup then
 		self.reminderPopup:SetChecked(ns.settings.showReminderPopup ~= false)
 	end
-	if self.levelingToast then
-		self.levelingToast:SetChecked(ns.settings.hideLevelingToast ~= true)
-	end
+	self:UpdateQueueOptions()
 	if self.injuredWarn then
 		self.injuredWarn:SetChecked(ns.settings.warnInjuredOnTarget ~= false)
 	end
