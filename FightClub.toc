@@ -7,6 +7,7 @@
 ## OptionalDeps: Rematch, tdBattlePetScript
 ## IconTexture: Interface\AddOns\FightClub\media\icon
 ## AddonCompartmentFunc: FightClub_ToggleWindow
+## X-Curse-Project-ID: 1860624
 ## Category-enUS: Pet Battles
 ## Category-deDE: Haustierkämpfe
 ## Category-esES: Duelos de mascotas
