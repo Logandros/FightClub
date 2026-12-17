@@ -13,8 +13,8 @@ In-game name stays **Fight Club**; CurseForge listing name is **Fight Club Pets*
 | **Game** | World of Warcraft |
 | **Category** | Addons → **Pet Battles** (also: Miscellaneous if needed) |
 | **Summary** | Pet journal for teams, targets, leveling queue, Squirt dates, and battle UI — with Rematch import and PBS Autobattle. |
-| **Website / Source** | https://github.com/Logandros/FightClubPets |
-| **Issue tracker** | https://github.com/Logandros/FightClubPets/issues |
+| **Website / Source** | https://github.com/Logandros/FightClub |
+| **Issue tracker** | https://github.com/Logandros/FightClub/issues |
 | **License** | All Rights Reserved (or your preferred license) |
 | **Authors** | Logandros (primary). Credit in description: with help from Cursor. |
 | **Logo** | Upload from `media/icon.tga` (or export a PNG for the project page) |
@@ -27,8 +27,8 @@ In-game name stays **Fight Club**; CurseForge listing name is **Fight Club Pets*
 **Fight Club Pets** (in-game: **Fight Club**) is a retail pet journal alternative for managing battle pet teams, targets, and leveling — with battle UI polish, Squirt/bonus date tracking, and optional Rematch / Pet Battle Scripts integration.
 
 **Author:** Logandros, with help from Cursor  
-**Version:** 1.1.3  
-**Source:** https://github.com/Logandros/FightClubPets
+**Version:** 1.2.0  
+**Source:** https://github.com/Logandros/FightClub
 
 **UI polish is a main focus right now.** **1.1.2** builds on the ink-sketch Pets three-pane layout with Import/Export polish, Target Interact mouseover Autoload, Autoload success sound, combat-safe journal sizing, Auto button hotkey, and Safari worn arrow at 30×30 — fully usable for teams, targets, queue, import, and battles. Expect more visual refinements; feedback on what feels rough is welcome.
 
@@ -59,7 +59,7 @@ Optional dependencies: [Rematch](https://www.curseforge.com/wow/addons/rematch),
 **Can I uninstall Rematch?**  
 Yes — once you’re sure your teams and leveling queue are in Fight Club. Keep Rematch installed only while you import and visually compare. After you’ve settled on Fight Club, they aren’t meant to run side by side.
 
-Feedback: [GitHub Issues](https://github.com/Logandros/FightClubPets/issues) or comments here.
+Feedback: [GitHub Issues](https://github.com/Logandros/FightClub/issues) or comments here.
 ```
 
 ## Zip checklist

@@ -5,8 +5,8 @@ A World of Warcraft retail pet journal alternative for managing battle pet teams
 Listed on CurseForge as **Fight Club Pets** (the name “Fight Club” alone was already taken). In-game the addon folder, title, and commands remain **Fight Club** / `/fc`.
 
 **Author:** Logandros, with help from Cursor  
-**Version:** 1.1.3  
-**Repo:** https://github.com/Logandros/FightClubPets
+**Version:** 1.2.0  
+**Repo:** https://github.com/Logandros/FightClub
 
 Fight Club can replace the default pet journal (checkbox on the Collections footer) or run as its own window. Open it with `/fc`, a key binding, or the addon compartment button.
 
@@ -89,7 +89,7 @@ Don't use **Code → Download ZIP**. That zip's folder is named `FightClub-main`
 Or clone it with git:
 
 ```bash
-git clone https://github.com/Logandros/FightClubPets.git "FightClub"
+git clone https://github.com/Logandros/FightClub.git "FightClub"
 ```
 
 Place the `FightClub` folder in `World of Warcraft\_retail_\Interface\AddOns\`.
@@ -116,4 +116,4 @@ Yes — once you’re sure your teams and leveling queue are in Fight Club. Keep
 
 ## Feedback
 
-Suggestions, bugs, and ideas welcome on [GitHub Issues](https://github.com/Logandros/FightClubPets/issues) or the CurseForge comments once the project is live.
+Suggestions, bugs, and ideas welcome on [GitHub Issues](https://github.com/Logandros/FightClub/issues) or the CurseForge comments once the project is live.
