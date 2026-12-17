@@ -207,7 +207,7 @@ local function fillQueueRow(button, petID, selected)
 	ns.ink:ShowRoundLevelBadge(button, level, level ~= nil)
 	ns.ink:ApplySpeciesGlow(button, typeIcon and info and info.petType or nil)
 
-	ns.panelSurface:ApplyRowBackground(button.Background, selected and "selected" or "normal")
+	ns.panelSurface:SetRowSelected(button, selected)
 end
 
 function panel:OnRowClick(petID, mouseButton, anchor)

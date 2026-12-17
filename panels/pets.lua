@@ -280,7 +280,7 @@ local function fillRow(button, petKey, index)
 	ns.ink:ApplySpeciesGlow(button, typeIcon and info.petType or nil)
 
 	local selected = panel.selectedPetKey ~= nil and panel.selectedPetKey == petKey
-	ns.panelSurface:ApplyRowBackground(button.Background, selected and "selected" or "normal")
+	ns.panelSurface:SetRowSelected(button, selected)
 end
 
 local function barFillWidth(bar)
@@ -1913,6 +1913,70 @@ function panel:OnPetClick(petKey, mouseButton)
 	if ns.journal and ns.journal.UpdateEmbedSummonButton then
 		ns.journal:UpdateEmbedSummonButton()
 	end
+end
+
+local function indexOfPet(results, petKey)
+	for i = 1, #(results or {}) do
+		if results[i] == petKey then
+			return i
+		end
+	end
+	return nil
+end
+
+-- Switch to the Pets tab, scroll the list to petID, select it, and open its pet card.
+-- If the pet is hidden by the current search or filters, filters are reset and the
+-- search is set to the pet's species name. Returns true when the pet was shown.
+function panel:ShowPetInList(petID, isRetry)
+	if not petID or not self.frame or not ns.ui or not ns.ui.frame then
+		return false
+	end
+	if ns.settings.minimized then
+		ns.ui:SetMinimized(false)
+	end
+	if ns.settings.currentPanel ~= C.PANEL_PETS then
+		ns.ui:SetPanel(C.PANEL_PETS)
+	end
+
+	self:Refresh()
+	local index = indexOfPet(self.results, petID)
+
+	if not index then
+		local info = ns.petInfo:Get(petID)
+		local text = (info and info.speciesName) or ""
+		ns.filters:Reset()
+		ns.filters:Set("search", text)
+		if self.frame.SearchBox then
+			self.frame.SearchBox:SetText(text)
+		end
+		index = indexOfPet(self.results, petID)
+		if not index and ns.filters:Get().battleOnly then
+			-- Pets that cannot battle are hidden by the default filters.
+			ns.filters:Set("battleOnly", false)
+			index = indexOfPet(self.results, petID)
+		end
+	end
+
+	if not index then
+		-- A just-learned pet can arrive before the roster has rescanned.
+		if not isRetry then
+			ns.roster:RequestUpdate()
+			C_Timer.After(0.5, function()
+				panel:ShowPetInList(petID, true)
+			end)
+		end
+		return false
+	end
+
+	local numVisible = self.frame.numVisible or 1
+	self:SetOffset(index - math.floor(numVisible / 2))
+	self.selectedPetKey = petID
+	ns.petCard:Show(petID)
+	self:UpdateList()
+	if ns.journal and ns.journal.UpdateEmbedSummonButton then
+		ns.journal:UpdateEmbedSummonButton()
+	end
+	return true
 end
 
 function panel:OnPetEnter(button)
