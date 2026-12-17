@@ -122,26 +122,25 @@ local function fillBreed(info)
 	info.breedID = nil
 	info.breedName = nil
 
-	local bpbid = _G.BPBID_Internal
-	if not bpbid or not info.isOwned or not bpbid.CalculateBreedID then
+	-- Own breed engine (collection/breed.lua); no longer needs Rematch/BPBID loaded.
+	if not info.isOwned or not ns.breed then
 		return
 	end
 
-	local breedID = bpbid.CalculateBreedID(
+	-- Journal stats never include the in-battle Flying speed bonus, so flying=false.
+	local breedID = ns.breed:Calculate(
 		info.speciesID,
 		info.quality,
 		info.level,
 		info.maxHealth,
 		info.power,
 		info.speed,
-		info.isWild,
-		info.petType == 3
+		false,
+		false
 	)
-	if type(breedID) == "number" then
+	if breedID then
 		info.breedID = breedID
-		if bpbid.RetrieveBreedName then
-			info.breedName = bpbid.RetrieveBreedName(breedID)
-		end
+		info.breedName = ns.breed:GetName(breedID)
 	end
 end
 
