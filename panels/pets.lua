@@ -3,6 +3,8 @@ local _, ns = ...
 local panel = {}
 ns.panels.pets = panel
 
+local journalCheck -- defined after OpenPetMenu
+
 -- Rematch-layout rows with Blizzard Pet Journal gold name color.
 local ROW_HEIGHT = 44
 local ICON_SIZE = 40
@@ -1959,6 +1961,12 @@ function panel:OpenPetMenu(petKey)
 				C_PetJournal.SummonPetByGUID(info.petID)
 			end,
 		}
+		menu[#menu + 1] = {
+			text = "Rename",
+			func = function()
+				StaticPopup_Show("FIGHTCLUB_RENAME_PET", info.name, nil, info.petID)
+			end,
+		}
 		for slot = 1, 3 do
 			menu[#menu + 1] = {
 				text = format("Put in Slot %d", slot),
@@ -1986,11 +1994,98 @@ function panel:OpenPetMenu(petKey)
 				end,
 			}
 		end
+
+		-- Release / Put in Cage, gated like Blizzard's Pet Journal menu.
+		local inBattle = C_PetBattles and C_PetBattles.IsInBattle and C_PetBattles.IsInBattle()
+		local slotted = journalCheck("PetIsSlotted", info.petID)
+		if journalCheck("PetCanBeReleased", info.petID) then
+			local blocked = inBattle and " (in battle)" or slotted and " (in battle slot)" or ""
+			menu[#menu + 1] = {
+				text = "Release" .. blocked,
+				disabled = blocked ~= "",
+				func = function()
+					StaticPopup_Show("FIGHTCLUB_RELEASE_PET", info.name, nil, info.petID)
+				end,
+			}
+		end
+		if journalCheck("PetIsTradable", info.petID) then
+			local blocked = inBattle and " (in battle)"
+				or slotted and " (in battle slot)"
+				or journalCheck("PetIsHurt", info.petID) and " (heal first)"
+				or ""
+			menu[#menu + 1] = {
+				text = "Put in Cage" .. blocked,
+				disabled = blocked ~= "",
+				func = function()
+					StaticPopup_Show("FIGHTCLUB_CAGE_PET", info.name, nil, info.petID)
+				end,
+			}
+		end
 	end
 
 	menu[#menu + 1] = { text = "Cancel" }
 	showMenu(menu, "cursor")
 end
+
+-- Safe yes/no wrapper for C_PetJournal checks (missing API or error = false).
+function journalCheck(apiName, petID)
+	local fn = C_PetJournal and C_PetJournal[apiName]
+	if not fn or not petID then
+		return false
+	end
+	local ok, result = pcall(fn, petID)
+	return ok and result and true or false
+end
+
+-- After a pet leaves the collection: drop cached info, close its card, prune the queue.
+local function onPetRemoved(petID)
+	ns.petInfo:Invalidate(petID)
+	if panel.selectedPetKey == petID then
+		panel.selectedPetKey = nil
+	end
+	local card = ns.petCard and ns.petCard.frame
+	if card and card:IsShown() and card.petKey == petID then
+		ns.petCard:Hide()
+	end
+	C_Timer.After(0.5, function()
+		if ns.queue and ns.queue.Update then
+			ns.queue:Update()
+		end
+	end)
+end
+
+StaticPopupDialogs["FIGHTCLUB_RELEASE_PET"] = {
+	text = "Release %s?\n\nThis permanently removes the pet from your collection.",
+	button1 = YES,
+	button2 = NO,
+	OnAccept = function(_, petID)
+		if petID and journalCheck("PetCanBeReleased", petID) then
+			C_PetJournal.ReleasePetByID(petID)
+			onPetRemoved(petID)
+		end
+	end,
+	timeout = 0,
+	whileDead = true,
+	hideOnEscape = true,
+	showAlert = true,
+	preferredIndex = 3,
+}
+
+StaticPopupDialogs["FIGHTCLUB_CAGE_PET"] = {
+	text = "Put %s in a cage?\n\nThe pet leaves your collection and goes into your bags as a tradable item.",
+	button1 = YES,
+	button2 = NO,
+	OnAccept = function(_, petID)
+		if petID and journalCheck("PetIsTradable", petID) then
+			C_PetJournal.CagePetByID(petID)
+			onPetRemoved(petID)
+		end
+	end,
+	timeout = 0,
+	whileDead = true,
+	hideOnEscape = true,
+	preferredIndex = 3,
+}
 
 function panel:AddPetToNewTeam(petID)
 	local teamID = ns.savedTeams:AddPetToTeam(nil, petID)
