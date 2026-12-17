@@ -1,5 +1,6 @@
 Fight Club Pets (unreleased)
 
+- Pets tab right-click menu adds **Rename**, **Release**, and **Put in Cage**, each with a confirmation. Release and Put in Cage only appear for pets that allow them, and are greyed out while the pet is in a battle slot, during a pet battle, or (for caging) while it is injured.
 - Breeds are back on the Pets list, Queue list, pet card, and Current Team slots. Breed lookup used to borrow Rematch's breed engine (`BPBID_Internal`), so breeds went blank on any character with Rematch disabled. Fight Club now ships its own copy of the BattlePetBreedID data and calculator (`collection/breedData.lua`, `collection/breed.lua`). Flying pets no longer get the in-battle speed adjustment applied to journal stats.
 - Pets list: pets in the leveling queue show the blue leveling arrow next to the breed, and it updates as pets are added to or removed from the queue.
 - Options: separate **Use 3D models for Switch Pet** toggle (default off). Journal/team/target 3D still follows **Use 3D models**. When Switch Pet 3D is on, battle swap shows clipped Blizzard models in the card header; when off, swap uses 2D portraits only.
