@@ -1,5 +1,8 @@
 Fight Club Pets (unreleased)
 
+- Clicking the new-pet toast (or a battle pet link's "view in journal") while Fight Club replaces the pet journal now opens the Pets tab scrolled to that pet, with it selected and its pet card open. If a search or filter was hiding the pet, filters reset and the search shows that pet's species.
+- The selected pet in the Pets list and the Queue now has a thin gold frame around its name bar, so it's easier to spot.
+
 Fight Club Pets 1.2.0
 
 - Releases now come as a `FightClub-<version>.zip` on the GitHub Releases page. It contains a `FightClub` folder that extracts straight into `Interface\AddOns`.

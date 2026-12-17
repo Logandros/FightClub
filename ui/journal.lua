@@ -649,6 +649,17 @@ function journal:Setup()
 		journal:PetJournalOnHide()
 	end)
 
+	-- Blizzard calls PetJournal_SelectPet after opening the journal from a new-pet
+	-- toast or a battle pet link's "view in journal". While Fight Club covers the
+	-- journal, show that pet in the Fight Club Pets list instead.
+	if type(PetJournal_SelectPet) == "function" then
+		hooksecurefunc("PetJournal_SelectPet", function(_, petID)
+			if journal:IsActive() and ns.panels.pets and ns.panels.pets.ShowPetInList then
+				ns.panels.pets:ShowPetInList(petID)
+			end
+		end)
+	end
+
 	self:CreatePetJournalCheckbox()
 	self:CreateEmbedCheckbox()
 	self:UpdateCheckboxes()
