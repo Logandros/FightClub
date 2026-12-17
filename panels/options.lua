@@ -372,15 +372,15 @@ function panel:Setup(frame)
 	petModels:SetPoint("TOPLEFT", injuredWarn, "BOTTOMLEFT", 0, -2)
 	self.petModels = petModels
 
-	local swapModelsOn = ns.settings.showSwapPetModels == true
-	local swapPetModels = makeCheckbox(child, "Use 3D models for Switch Pet", swapModelsOn, function(checked)
+	local swapPetModels = makeCheckbox(child, "Use 3D models for Switch Pet", ns.settings.showSwapPetModels == true, function(checked)
 		ns.settings.showSwapPetModels = checked and true or false
-		if ns.petSwitcher then
-			if C_PetBattles and C_PetBattles.IsInBattle and C_PetBattles.IsInBattle() then
-				if ns.petSwitcher.ScheduleRefresh then
-					ns.petSwitcher:ScheduleRefresh()
-				elseif ns.petSwitcher.RefreshSelection then
-					ns.petSwitcher:RefreshSelection()
+		if C_PetBattles and C_PetBattles.IsInBattle and C_PetBattles.IsInBattle() then
+			local switcher = ns.petSwitcher
+			if switcher then
+				if switcher.ScheduleRefresh then
+					switcher:ScheduleRefresh()
+				elseif switcher.RefreshSelection then
+					switcher:RefreshSelection()
 				end
 			end
 		end

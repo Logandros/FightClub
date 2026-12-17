@@ -143,6 +143,12 @@ local function createRow(parent)
 	button.Breed = button:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	button.Breed:Hide()
 
+	-- In-queue marker: same blue leveling arrow as the Current Team sub-25 badge.
+	button.QueueArrow = button:CreateTexture(nil, "OVERLAY", nil, 5)
+	button.QueueArrow:SetSize(14, 14)
+	button.QueueArrow:SetTexture("Interface\\AddOns\\FightClub\\media\\levelingstat")
+	button.QueueArrow:Hide()
+
 	button.Favorite = button:CreateTexture(nil, "OVERLAY")
 	button.Favorite:SetSize(20, 20)
 	button.Favorite:SetPoint("TOPLEFT", button.Icon, "TOPLEFT", -6, 5)
@@ -193,6 +199,7 @@ local function fillRow(button, petKey, index)
 		button.Border:SetVertexColor(0.5, 0.5, 0.5)
 		button.TypeDecal:Hide()
 		ns.ink:StyleBreedOnEmblem(button, nil)
+		button.QueueArrow:Hide()
 		ns.ink:ShowRoundLevelBadge(button, nil, false)
 		ns.ink:ApplySpeciesGlow(button, nil)
 		ns.ink:ApplyFamilyRowWash(button, nil)
@@ -240,6 +247,20 @@ local function fillRow(button, petKey, index)
 	-- Breed overlays the emblem; name only needs room for TypeDecal.
 	button.Name:SetPoint("RIGHT", -44, 0)
 	ns.ink:StyleBreedOnEmblem(button, info.breedName)
+
+	-- Blue arrow left of the breed letters when this pet is in the leveling queue.
+	local queued = info.isOwned and info.petID and ns.queue and ns.queue:IsPetLeveling(info.petID)
+	if queued then
+		button.QueueArrow:ClearAllPoints()
+		if button.Breed:IsShown() then
+			button.QueueArrow:SetPoint("RIGHT", button.Breed, "LEFT", -2, 0)
+		else
+			button.QueueArrow:SetPoint("BOTTOMRIGHT", button, "RIGHT", -3, -19)
+		end
+		button.QueueArrow:Show()
+	else
+		button.QueueArrow:Hide()
+	end
 
 	if not info.isOwned then
 		button.Name:SetTextColor(0.55, 0.55, 0.55)
@@ -1766,6 +1787,12 @@ function panel:Setup(frame)
 	end)
 	ns.events:Register(panel, "FIGHTCLUB_FILTERS_CHANGED", function()
 		panel:Refresh()
+	end)
+	ns.events:Register(panel, "FIGHTCLUB_QUEUE_CHANGED", function()
+		-- Repaint rows so the in-queue arrow follows adds/removes.
+		if panel.frame and panel.frame.rows then
+			panel:UpdateList()
+		end
 	end)
 	ns.events:Register(panel, "FIGHTCLUB_TEAM_LOADED", function()
 		panel:UpdateTeamPane()

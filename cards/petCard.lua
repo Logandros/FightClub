@@ -43,17 +43,14 @@ local function countSharedAbilities(a, b)
 end
 
 local function possibleBreedsText(speciesID)
-	local arrays = _G.BPBID_Arrays
-	local list = arrays and arrays.BreedsPerSpecies and arrays.BreedsPerSpecies[speciesID]
+	local list = ns.breed and ns.breed:GetPossible(speciesID)
 	if type(list) ~= "table" or #list == 0 then
 		return nil
 	end
-	local bpbid = _G.BPBID_Internal
 	local names = {}
 	for i = 1, #list do
 		local breedID = list[i]
-		local name = bpbid and bpbid.RetrieveBreedName and bpbid.RetrieveBreedName(breedID)
-		names[#names + 1] = name or tostring(breedID)
+		names[#names + 1] = ns.breed:GetName(breedID) or tostring(breedID)
 	end
 	return table.concat(names, ", ")
 end
