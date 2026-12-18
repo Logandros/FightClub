@@ -46,8 +46,10 @@ teams\savedTeams.lua
 teams\savedGroups.lua
 teams\teamStrings.lua
 teams\rematchMigrate.lua
+teams\randomPets.lua
 teams\loadouts.lua
 teams\loadTeam.lua
+teams\winRecord.lua
 
 targets\notableData.lua
 targets\savedTargets.lua
@@ -55,6 +57,7 @@ targets\targetInfo.lua
 targets\npcModel.lua
 targets\interact.lua
 
+queue\preferences.lua
 queue\queue.lua
 queue\toast.xml
 queue\toast.lua
@@ -66,9 +69,11 @@ battle\pbsPlugin.lua
 battle\abilityBar.lua
 battle\petSwitcher.lua
 battle\battleData.lua
+battle\battleBreeds.lua
 
 chrome\battleDates.lua
 chrome\chrome.lua
+chrome\minimap.lua
 
 ui\ink.lua
 ui\menu.lua

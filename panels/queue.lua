@@ -133,6 +133,9 @@ local function createQueueRow(parent)
 				GameTooltip:AddLine(format("Health %d / %d", health, maxHealth), 0.7, 0.9, 0.7)
 			end
 		end
+		if not ns.queue:IsPetPreferred(self.petID) then
+			GameTooltip:AddLine("Doesn't meet the loaded team's leveling preferences", 1, 0.45, 0.45, true)
+		end
 		GameTooltip:AddLine("Drag to Current Team to slot", 0.5, 0.5, 0.5)
 		GameTooltip:AddLine("Double-click: send to top", 0.5, 0.5, 0.5)
 		GameTooltip:AddLine("Right-click: move / remove", 0.5, 0.5, 0.5)
@@ -200,6 +203,12 @@ local function fillQueueRow(button, petID, selected)
 	else
 		button.Name:SetTextColor(1, 0.82, 0)
 	end
+	-- Pets that fail the loaded team's leveling preferences read as greyed out.
+	local preferred = ns.queue:IsPetPreferred(petID)
+	if not preferred then
+		button.Name:SetTextColor(0.55, 0.55, 0.55)
+	end
+	button.Icon:SetAlpha(preferred and 1 or 0.6)
 
 	button.Favorite:SetShown(not not (info and info.isFavorite))
 
@@ -233,6 +242,13 @@ function panel:OnRowClick(petID, mouseButton, anchor)
 	end
 	self.lastClickPetID = petID
 	self.lastClickTime = now
+	-- Clicking the selected pet again closes its card, like the Pets list.
+	if self.selectedPetID == petID and ns.petCard and ns.petCard.frame and ns.petCard.frame:IsShown() then
+		self.selectedPetID = nil
+		ns.petCard:Hide()
+		self:RefreshSidePane()
+		return
+	end
 	self.selectedPetID = petID
 	self:RefreshSidePane()
 	if ns.petCard then
@@ -282,6 +298,45 @@ function panel:OpenPetMenu(petID, anchor)
 	}
 	menu[#menu + 1] = { text = "Cancel" }
 	showMenu(menu, anchor)
+end
+
+-- Queue menu entries for leveling preferences (defaults, loaded team, pause).
+function panel:BuildPreferencesSubmenu()
+	local items = {
+		{
+			text = "Default Preferences…",
+			func = function()
+				ns.preferences:ShowEditor("default")
+			end,
+		},
+	}
+	local teamID = ns.settings.currentTeamID
+	local team = teamID and ns.savedTeams[teamID]
+	if team then
+		items[#items + 1] = {
+			text = "Loaded Team's Preferences…",
+			func = function()
+				ns.preferences:ShowEditor("team", teamID)
+			end,
+		}
+		local groupID = ns.preferences:GetTeamGroupID(team)
+		if groupID then
+			items[#items + 1] = {
+				text = "Loaded Team's Group Preferences…",
+				func = function()
+					ns.preferences:ShowEditor("group", groupID)
+				end,
+			}
+		end
+	end
+	items[#items + 1] = {
+		text = "Pause Preferences",
+		checked = ns.preferences:IsPaused(),
+		func = function()
+			ns.preferences:SetPaused(not ns.preferences:IsPaused())
+		end,
+	}
+	return items
 end
 
 function panel:OpenQueueMenu(anchor)
@@ -339,6 +394,10 @@ function panel:OpenQueueMenu(anchor)
 				end
 				ns.queue:Process()
 			end,
+		},
+		{
+			text = "Leveling Preferences",
+			submenu = panel:BuildPreferencesSubmenu(),
 		},
 		{
 			text = "Fill",

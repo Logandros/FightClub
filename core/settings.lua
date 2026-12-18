@@ -17,6 +17,7 @@ local defaults = {
 	minimized = false,
 	useJournalReplacement = false,
 	showMinimapButton = true,
+	minimapAngle = 200, -- degrees around the minimap edge
 	cardSpeed = 0.2,
 	tooltipSpeed = 0.2,
 	confirmDeletes = true,
@@ -62,6 +63,24 @@ local defaults = {
 	-- Pending import after reload should only pull the leveling queue.
 	rematchImportQueueOnly = false,
 	importConflictOverwrite = false,
+	-- Leveling preferences (minXP/maxXP/minHP/maxHP/allowMM/expectedDD, Rematch format).
+	-- Team and group preferences live on the team/group; these apply to every team.
+	DefaultPreferences = {},
+	preferencesPaused = false,
+	-- Swap in the healthiest owned copy of a team's pet when it loads.
+	loadHealthiest = false,
+	loadHealthiestAnyBreed = false,
+	loadHealthiestAfterBattle = false,
+	-- Win/loss/draw per team (team.winrecord, Rematch format).
+	trackWinRecord = true,
+	rematchImportWinRecords = true,
+	winRecordImportDontAsk = false,
+	-- Random pet slots: "strict" | "normal" | "lenient".
+	randomPetRules = "normal",
+	randomAggressiveCounters = false,
+	randomAbilities = false,
+	-- Breed tooltip when hovering pets in a pet battle.
+	showBattleBreeds = true,
 }
 
 local function copyDefaults(target, source)

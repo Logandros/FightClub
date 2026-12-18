@@ -120,14 +120,67 @@ function ns.loadouts:PickRandomPet(petType, exclude)
 	return candidates[math.random(1, #candidates)]
 end
 
-function ns.loadouts:ResolvePetID(petID, tag, exclude)
+local function readStats(petID)
+	local ok, health, maxHealth, power, speed = pcall(C_PetJournal.GetPetStats, petID)
+	if ok and type(health) == "number" then
+		return health, maxHealth or 0, power or 0, speed or 0
+	end
+end
+
+-- With "load healthiest" on, returns the owned copy of petID's species with the most
+-- current health (petID itself when nothing is healthier). Copies must share its
+-- max health, power and speed (same breed and quality) unless any breed is allowed.
+function ns.loadouts:FindHealthiestPetID(petID, exclude)
+	if not ns.settings.loadHealthiest or type(petID) ~= "string" then
+		return petID
+	end
+	local info = ns.petInfo:Get(petID)
+	local ids = info and info.valid and info.speciesID and ns.roster:GetSpeciesPetIDs(info.speciesID)
+	if not ids or #ids < 2 then
+		return petID
+	end
+	local bestHealth, maxHealth, power, speed = readStats(petID)
+	if not bestHealth or bestHealth >= maxHealth then
+		return petID
+	end
+	local anyBreed = ns.settings.loadHealthiestAnyBreed
+	local bestID = petID
+	for i = 1, #ids do
+		local otherID = ids[i]
+		if otherID ~= petID and not (exclude and exclude[otherID]) then
+			local health, otherMax, otherPower, otherSpeed = readStats(otherID)
+			if health and health > bestHealth
+				and (anyBreed or (otherMax == maxHealth and otherPower == power and otherSpeed == speed)) then
+				bestID, bestHealth = otherID, health
+			end
+		end
+	end
+	return bestID
+end
+
+-- True when loadedPetID may stand in for teamPetID under "load healthiest".
+function ns.loadouts:IsHealthiestStandIn(teamPetID, loadedPetID)
+	if not ns.settings.loadHealthiest or type(teamPetID) ~= "string" or type(loadedPetID) ~= "string" then
+		return false
+	end
+	local a, b = ns.petInfo:Get(teamPetID), ns.petInfo:Get(loadedPetID)
+	return a and b and a.valid and b.valid and a.speciesID ~= nil and a.speciesID == b.speciesID or false
+end
+
+-- enemyType (optional): family of the enemy pet this slot faces, for random counters.
+function ns.loadouts:ResolvePetID(petID, tag, exclude, enemyType)
 	exclude = exclude or {}
 	local special, randomType = ns.tags:IsSpecial(petID)
 	if special == "leveling" then
 		return self:PickLevelingPet(exclude), special
 	end
 	if special == "random" then
-		return self:PickRandomPet(randomType or 0, exclude), special
+		local picked = ns.randomPets and ns.randomPets:Pick({
+			petType = randomType or 0,
+			enemyType = enemyType,
+			exclude = exclude,
+		})
+		return picked or self:PickRandomPet(randomType or 0, exclude), special
 	end
 	if special == "ignored" then
 		return nil, special

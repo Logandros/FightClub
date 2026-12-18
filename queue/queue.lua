@@ -94,18 +94,42 @@ function ns.queue:IsEligiblePick(petID, exclude)
 	return self:PetIDCanLevel(petID)
 end
 
+-- petID -> true (meets leveling preferences) / false (doesn't), for queued pets that can level.
+local preferredLookup = {}
+
+-- Top three queued pets for leveling slots. Pets meeting the active team's leveling
+-- preferences come first; others only fill in when too few pets meet them.
 function ns.queue:UpdateTopPicks()
 	wipe(topPicks)
+	wipe(preferredLookup)
 	local q = getQueue()
+	local prefsAPI = ns.preferences
+	local teamID = prefsAPI and prefsAPI:GetActiveTeamID()
+	local active = prefsAPI and prefsAPI:AreActive(teamID)
+	local prefs = active and prefsAPI:GetCombined(teamID) or nil
 	for i = 1, #q do
-		if #topPicks >= 3 then
-			break
-		end
 		local petID = q[i].petID
 		if type(petID) == "string" and self:PetIDCanLevel(petID) then
-			topPicks[#topPicks + 1] = petID
+			preferredLookup[petID] = (not active) or prefsAPI:IsPetPreferred(petID, prefs)
 		end
 	end
+	for pass = 1, 2 do
+		local want = pass == 1
+		for i = 1, #q do
+			if #topPicks >= 3 then
+				return
+			end
+			local petID = q[i].petID
+			if preferredLookup[petID] == want then
+				topPicks[#topPicks + 1] = petID
+			end
+		end
+	end
+end
+
+-- False only for a queued pet that fails the active leveling preferences.
+function ns.queue:IsPetPreferred(petID)
+	return preferredLookup[petID] ~= false
 end
 
 function ns.queue:GetTopPick(index)
@@ -611,5 +635,9 @@ ns.events:Register(ns.queue, "FIGHTCLUB_ROSTER_UPDATED", function(self)
 end)
 
 ns.events:Register(ns.queue, "FIGHTCLUB_TEAM_LOADED", function(self)
+	self:Process()
+end)
+
+ns.events:Register(ns.queue, "FIGHTCLUB_PREFERENCES_CHANGED", function(self)
 	self:Process()
 end)
