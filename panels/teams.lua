@@ -117,6 +117,24 @@ function panel:LayoutList()
 		button.ScriptBadge:SetTexture("Interface\\Icons\\INV_Misc_Book_09")
 		button.ScriptBadge:Hide()
 
+		-- Win percentage, left of the script badge / pet icons.
+		button.WinText = button:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+		button.WinText:SetPoint("RIGHT", button, "RIGHT", -TEAM_ICON_RESERVE, 0)
+		button.WinText:SetJustifyH("RIGHT")
+		button.WinText:Hide()
+
+		button:SetScript("OnEnter", function(self)
+			local row = self.row
+			if not row or row.kind ~= "team" or not ns.winRecord:Get(row.teamID) then
+				return
+			end
+			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+			GameTooltip:SetText(row.team.name or row.teamID, 1, 1, 1)
+			ns.winRecord:AddTooltipLines(GameTooltip, row.teamID)
+			GameTooltip:Show()
+		end)
+		button:SetScript("OnLeave", GameTooltip_Hide)
+
 		button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 		button:SetScript("OnClick", function(self, mouseButton)
 			panel:OnRowClick(self.row, mouseButton, self)
@@ -163,6 +181,7 @@ function panel:UpdateList()
 				if button.ScriptBadge then
 					button.ScriptBadge:Hide()
 				end
+				button.WinText:Hide()
 				button.Label:ClearAllPoints()
 				button.Label:SetPoint("RIGHT", -TEAM_ICON_RESERVE, 0)
 				if row.kind == "group" then
@@ -190,6 +209,12 @@ function panel:UpdateList()
 					end
 					if button.ScriptBadge and ns.pbs and ns.pbs:HasScript(row.teamID) then
 						button.ScriptBadge:Show()
+					end
+					local winText = ns.winRecord:FormatPercent(row.teamID)
+					if winText then
+						button.WinText:SetText(winText)
+						button.WinText:Show()
+						button.Label:SetPoint("RIGHT", button.WinText, "LEFT", -4, 0)
 					end
 				end
 			end
@@ -229,6 +254,12 @@ function panel:OpenGroupMenu(groupID, anchor)
 	end
 	local menu = {
 		{ text = group.name or groupID, isTitle = true },
+		{
+			text = "Leveling Preferences…",
+			func = function()
+				ns.preferences:ShowEditor("group", groupID)
+			end,
+		},
 	}
 	if groupID ~= "group:favorites" and groupID ~= "group:none" then
 		menu[#menu + 1] = {
@@ -281,6 +312,20 @@ function panel:OpenTeamMenu(teamID, anchor)
 			text = "Edit Script…",
 			func = function()
 				ns.pbs:OpenEditor(teamID)
+			end,
+		}
+	end
+	menu[#menu + 1] = {
+		text = "Leveling Preferences…",
+		func = function()
+			ns.preferences:ShowEditor("team", teamID)
+		end,
+	}
+	if ns.winRecord:Get(teamID) then
+		menu[#menu + 1] = {
+			text = "Reset Win Record",
+			func = function()
+				ns.winRecord:Reset(teamID)
 			end,
 		}
 	end
@@ -969,10 +1014,17 @@ function panel:Setup(frame)
 					if not ns.rematchMigrate:EnsureRematchDataLoaded() then
 						return
 					end
-					local conflicts = ns.rematchMigrate:CountRematchConflicts()
-					ns.rematchMigrate:PromptConflictMode(conflicts, function(mode)
-						ns.rematchMigrate:ImportFromRematch({ conflictMode = mode })
-					end)
+					-- Same dialog as the first-run prompt (includes the win/loss checkbox).
+					ns.rematchMigrate:ShowMigratePrompt()
+				end,
+			},
+			{
+				text = "Import Win Records from Rematch",
+				func = function()
+					if not ns.rematchMigrate:EnsureRematchDataLoaded() then
+						return
+					end
+					ns.winRecord:ImportFromRematch(false)
 				end,
 			},
 			{
@@ -1406,6 +1458,11 @@ function panel:Setup(frame)
 	ns.events:Register(panel, "FIGHTCLUB_TEAM_LOADED", function()
 		if panel.frame and panel.frame:IsShown() then
 			panel:Refresh()
+		end
+	end)
+	ns.events:Register(panel, "FIGHTCLUB_WINRECORD_CHANGED", function()
+		if panel.list then
+			panel:UpdateList()
 		end
 	end)
 	ns.events:Register(panel, "FIGHTCLUB_TEAM_NOTES_CHANGED", function()

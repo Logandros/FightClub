@@ -187,6 +187,8 @@ function ns.rematchMigrate:ClearQueue()
 	chat("Leveling queue cleared.")
 end
 
+local mapRematchGroupID
+
 local function normalizeRematchPet(petID)
 	if petID == 0 or petID == "0" or petID == "leveling" then
 		return 0
@@ -200,10 +202,25 @@ local function normalizeRematchPet(petID)
 	return petID
 end
 
+local function copyGroupPreferences(rematchGroupID, fcGroupID)
+	local source = Rematch5SavedGroups and Rematch5SavedGroups[rematchGroupID]
+	local dest = fcGroupID and ns.savedGroups[fcGroupID]
+	if dest and type(source) == "table" and type(source.preferences) == "table" and next(source.preferences)
+		and not (type(dest.preferences) == "table" and next(dest.preferences)) then
+		dest.preferences = CopyTable(source.preferences)
+	end
+end
+
 local function mapRematchGroup(groupID, name, overwrite, groupMap)
 	if groupMap[groupID] then
 		return groupMap[groupID]
 	end
+	local fcGroupID = mapRematchGroupID(groupID, name, overwrite, groupMap)
+	copyGroupPreferences(groupID, fcGroupID)
+	return fcGroupID
+end
+
+function mapRematchGroupID(groupID, name, overwrite, groupMap)
 	if groupID == "group:favorites" or (name and name:lower():find("favorite")) then
 		groupMap[groupID] = "group:favorites"
 		return "group:favorites"
@@ -223,7 +240,7 @@ local function mapRematchGroup(groupID, name, overwrite, groupMap)
 end
 
 -- conflictMode: "overwrite" | "skip" | "both"
-local function importRematchTeamRecord(team, fcGroupID, conflictMode, groupMap)
+local function importRematchTeamRecord(team, fcGroupID, conflictMode, groupMap, withWinRecords)
 	if type(team) ~= "table" or type(team.name) ~= "string" then
 		return nil, "bad"
 	end
@@ -234,6 +251,9 @@ local function importRematchTeamRecord(team, fcGroupID, conflictMode, groupMap)
 	sideline.notes = type(team.notes) == "string" and team.notes or nil
 	if type(team.preferences) == "table" then
 		sideline.preferences = CopyTable(team.preferences)
+	end
+	if withWinRecords and type(team.winrecord) == "table" then
+		sideline.winrecord = CopyTable(team.winrecord)
 	end
 	sideline.favorite = team.favorite and true or nil
 	if sideline.favorite then
@@ -351,6 +371,11 @@ function ns.rematchMigrate:ImportFromRematch(opts)
 		return nil
 	end
 
+	-- Win/loss records come along unless the caller (or the saved choice) says no.
+	local withWinRecords = opts.winRecords
+	if withWinRecords == nil then
+		withWinRecords = ns.settings.rematchImportWinRecords ~= false
+	end
 	local groupMap = {}
 	local importedGroups, importedTeams, importedQueue = 0, 0, 0
 	local skipped, overwritten, renamed = 0, 0, 0
@@ -401,7 +426,7 @@ function ns.rematchMigrate:ImportFromRematch(opts)
 							mapRematchGroup(team.homeID, g and g.name, overwriteGroups, groupMap)
 						end
 					end
-					local newID, status = importRematchTeamRecord(team, fcGroup, conflictMode, groupMap)
+					local newID, status = importRematchTeamRecord(team, fcGroup, conflictMode, groupMap, withWinRecords)
 					if status == "skipped" then
 						skipped = skipped + 1
 					elseif status == "overwritten" then
@@ -469,8 +494,19 @@ function ns.rematchMigrate:ImportFromRematch(opts)
 	end
 
 	if not queueOnly then
+		-- Rematch default leveling preferences, when Fight Club has none of its own.
+		local rematchDefaults = Rematch5Settings and Rematch5Settings.DefaultPreferences
+		if type(rematchDefaults) == "table" and next(rematchDefaults) and ns.preferences
+			and not ns.preferences:IsUsed(ns.preferences:GetDefault()) then
+			ns.settings.DefaultPreferences = CopyTable(rematchDefaults)
+		end
+		if not withWinRecords then
+			-- Chose not to import them: don't ask again later.
+			ns.settings.winRecordImportDontAsk = true
+		end
 		ns.savedGroups:Update()
 		ns.events:Fire("FIGHTCLUB_TEAMS_CHANGED")
+		ns.events:Fire("FIGHTCLUB_PREFERENCES_CHANGED")
 		ns.settings.rematchMigrationDone = true
 	end
 
@@ -1399,7 +1435,7 @@ local function ensureMigrateFrame()
 		return migrateFrame
 	end
 	migrateFrame = CreateFrame("Frame", "FightClubRematchMigrateDialog", UIParent, "BackdropTemplate")
-	migrateFrame:SetSize(440, 250)
+	migrateFrame:SetSize(440, 290)
 	migrateFrame:SetPoint("CENTER")
 	migrateFrame:SetFrameStrata("DIALOG")
 	migrateFrame:SetBackdrop({
@@ -1433,11 +1469,21 @@ local function ensureMigrateFrame()
 		return button
 	end
 
+	local winCheck = CreateFrame("CheckButton", nil, migrateFrame, "UICheckButtonTemplate")
+	winCheck:SetSize(24, 24)
+	winCheck:SetPoint("BOTTOMLEFT", 20, 56)
+	local winText = winCheck:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+	winText:SetPoint("LEFT", winCheck, "RIGHT", 2, 0)
+	winText:SetText("Import win/loss records")
+	migrateFrame.WinRecords = winCheck
+
 	migrateFrame.Import = makeBtn("Import", 100, function()
 		migrateFrame:Hide()
+		local withWins = migrateFrame.WinRecords:GetChecked() and true or false
+		ns.settings.rematchImportWinRecords = withWins
 		local conflicts = ns.rematchMigrate:CountRematchConflicts()
 		ns.rematchMigrate:PromptConflictMode(conflicts, function(mode)
-			ns.rematchMigrate:ImportFromRematch({ conflictMode = mode })
+			ns.rematchMigrate:ImportFromRematch({ conflictMode = mode, winRecords = withWins })
 		end)
 	end)
 	migrateFrame.Import:SetPoint("BOTTOMLEFT", 24, 24)
@@ -1460,7 +1506,13 @@ local function ensureMigrateFrame()
 end
 
 function ns.rematchMigrate:ShowMigratePrompt()
-	ensureMigrateFrame():Show()
+	local frame = ensureMigrateFrame()
+	frame.WinRecords:SetChecked(ns.settings.rematchImportWinRecords ~= false)
+	frame:Show()
+end
+
+function ns.rematchMigrate:IsPromptShown()
+	return migrateFrame ~= nil and migrateFrame:IsShown()
 end
 
 function ns.rematchMigrate:MaybePromptOnReady()

@@ -917,22 +917,7 @@ local function pickCounterPet(enemyType, exclude)
 end
 
 local function enemyTypesForNpc(npcID)
-	local types = {}
-	if not npcID or not ns.notableData then
-		return types
-	end
-	local pets = ns.notableData:GetPets(npcID) or {}
-	for i = 1, math.min(3, #pets) do
-		local display = ns.notableData:GetEnemyDisplay(pets[i])
-		types[i] = display and display.petType or nil
-	end
-	-- If trainer has 1–2 pets, reuse for empty slots like Rematch.
-	if #pets == 1 then
-		types[2], types[3] = types[1], types[1]
-	elseif #pets == 2 then
-		types[3] = types[2]
-	end
-	return types
+	return ns.randomPets:GetEnemyTypes(npcID)
 end
 
 local function isPublicString(value)

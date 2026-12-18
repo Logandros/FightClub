@@ -125,11 +125,32 @@ local function startLoad(teamID)
 	clearPlan()
 
 	local exclude = {}
+	-- The team's own saved pets, so a healthier-copy swap never takes another slot's pet.
+	local teamPets = {}
+	for slot = 1, 3 do
+		local petID = team.pets[slot]
+		if type(petID) == "string" and petID:find("^BattlePet%-") then
+			teamPets[petID] = true
+		end
+	end
+	local enemyTypes = ns.randomPets and ns.randomPets:GetEnemyTypesForTeam(team) or {}
 	for slot = 1, 3 do
 		local petID = team.pets[slot]
 		local tag = team.tags and team.tags[slot]
 		local abilities = team.abilities and team.abilities[slot]
-		local resolved, special = ns.loadouts:ResolvePetID(petID, tag, exclude)
+		local resolved, special = ns.loadouts:ResolvePetID(petID, tag, exclude, enemyTypes[slot])
+		if not special and resolved == petID and ns.settings.loadHealthiest then
+			local skip = {}
+			for id in pairs(exclude) do
+				skip[id] = true
+			end
+			for id in pairs(teamPets) do
+				if id ~= petID then
+					skip[id] = true
+				end
+			end
+			resolved = ns.loadouts:FindHealthiestPetID(petID, skip)
+		end
 
 		if special == "ignored" then
 			-- Leave journal slot alone.
@@ -140,6 +161,9 @@ local function startLoad(teamID)
 			local a3 = abilities and abilities[3] or 0
 			if (a1 == 0 and a2 == 0 and a3 == 0) and tag then
 				a1, a2, a3 = ns.tags:GetAbilities(tag)
+			end
+			if special == "random" and ns.settings.randomAbilities then
+				a1, a2, a3 = ns.randomPets:PickAbilities(resolved)
 			end
 			loadPlan[#loadPlan + 1] = { slot, resolved, a1, a2, a3 }
 		end
@@ -217,7 +241,7 @@ function ns.loadTeam:TeamMatchesJournal(teamID)
 				end
 			end
 		elseif type(petID) == "string" and petID:find("^BattlePet%-") then
-			if loadedPetID ~= petID then
+			if loadedPetID ~= petID and not ns.loadouts:IsHealthiestStandIn(petID, loadedPetID) then
 				return false
 			end
 		elseif petID == nil then
@@ -260,4 +284,104 @@ end)
 
 ns.events:Register(ns.loadTeam, "FIGHTCLUB_READY", function(self)
 	self:ValidateLoadedTeam()
+end)
+
+--[[ Load healthiest: re-check after battles and heals ]]
+
+local HEALTH_SETTLE_WAIT = 1.25 -- seconds for journal health to update after a battle or heal
+local POST_BATTLE_WINDOW = 3 -- seconds after a battle to watch for health changes
+local BANDAGE_SPELL_ID = 133994
+
+local function canSwapPets()
+	if InCombatLockdown() then
+		return false
+	end
+	if C_PetBattles.IsInBattle() then
+		return false
+	end
+	if C_PetJournal.IsJournalUnlocked and not C_PetJournal.IsJournalUnlocked() then
+		return false
+	end
+	return true
+end
+
+-- For the loaded team, swap any injured saved pet for a healthier copy, keeping
+-- the loaded abilities. Leveling, random and ignored slots are left alone.
+function ns.loadTeam:AssertHealthiestPets()
+	if loading or not ns.settings.loadHealthiest or not ns.settings.loadHealthiestAfterBattle then
+		return
+	end
+	local team = ns.settings.currentTeamID and ns.savedTeams[ns.settings.currentTeamID]
+	if not team or not canSwapPets() then
+		return
+	end
+	-- Never take a pet that is loaded, or another slot's saved pet.
+	local loaded = {}
+	for slot = 1, 3 do
+		local ok, loadedPetID = pcall(C_PetJournal.GetPetLoadOutInfo, slot)
+		if ok and type(loadedPetID) == "string" then
+			loaded[loadedPetID] = true
+		end
+	end
+	for slot = 1, 3 do
+		local teamPetID = team.pets and team.pets[slot]
+		if not ns.tags:IsSpecial(teamPetID) and type(teamPetID) == "string" then
+			local ok, loadedPetID, a1, a2, a3 = pcall(C_PetJournal.GetPetLoadOutInfo, slot)
+			if ok and type(loadedPetID) == "string" then
+				local skip = {}
+				for id in pairs(loaded) do
+					skip[id] = true
+				end
+				for other = 1, 3 do
+					local otherPetID = team.pets[other]
+					if other ~= slot and type(otherPetID) == "string" then
+						skip[otherPetID] = true
+					end
+				end
+				local better = ns.loadouts:FindHealthiestPetID(loadedPetID, skip)
+				if better and better ~= loadedPetID then
+					ns.loadouts:SlotPet(slot, better)
+					for index, abilityID in ipairs({ a1, a2, a3 }) do
+						if abilityID and abilityID > 0 then
+							pcall(C_PetJournal.SetAbility, slot, index, abilityID)
+						end
+					end
+					loaded[better] = true
+				end
+			end
+		end
+	end
+end
+
+local healthWatch = {}
+
+local function scheduleHealthCheck()
+	C_Timer.After(HEALTH_SETTLE_WAIT, function()
+		ns.loadTeam:AssertHealthiestPets()
+	end)
+end
+
+ns.events:Register(healthWatch, "PET_BATTLE_CLOSE", function()
+	if not (ns.settings.loadHealthiest and ns.settings.loadHealthiestAfterBattle) then
+		return
+	end
+	-- Health lands in the journal a moment after the battle closes.
+	ns.events:Register(healthWatch, "PET_JOURNAL_LIST_UPDATE", function()
+		ns.events:Unregister(healthWatch, "PET_JOURNAL_LIST_UPDATE")
+		scheduleHealthCheck()
+	end)
+	C_Timer.After(POST_BATTLE_WINDOW, function()
+		ns.events:Unregister(healthWatch, "PET_JOURNAL_LIST_UPDATE")
+	end)
+end)
+
+ns.events:Register(healthWatch, "UNIT_SPELLCAST_SUCCEEDED", function(_, unit, _, spellID)
+	if unit ~= "player" then
+		return
+	end
+	if spellID == (ns.constants and ns.constants.REVIVE_SPELL_ID) or spellID == BANDAGE_SPELL_ID then
+		if ns.settings.loadHealthiest and ns.settings.loadHealthiestAfterBattle then
+			scheduleHealthCheck()
+		end
+	end
 end)

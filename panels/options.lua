@@ -73,6 +73,21 @@ local function qualityLabel(value)
 	return QUALITY_OPTIONS[1].label
 end
 
+local RANDOM_RULES = {
+	{ value = "strict", label = "Strict", tip = "Never pick injured pets or pets used in a saved team." },
+	{ value = "normal", label = "Normal", tip = "Prefer pets that aren't used in a saved team." },
+	{ value = "lenient", label = "Lenient", tip = "Any pet, whether or not it's in a saved team." },
+}
+
+local function randomRulesLabel(value)
+	for i = 1, #RANDOM_RULES do
+		if RANDOM_RULES[i].value == value then
+			return RANDOM_RULES[i].label
+		end
+	end
+	return "Normal"
+end
+
 -- Enable/disable a checkbox and grey its label to match.
 local function setCheckEnabled(btn, enabled)
 	if not btn then
@@ -260,6 +275,55 @@ function panel:UpdateQueueOptions()
 	end
 end
 
+function panel:OpenRandomRulesMenu(anchor)
+	local menu = { { text = "Random pet rules", isTitle = true } }
+	local current = ns.settings.randomPetRules or "normal"
+	for i = 1, #RANDOM_RULES do
+		local opt = RANDOM_RULES[i]
+		menu[#menu + 1] = {
+			text = opt.label,
+			checked = current == opt.value,
+			func = function()
+				ns.settings.randomPetRules = opt.value
+				panel:UpdateTeamOptions()
+			end,
+		}
+	end
+	menu[#menu + 1] = { text = "Cancel" }
+	ns.menu:Show(menu, anchor)
+end
+
+-- Sync the Teams controls; the healthiest sub-options grey out when it's off.
+function panel:UpdateTeamOptions()
+	local healthiest = ns.settings.loadHealthiest and true or false
+	if self.loadHealthiest then
+		self.loadHealthiest:SetChecked(healthiest)
+	end
+	if self.healthiestAnyBreed then
+		self.healthiestAnyBreed:SetChecked(ns.settings.loadHealthiestAnyBreed and true or false)
+		setCheckEnabled(self.healthiestAnyBreed, healthiest)
+	end
+	if self.healthiestAfterBattle then
+		self.healthiestAfterBattle:SetChecked(ns.settings.loadHealthiestAfterBattle and true or false)
+		setCheckEnabled(self.healthiestAfterBattle, healthiest)
+	end
+	if self.trackWins then
+		self.trackWins:SetChecked(ns.settings.trackWinRecord ~= false)
+	end
+	if self.randomRulesButton then
+		self.randomRulesButton:SetText(randomRulesLabel(ns.settings.randomPetRules or "normal"))
+	end
+	if self.randomAggressive then
+		self.randomAggressive:SetChecked(ns.settings.randomAggressiveCounters and true or false)
+	end
+	if self.randomAbilities then
+		self.randomAbilities:SetChecked(ns.settings.randomAbilities and true or false)
+	end
+	if self.battleBreeds then
+		self.battleBreeds:SetChecked(ns.settings.showBattleBreeds ~= false)
+	end
+end
+
 function panel:Setup(frame)
 	self.frame = frame
 	frame.Body:Hide()
@@ -274,14 +338,13 @@ function panel:Setup(frame)
 	well:SetPoint("BOTTOMRIGHT", 0, 0)
 	self.well = well
 
-	local title = frame.Title
-	title:ClearAllPoints()
-	title:SetPoint("TOPLEFT", well, "TOPLEFT", 16, -16)
-	title:SetText("Options")
-	title:SetFontObject(GameFontNormalLarge)
+	-- The tab already says Options; no page title.
+	if frame.Title then
+		frame.Title:Hide()
+	end
 
 	local scroll = CreateFrame("ScrollFrame", nil, well, "UIPanelScrollFrameTemplate")
-	scroll:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -8)
+	scroll:SetPoint("TOPLEFT", well, "TOPLEFT", 16, -14)
 	scroll:SetPoint("BOTTOMRIGHT", well, "BOTTOMRIGHT", -28, 8)
 	self.scroll = scroll
 
@@ -310,13 +373,16 @@ function panel:Setup(frame)
 	interactLabelText:SetText("Target Interact")
 	styleHeader(interactLabelText)
 
+	-- Click / Mouseover / Autoload sound stacked in the left column, buttons aligned.
+	local INTERACT_LABEL_WIDTH = 110
 	local clickLabel = child:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-	clickLabel:SetPoint("TOPLEFT", interactLabelText, "BOTTOMLEFT", 0, -10)
+	clickLabel:SetPoint("TOPLEFT", interactLabelText, "BOTTOMLEFT", 0, -12)
+	clickLabel:SetWidth(INTERACT_LABEL_WIDTH)
 	clickLabel:SetText("Click")
 	clickLabel:SetJustifyH("LEFT")
 
 	local button = CreateFrame("Button", nil, child, "UIPanelButtonTemplate")
-	button:SetSize(140, 22)
+	button:SetSize(160, 22)
 	button:SetPoint("LEFT", clickLabel, "RIGHT", 8, 0)
 	button:SetScript("OnClick", function(self)
 		panel:OpenInteractMenu(self)
@@ -324,12 +390,13 @@ function panel:Setup(frame)
 	self.interactButton = button
 
 	local mouseoverLabel = child:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-	mouseoverLabel:SetPoint("LEFT", button, "RIGHT", 16, 0)
+	mouseoverLabel:SetPoint("TOPLEFT", clickLabel, "BOTTOMLEFT", 0, -16)
+	mouseoverLabel:SetWidth(INTERACT_LABEL_WIDTH)
 	mouseoverLabel:SetText("Mouseover")
 	mouseoverLabel:SetJustifyH("LEFT")
 
 	local mouseoverButton = CreateFrame("Button", nil, child, "UIPanelButtonTemplate")
-	mouseoverButton:SetSize(140, 22)
+	mouseoverButton:SetSize(160, 22)
 	mouseoverButton:SetPoint("LEFT", mouseoverLabel, "RIGHT", 8, 0)
 	mouseoverButton:SetScript("OnClick", function(self)
 		panel:OpenMouseoverInteractMenu(self)
@@ -338,8 +405,8 @@ function panel:Setup(frame)
 	self:NormalizeInteractModes()
 
 	local soundLabel = child:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-	-- Same row as Click / Mouseover.
-	soundLabel:SetPoint("LEFT", mouseoverButton, "RIGHT", 16, 0)
+	soundLabel:SetPoint("TOPLEFT", mouseoverLabel, "BOTTOMLEFT", 0, -16)
+	soundLabel:SetWidth(INTERACT_LABEL_WIDTH)
 	soundLabel:SetText("Autoload sound")
 	soundLabel:SetJustifyH("LEFT")
 
@@ -353,7 +420,7 @@ function panel:Setup(frame)
 	self:UpdateInteractButtons()
 
 	local battleTitle = child:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-	battleTitle:SetPoint("TOPLEFT", clickLabel, "BOTTOMLEFT", 0, -22)
+	battleTitle:SetPoint("TOPLEFT", soundLabel, "BOTTOMLEFT", 0, -22)
 	battleTitle:SetText("Battle")
 	styleHeader(battleTitle)
 
@@ -382,9 +449,15 @@ function panel:Setup(frame)
 	enemyBar:SetPoint("TOPLEFT", pveOnly, "BOTTOMLEFT", -16, -6)
 	self.showEnemyAbilityBar = enemyBar
 
+	local battleBreeds = makeCheckbox(child, "Show breeds when hovering battle pets", ns.settings.showBattleBreeds ~= false, function(checked)
+		ns.settings.showBattleBreeds = checked and true or false
+	end)
+	battleBreeds:SetPoint("TOPLEFT", enemyBar, "BOTTOMLEFT", 0, -2)
+	self.battleBreeds = battleBreeds
+
 	-- Left column, continued: Leveling Queue.
 	local queueTitle = child:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-	queueTitle:SetPoint("TOPLEFT", enemyBar, "BOTTOMLEFT", 4, -16)
+	queueTitle:SetPoint("TOPLEFT", battleBreeds, "BOTTOMLEFT", 4, -16)
 	queueTitle:SetText("Leveling Queue")
 	styleHeader(queueTitle)
 
@@ -422,9 +495,9 @@ function panel:Setup(frame)
 	self.levelingToast = levelingToast
 	self:UpdateQueueOptions()
 
-	-- Right column: Extras, level with the Battle header.
+	-- Right column: Extras, level with the Target Interact header.
 	local chromeTitle = child:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-	chromeTitle:SetPoint("TOPLEFT", battleTitle, "TOPLEFT", COLUMN_OFFSET, 0)
+	chromeTitle:SetPoint("TOPLEFT", interactLabelText, "TOPLEFT", COLUMN_OFFSET, 0)
 	chromeTitle:SetText("Extras")
 	styleHeader(chromeTitle)
 
@@ -437,10 +510,19 @@ function panel:Setup(frame)
 	chromeStrip:SetPoint("TOPLEFT", chromeTitle, "BOTTOMLEFT", -4, -8)
 	self.chromeStrip = chromeStrip
 
+	local minimapButton = makeCheckbox(child, "Show minimap button", ns.settings.showMinimapButton ~= false, function(checked)
+		ns.settings.showMinimapButton = checked and true or false
+		if ns.minimap then
+			ns.minimap:Update()
+		end
+	end)
+	minimapButton:SetPoint("TOPLEFT", chromeStrip, "BOTTOMLEFT", 0, -2)
+	self.minimapButton = minimapButton
+
 	local chromeInjured = makeCheckbox(child, "Show injury reminder after battle", ns.settings.chromeShowAfterBattleIfInjured ~= false, function(checked)
 		ns.settings.chromeShowAfterBattleIfInjured = checked and true or false
 	end)
-	chromeInjured:SetPoint("TOPLEFT", chromeStrip, "BOTTOMLEFT", 0, -2)
+	chromeInjured:SetPoint("TOPLEFT", minimapButton, "BOTTOMLEFT", 0, -2)
 	self.chromeInjured = chromeInjured
 
 	local safariRem = makeCheckbox(child, "Remind me to equip the Safari Hat", ns.settings.safariHatReminder ~= false, function(checked)
@@ -497,7 +579,76 @@ function panel:Setup(frame)
 	end)
 	swapPetModels:SetPoint("TOPLEFT", petModels, "BOTTOMLEFT", 16, -2)
 	self.swapPetModels = swapPetModels
-	child.bottomAnchors = { levelingToast, swapPetModels }
+
+	-- Right column, continued: Teams. Leveling preferences live in the Queue and
+	-- team/group right-click menus, not here.
+	local teamsTitle = child:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+	teamsTitle:SetPoint("TOPLEFT", swapPetModels, "BOTTOMLEFT", -12, -16)
+	teamsTitle:SetText("Teams")
+	styleHeader(teamsTitle)
+
+	local loadHealthiest = makeCheckbox(child, "Load the healthiest copy of each pet", ns.settings.loadHealthiest, function(checked)
+		ns.settings.loadHealthiest = checked and true or false
+		panel:UpdateTeamOptions()
+	end)
+	loadHealthiest:SetPoint("TOPLEFT", teamsTitle, "BOTTOMLEFT", -4, -8)
+	self.loadHealthiest = loadHealthiest
+
+	local anyBreed = makeCheckbox(child, "Any breed (stats may differ)", ns.settings.loadHealthiestAnyBreed, function(checked)
+		ns.settings.loadHealthiestAnyBreed = checked and true or false
+	end)
+	anyBreed:SetPoint("TOPLEFT", loadHealthiest, "BOTTOMLEFT", 16, -2)
+	self.healthiestAnyBreed = anyBreed
+
+	local afterBattle = makeCheckbox(child, "Also after battles and heals", ns.settings.loadHealthiestAfterBattle, function(checked)
+		ns.settings.loadHealthiestAfterBattle = checked and true or false
+	end)
+	afterBattle:SetPoint("TOPLEFT", anyBreed, "BOTTOMLEFT", 0, -2)
+	self.healthiestAfterBattle = afterBattle
+
+	local trackWins = makeCheckbox(child, "Track win/loss records", ns.settings.trackWinRecord ~= false, function(checked)
+		ns.settings.trackWinRecord = checked and true or false
+	end)
+	trackWins:SetPoint("TOPLEFT", afterBattle, "BOTTOMLEFT", -16, -2)
+	self.trackWins = trackWins
+
+	local rulesLabel = child:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+	rulesLabel:SetPoint("TOPLEFT", trackWins, "BOTTOMLEFT", 4, -8)
+	rulesLabel:SetText("Random pets:")
+	rulesLabel:SetJustifyH("LEFT")
+
+	local rulesButton = CreateFrame("Button", nil, child, "UIPanelButtonTemplate")
+	rulesButton:SetSize(110, 22)
+	rulesButton:SetPoint("LEFT", rulesLabel, "RIGHT", 8, 0)
+	rulesButton:SetScript("OnClick", function(btn)
+		panel:OpenRandomRulesMenu(btn)
+	end)
+	rulesButton:SetScript("OnEnter", function(btn)
+		GameTooltip:SetOwner(btn, "ANCHOR_RIGHT")
+		GameTooltip:SetText("Random pet rules", 1, 1, 1)
+		GameTooltip:AddLine("How Random slots in teams choose pets. Higher level and quality always come first.", 0.8, 0.8, 0.8, true)
+		for i = 1, #RANDOM_RULES do
+			GameTooltip:AddLine(RANDOM_RULES[i].label .. ": " .. RANDOM_RULES[i].tip, 1, 0.82, 0, true)
+		end
+		GameTooltip:Show()
+	end)
+	rulesButton:SetScript("OnLeave", GameTooltip_Hide)
+	self.randomRulesButton = rulesButton
+
+	local aggressive = makeCheckbox(child, "Prefer pets with more counter attacks", ns.settings.randomAggressiveCounters, function(checked)
+		ns.settings.randomAggressiveCounters = checked and true or false
+	end)
+	aggressive:SetPoint("TOPLEFT", rulesLabel, "BOTTOMLEFT", 12, -8)
+	self.randomAggressive = aggressive
+
+	local randomAbilities = makeCheckbox(child, "Random abilities too", ns.settings.randomAbilities, function(checked)
+		ns.settings.randomAbilities = checked and true or false
+	end)
+	randomAbilities:SetPoint("TOPLEFT", aggressive, "BOTTOMLEFT", 0, -2)
+	self.randomAbilities = randomAbilities
+	self:UpdateTeamOptions()
+
+	child.bottomAnchors = { levelingToast, randomAbilities }
 end
 
 function panel:UpdateJournalCheckbox()
@@ -519,6 +670,9 @@ function panel:OnShow()
 	if self.chromeStrip then
 		self.chromeStrip:SetChecked(ns.settings.showChromeStrip ~= false)
 	end
+	if self.minimapButton then
+		self.minimapButton:SetChecked(ns.settings.showMinimapButton ~= false)
+	end
 	if self.chromeInjured then
 		self.chromeInjured:SetChecked(ns.settings.chromeShowAfterBattleIfInjured ~= false)
 	end
@@ -539,6 +693,7 @@ function panel:OnShow()
 	if self.swapPetModels then
 		self.swapPetModels:SetChecked(ns.settings.showSwapPetModels == true)
 	end
+	self:UpdateTeamOptions()
 	C_Timer.After(0, function()
 		panel:LayoutScroll()
 	end)

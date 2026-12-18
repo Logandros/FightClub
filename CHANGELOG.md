@@ -1,5 +1,13 @@
 Fight Club Pets (unreleased)
 
+- **Minimap button** (Options → Extras → Show minimap button): left-click opens or closes Fight Club, right-click opens Options, drag to move it around the minimap.
+
+- **Leveling preferences**: set a minimum and maximum level and health, an expected damage type, and "allow any Magic or Mechanical pet" for which queued pets may fill a leveling slot. Set them as defaults (Queue menu → Leveling Preferences), per group, or per team (right-click menus on the Teams tab). Team overrides group, group overrides default. Queued pets that don't qualify are greyed out and only used when no queued pet qualifies. Pause them from the Queue menu. Rematch team, group and default preferences come over on import.
+- **Load the healthiest copy of each pet** (Options → Teams): when a team loads, an injured pet is swapped for a healthier copy of the same pet, optionally any breed, and optionally again after battles and heals.
+- **Win/loss records**: Fight Club counts wins, losses and draws for the loaded team and shows the win rate on each team row, with the full record on hover. Right-click a team to reset it. The Rematch import has an "Import win/loss records" checkbox, and if Fight Club has no records yet but Rematch does, it offers to copy them (also under Teams → Import… → Import Win Records from Rematch).
+- **Breeds in battle**: hovering a pet in a pet battle shows its breed, the breeds of that pet you own, and each possible breed's stats at level 25.
+- **Smarter Random slots** (Options → Teams): Random slots prefer level 25, higher-quality pets that counter the linked trainer's pets, with Strict / Normal / Lenient rules about injured pets and pets used in other teams, an option to favour pets with more counter attacks, and an option to randomize abilities.
+
 - Clicking the new-pet toast (or a battle pet link's "view in journal") while Fight Club replaces the pet journal now opens the Pets tab scrolled to that pet, with it selected and its pet card open. If a search or filter was hiding the pet, filters reset and the search shows that pet's species.
 - The selected pet in the Pets list and the Queue now has a thin gold frame around its name bar, so it's easier to spot.
 

@@ -62,6 +62,11 @@ local function copyTeam(source, dest)
 	else
 		dest.preferences = nil
 	end
+	if type(source.winrecord) == "table" then
+		dest.winrecord = CopyTable(source.winrecord)
+	else
+		dest.winrecord = nil
+	end
 
 	for i = 1, 3 do
 		dest.pets[i] = source.pets[i]
@@ -194,6 +199,7 @@ function ns.savedTeams:EmptySideline()
 	metaTeams.sideline.favorite = nil
 	metaTeams.sideline.targets = nil
 	metaTeams.sideline.preferences = nil
+	metaTeams.sideline.winrecord = nil
 	metaTeams.sideline.homeID = nil
 	metaTeams.sideline.sourceTeamID = nil
 end
@@ -207,6 +213,18 @@ function ns.savedTeams:CopyToSideline(teamID)
 	copyTeam(team, metaTeams.sideline)
 	metaTeams.sideline.sourceTeamID = teamID
 	return metaTeams.sideline
+end
+
+-- Preferences and win records change outside the team editor. When that team is
+-- open in the editor, mirror the field so saving the editor doesn't restore an old copy.
+function ns.savedTeams:SyncSidelineField(teamID, key)
+	local sideline = metaTeams.sideline
+	local team = teamID and FightClubSavedTeams[teamID]
+	if not team or sideline.sourceTeamID ~= teamID then
+		return
+	end
+	local value = team[key]
+	sideline[key] = type(value) == "table" and CopyTable(value) or value
 end
 
 function ns.savedTeams:CopySidelineToOriginal()

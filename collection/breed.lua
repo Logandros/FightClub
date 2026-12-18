@@ -94,3 +94,17 @@ function ns.breed:Calculate(speciesID, quality, level, maxHealth, power, speed, 
 	end
 	return bestID
 end
+
+-- Predicted max health, power and speed for a species and breed at a quality and
+-- level (defaults: Rare, level 25). Returns nil when the data is unknown.
+function ns.breed:GetStats(speciesID, breedID, quality, level)
+	local data = arrays()
+	local base = data and data.BasePetStats[speciesID]
+	local stats = data and data.BreedStats[breedID]
+	local rarity = data and data.RealRarityValues[quality or 4]
+	if not base or not stats or not rarity then
+		return nil
+	end
+	local ql = rarity * 2 * (level or 25)
+	return round((base[1] + stats[1]) * ql * 5 + 100), round((base[2] + stats[2]) * ql), round((base[3] + stats[3]) * ql)
+end
