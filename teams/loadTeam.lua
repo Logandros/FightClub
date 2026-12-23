@@ -14,6 +14,60 @@ local function clearPlan()
 	wipe(loadPlan)
 end
 
+-- Companion handling. Changing the battle slots can summon the first slot's pet.
+-- companionOnLoad: "game" leaves it, "keep" brings back the companion you had
+-- out before the load (or none), "dismiss" puts away whatever is out.
+local COMPANION_SETTLE = 0.6
+local companionBefore
+local companionRemembered = false
+
+local function summonedGUID()
+	local ok, guid = pcall(C_PetJournal.GetSummonedPetGUID)
+	if not ok or (issecretvalue and issecretvalue(guid)) or type(guid) ~= "string" then
+		return nil
+	end
+	return guid
+end
+
+function ns.loadTeam:RememberCompanion()
+	if companionRemembered then
+		return
+	end
+	companionRemembered = true
+	companionBefore = summonedGUID()
+end
+
+function ns.loadTeam:RestoreCompanion()
+	if not companionRemembered then
+		return
+	end
+	local before = companionBefore
+	companionRemembered = false
+	companionBefore = nil
+	local mode = ns.settings.companionOnLoad
+	if mode ~= "keep" and mode ~= "dismiss" then
+		return
+	end
+	C_Timer.After(COMPANION_SETTLE, function()
+		if InCombatLockdown() or C_PetBattles.IsInBattle() or UnitIsDeadOrGhost("player") then
+			return
+		end
+		local current = summonedGUID()
+		-- Summoning the pet that is already out puts it away.
+		if mode == "dismiss" then
+			if current then
+				C_PetJournal.SummonPetByGUID(current)
+			end
+		elseif current ~= before then
+			if before and C_PetJournal.GetPetInfoByPetID(before) then
+				C_PetJournal.SummonPetByGUID(before)
+			elseif current then
+				C_PetJournal.SummonPetByGUID(current)
+			end
+		end
+	end)
+end
+
 local function updatePlan()
 	local needsWork = false
 	for i = #loadPlan, 1, -1 do
@@ -79,6 +133,7 @@ local function finishLoad()
 		end
 	end
 	refreshBlizzardLoadoutUI()
+	ns.loadTeam:RestoreCompanion()
 	ns.events:Fire("FIGHTCLUB_TEAM_LOADED", teamID)
 end
 
@@ -123,6 +178,7 @@ local function startLoad(teamID)
 	loadingTeamID = teamID
 	timeout = 0
 	clearPlan()
+	ns.loadTeam:RememberCompanion()
 
 	local exclude = {}
 	-- The team's own saved pets, so a healthier-copy swap never takes another slot's pet.
@@ -197,6 +253,8 @@ function ns.loadTeam:UnloadTeam()
 	loading = false
 	loadingTeamID = nil
 	clearPlan()
+	companionRemembered = false
+	companionBefore = nil
 	ns.settings.currentTeamID = nil
 	ns.loadouts:ClearSpecialSlots()
 	ns.events:Fire("FIGHTCLUB_TEAM_LOADED", nil)

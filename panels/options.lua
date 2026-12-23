@@ -79,6 +79,21 @@ local RANDOM_RULES = {
 	{ value = "lenient", label = "Lenient", tip = "Any pet, whether or not it's in a saved team." },
 }
 
+local COMPANION_OPTIONS = {
+	{ value = "game", label = "Leave It", tip = "Do nothing. Loading a team may summon its first pet." },
+	{ value = "keep", label = "Keep Mine", tip = "Bring back the companion you had out before the team loaded, or none." },
+	{ value = "dismiss", label = "Dismiss", tip = "Put away any companion once the team has loaded." },
+}
+
+local function companionLabel(value)
+	for i = 1, #COMPANION_OPTIONS do
+		if COMPANION_OPTIONS[i].value == value then
+			return COMPANION_OPTIONS[i].label
+		end
+	end
+	return COMPANION_OPTIONS[1].label
+end
+
 local function randomRulesLabel(value)
 	for i = 1, #RANDOM_RULES do
 		if RANDOM_RULES[i].value == value then
@@ -293,6 +308,24 @@ function panel:OpenRandomRulesMenu(anchor)
 	ns.menu:Show(menu, anchor)
 end
 
+function panel:OpenCompanionMenu(anchor)
+	local menu = { { text = "Companion after loading", isTitle = true } }
+	local current = ns.settings.companionOnLoad or "game"
+	for i = 1, #COMPANION_OPTIONS do
+		local opt = COMPANION_OPTIONS[i]
+		menu[#menu + 1] = {
+			text = opt.label,
+			checked = current == opt.value,
+			func = function()
+				ns.settings.companionOnLoad = opt.value
+				panel:UpdateTeamOptions()
+			end,
+		}
+	end
+	menu[#menu + 1] = { text = "Cancel" }
+	ns.menu:Show(menu, anchor)
+end
+
 -- Sync the Teams controls; the healthiest sub-options grey out when it's off.
 function panel:UpdateTeamOptions()
 	local healthiest = ns.settings.loadHealthiest and true or false
@@ -331,6 +364,15 @@ function panel:UpdateTeamOptions()
 	end
 	if self.battleBreeds then
 		self.battleBreeds:SetChecked(ns.settings.showBattleBreeds ~= false)
+	end
+	if self.battleXP then
+		self.battleXP:SetChecked(ns.settings.showBattleXP ~= false)
+	end
+	if self.companionButton then
+		self.companionButton:SetText(companionLabel(ns.settings.companionOnLoad or "game"))
+	end
+	if self.acceptShared then
+		self.acceptShared:SetChecked(ns.settings.acceptSharedTeams ~= false)
 	end
 end
 
@@ -465,9 +507,18 @@ function panel:Setup(frame)
 	battleBreeds:SetPoint("TOPLEFT", enemyBar, "BOTTOMLEFT", 0, -2)
 	self.battleBreeds = battleBreeds
 
+	local battleXP = makeCheckbox(child, "Show XP bars on your pets in battle", ns.settings.showBattleXP ~= false, function(checked)
+		ns.settings.showBattleXP = checked and true or false
+		if ns.battleXP then
+			ns.battleXP:Update()
+		end
+	end)
+	battleXP:SetPoint("TOPLEFT", battleBreeds, "BOTTOMLEFT", 0, -2)
+	self.battleXP = battleXP
+
 	-- Left column, continued: Leveling Queue.
 	local queueTitle = child:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-	queueTitle:SetPoint("TOPLEFT", battleBreeds, "BOTTOMLEFT", 4, -16)
+	queueTitle:SetPoint("TOPLEFT", battleXP, "BOTTOMLEFT", 4, -16)
 	queueTitle:SetText("Leveling Queue")
 	styleHeader(queueTitle)
 
@@ -690,9 +741,38 @@ function panel:Setup(frame)
 	confirmDeletes:SetPoint("TOPLEFT", targetFilter, "BOTTOMLEFT", 0, -2)
 	self.confirmDeletes = confirmDeletes
 
+	local acceptShared = makeCheckbox(child, "Accept teams other players send you", ns.settings.acceptSharedTeams ~= false, function(checked)
+		ns.settings.acceptSharedTeams = checked and true or false
+	end)
+	acceptShared:SetPoint("TOPLEFT", confirmDeletes, "BOTTOMLEFT", 0, -2)
+	self.acceptShared = acceptShared
+
+	local companionLabelText = child:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+	companionLabelText:SetPoint("TOPLEFT", acceptShared, "BOTTOMLEFT", 4, -8)
+	companionLabelText:SetText("Companion after loading:")
+	companionLabelText:SetJustifyH("LEFT")
+
+	local companionButton = CreateFrame("Button", nil, child, "UIPanelButtonTemplate")
+	companionButton:SetSize(100, 22)
+	companionButton:SetPoint("LEFT", companionLabelText, "RIGHT", 8, 0)
+	companionButton:SetScript("OnClick", function(btn)
+		panel:OpenCompanionMenu(btn)
+	end)
+	companionButton:SetScript("OnEnter", function(btn)
+		GameTooltip:SetOwner(btn, "ANCHOR_RIGHT")
+		GameTooltip:SetText("Companion after loading", 1, 1, 1)
+		GameTooltip:AddLine("What happens to your summoned companion pet when a team loads.", 0.8, 0.8, 0.8, true)
+		for i = 1, #COMPANION_OPTIONS do
+			GameTooltip:AddLine(COMPANION_OPTIONS[i].label .. ": " .. COMPANION_OPTIONS[i].tip, 1, 0.82, 0, true)
+		end
+		GameTooltip:Show()
+	end)
+	companionButton:SetScript("OnLeave", GameTooltip_Hide)
+	self.companionButton = companionButton
+
 	self:UpdateTeamOptions()
 
-	child.bottomAnchors = { levelingToast, confirmDeletes }
+	child.bottomAnchors = { levelingToast, companionLabelText }
 end
 
 function panel:UpdateJournalCheckbox()
