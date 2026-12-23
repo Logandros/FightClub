@@ -316,9 +316,6 @@ function panel:UpdateTeamOptions()
 	if self.confirmDeletes then
 		self.confirmDeletes:SetChecked(ns.settings.confirmDeletes ~= false)
 	end
-	if self.scaleSlider then
-		self.scaleSlider.Refresh()
-	end
 	if self.announceBest then
 		self.announceBest:SetChecked(ns.settings.announceBestTimes ~= false)
 		setCheckEnabled(self.announceBest, ns.settings.trackWinRecord ~= false)
@@ -693,82 +690,9 @@ function panel:Setup(frame)
 	confirmDeletes:SetPoint("TOPLEFT", targetFilter, "BOTTOMLEFT", 0, -2)
 	self.confirmDeletes = confirmDeletes
 
-	local scaleSlider = self:CreateScaleSlider(child)
-	scaleSlider:SetPoint("TOPLEFT", confirmDeletes, "BOTTOMLEFT", 6, -24)
-
 	self:UpdateTeamOptions()
 
-	child.bottomAnchors = { levelingToast, scaleSlider }
-end
-
-local SCALE_MIN, SCALE_MAX, SCALE_STEP = 0.7, 1.5, 0.05
-
--- Standalone window scale. Inside the Collections window Fight Club follows
--- the journal's size, so the slider only affects the standalone window.
-function panel:CreateScaleSlider(parent)
-	local holder = CreateFrame("Frame", nil, parent)
-	holder:SetSize(240, 40)
-
-	holder.Label = holder:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-	holder.Label:SetPoint("TOPLEFT", 0, 0)
-	holder.Label:SetText("Window scale")
-
-	holder.Value = holder:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-	holder.Value:SetPoint("LEFT", holder.Label, "RIGHT", 8, 0)
-
-	local slider = CreateFrame("Slider", nil, holder, "BackdropTemplate")
-	slider:SetOrientation("HORIZONTAL")
-	slider:SetSize(200, 14)
-	slider:SetPoint("TOPLEFT", holder.Label, "BOTTOMLEFT", 2, -8)
-	slider:SetBackdrop({
-		bgFile = "Interface\\Buttons\\UI-SliderBar-Background",
-		edgeFile = "Interface\\Buttons\\UI-SliderBar-Border",
-		tile = true, tileSize = 8, edgeSize = 8,
-		insets = { left = 3, right = 3, top = 6, bottom = 6 },
-	})
-	slider:SetThumbTexture("Interface\\Buttons\\UI-SliderBar-Button-Horizontal")
-	slider:SetMinMaxValues(SCALE_MIN, SCALE_MAX)
-	slider:SetValueStep(SCALE_STEP)
-	slider:SetObeyStepOnDrag(true)
-	slider:EnableMouseWheel(true)
-	slider:SetScript("OnMouseWheel", function(selfSlider, delta)
-		selfSlider:SetValue(selfSlider:GetValue() + delta * SCALE_STEP)
-	end)
-
-	local function showValue(value)
-		holder.Value:SetText(format("%d%%", math.floor(value * 100 + 0.5)))
-	end
-	slider:SetScript("OnValueChanged", function(_, value)
-		value = math.floor(value / SCALE_STEP + 0.5) * SCALE_STEP
-		showValue(value)
-		if holder.updating then
-			return
-		end
-		ns.settings.frameScale = value
-		local frame = ns.ui and ns.ui.frame
-		if frame and not ns.ui:IsEmbedded() then
-			frame:SetScale(value)
-		end
-	end)
-	slider:SetScript("OnEnter", function(selfSlider)
-		GameTooltip:SetOwner(selfSlider, "ANCHOR_RIGHT")
-		GameTooltip:SetText("Window scale", 1, 1, 1)
-		GameTooltip:AddLine("Size of the standalone Fight Club window. Inside the Collections window it follows the journal's size.", 0.8, 0.8, 0.8, true)
-		GameTooltip:Show()
-	end)
-	slider:SetScript("OnLeave", GameTooltip_Hide)
-
-	holder.Slider = slider
-	holder.Refresh = function()
-		local value = ns.settings.frameScale or 1
-		holder.updating = true
-		slider:SetValue(value)
-		holder.updating = nil
-		showValue(value)
-	end
-	holder.Refresh()
-	self.scaleSlider = holder
-	return holder
+	child.bottomAnchors = { levelingToast, confirmDeletes }
 end
 
 function panel:UpdateJournalCheckbox()

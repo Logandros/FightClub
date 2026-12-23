@@ -34,7 +34,7 @@ function ui:Initialize()
 	setTitle(frame, C.DISPLAY_NAME)
 
 	frame:SetSize(C.FRAME_WIDTH, C.FRAME_HEIGHT)
-	frame:SetScale(ns.settings.frameScale or C.DEFAULT_SCALE)
+	frame:SetScale(C.DEFAULT_SCALE)
 
 	self:RestorePosition()
 	self:BuildTabs()
@@ -194,7 +194,7 @@ function ui:ConfigureStandalone()
 	end
 
 	frame:SetSize(C.FRAME_WIDTH, C.FRAME_HEIGHT)
-	frame:SetScale(ns.settings.frameScale or C.DEFAULT_SCALE)
+	frame:SetScale(C.DEFAULT_SCALE)
 	self:RestorePosition()
 	if ns.settings.minimized then
 		self:SetMinimized(true)

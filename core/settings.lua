@@ -13,7 +13,6 @@ local defaults = {
 	frameRelativePoint = "CENTER",
 	frameX = 0,
 	frameY = 0,
-	frameScale = C.DEFAULT_SCALE,
 	minimized = false,
 	useJournalReplacement = false,
 	showMinimapButton = true,
@@ -128,6 +127,8 @@ rawset(settings, "ApplyDefaults", function()
 			FightClubSettings.safariHatReminder = false
 		end
 	end
+	-- The window scale setting was removed; drop any saved value.
+	FightClubSettings.frameScale = nil
 	FightClubSettings.chromeShowAfterBattleIfInjured = nil
 	FightClubSettings.warnInjuredOnTarget = nil
 	FightClubSettings.showReminderPopup = nil

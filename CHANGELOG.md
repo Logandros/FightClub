@@ -6,7 +6,6 @@ Fight Club Pets (unreleased)
 - **Teams search**: a search box above the Teams list finds teams by name, notes or pet names, including teams in collapsed groups.
 - **Teams for your target**: targeting a trainer with saved teams shows just those teams (linked to it or named after it). Click the "Teams for …" header to show everything until the target changes. Turn it off in Options → Teams.
 - **Export** a single team or group from its right-click menu, and the leveling queue from the Queue menu.
-- **Window scale** slider in Options → Teams for the standalone window.
 - Deleting a team now asks first. **Ask before deleting teams or caging pets** (Options → Teams) turns off that question and the cage question. Releasing a pet always asks.
 - The four reminder options in Options → Extras are now two: **Remind me about injured pets** (after a battle, and when you target a trainer whose loaded team is hurt) and **Remind me to wear the Safari Hat**. Both use the same reminder window with Revive, Bandage and Safari Hat buttons; the separate "Pets Injured" window is gone. Turning off an old injury option or the popup switch carries over.
 - **Pet tags**: right-click a pet → Tag to mark it with one of eight marker icons, shown on its row.
