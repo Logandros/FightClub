@@ -82,6 +82,16 @@ local function record(teamID, result)
 	r.battles = (r.battles or 0) + 1
 	ns.savedTeams:SyncSidelineField(teamID, "winrecord")
 	ns.events:Fire("FIGHTCLUB_WINRECORD_CHANGED", teamID)
+	-- Battle times (battle/battleTimer.lua) use the same verdict.
+	ns.events:Fire("FIGHTCLUB_BATTLE_RESULT", teamID, result)
+end
+
+-- After a /reload mid-battle the team that started the battle is restored
+-- from the saved battle session.
+function ns.winRecord:RestoreBattleTeam(teamID)
+	if ns.settings.trackWinRecord and teamID and ns.savedTeams[teamID] then
+		battleTeamID = teamID
+	end
 end
 
 local watcher = {}

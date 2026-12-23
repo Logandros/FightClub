@@ -1,5 +1,17 @@
 Fight Club Pets (unreleased)
 
+- **Battle timer**: a stopwatch sits next to Pass during pet battles. It keeps counting through a `/reload` and stops when the battle ends. Click it to open Battle Data.
+- **Battle times**: for a battle fought with a saved team, Fight Club records how long it took and the result, per team and per trainer. Hover a team for its last and average time, its five fastest wins and its recent results. The Targets tab shows each team's record and best time against that trainer. A chat line announces a new best time (Options → Teams). The win-record reset also clears times.
+- The battle Notes button and the timer now sit together beside Pass, styled like the Pass and Auto buttons. The separate Battle Data icon is gone; the timer opens Battle Data instead.
+- **Teams search**: a search box above the Teams list finds teams by name, notes or pet names, including teams in collapsed groups.
+- **Teams for your target**: targeting a trainer with saved teams shows just those teams (linked to it or named after it). Click the "Teams for …" header to show everything until the target changes. Turn it off in Options → Teams.
+- **Export** a single team or group from its right-click menu, and the leveling queue from the Queue menu.
+- Deleting a team now asks first. **Ask before deleting teams or caging pets** (Options → Teams) turns off that question and the cage question. Releasing a pet always asks.
+- The four reminder options in Options → Extras are now two: **Remind me about injured pets** (after a battle, and when you target a trainer whose loaded team is hurt) and **Remind me to wear the Safari Hat**. Both use the same reminder window with Revive, Bandage and Safari Hat buttons; the separate "Pets Injured" window is gone. Turning off an old injury option or the popup switch carries over.
+- **Pet tags**: right-click a pet → Tag to mark it with one of eight marker icons, shown on its row.
+- **Hide pets**: right-click → Hide This Pet (or Hide This Species for pets you don't own). Filters → Show Hidden Pets brings them back, dimmed.
+- New Pets filters: **Expansion**, **Breed**, **Tags**, and **Other** (In a Team, Not in a Team, Has Notes, Tradable, Not Tradable, Two or More Copies, Species Has No Level 25, Found in Current Zone).
+
 - **Minimap button** (Options → Extras → Show minimap button): left-click opens or closes Fight Club, right-click opens Options, drag to move it around the minimap.
 
 - **Leveling preferences**: set a minimum and maximum level and health, an expected damage type, and "allow any Magic or Mechanical pet" for which queued pets may fill a leveling slot. Set them as defaults (Queue menu → Leveling Preferences), per group, or per team (right-click menus on the Teams tab). Team overrides group, group overrides default. Queued pets that don't qualify are greyed out and only used when no queued pet qualifies. Pause them from the Queue menu. Rematch team, group and default preferences come over on import.

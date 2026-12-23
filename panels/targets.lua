@@ -699,6 +699,14 @@ function panel:UpdateTeamList(teams)
 				prefix = prefix .. "[L] "
 			end
 			button.Label:SetText(prefix .. (team and team.name or teamID))
+			local rec = self.selectedNpcID and ns.battleTimer:GetStats(teamID, self.selectedNpcID)
+			if rec then
+				local summary = ns.battleTimer:FormatSummary(rec)
+				local wl = format("%d-%d", rec.wins or 0, rec.losses or 0)
+				button.Stats:SetText(summary and (wl .. "  ·  " .. summary) or wl)
+			else
+				button.Stats:SetText("")
+			end
 			-- Preferred is marked with "*"; loaded gets a soft selected wash.
 			ns.panelSurface:ApplyRowBackground(button.Background, loaded and "selected" or "normal")
 
@@ -986,6 +994,28 @@ function panel:Setup(frame)
 		button.Label:SetJustifyH("LEFT")
 		button.Label:SetWordWrap(false)
 
+		-- Record and battle times of this team against the selected target.
+		button.Stats = button:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+		button.Stats:SetPoint("TOPLEFT", button.Label, "BOTTOMLEFT", 0, -4)
+		button.Stats:SetPoint("RIGHT", button.Label, "RIGHT", 0, 0)
+		button.Stats:SetJustifyH("LEFT")
+		button.Stats:SetWordWrap(false)
+
+		button:SetScript("OnEnter", function(self)
+			if not (self.teamID and panel.selectedNpcID) then
+				return
+			end
+			local team = ns.savedTeams[self.teamID]
+			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+			GameTooltip:SetText(team and team.name or self.teamID, 1, 1, 1)
+			GameTooltip:AddLine("vs " .. ns.targetInfo:GetNpcName(panel.selectedNpcID), 1, 0.82, 0)
+			ns.battleTimer:AddTargetTooltipLines(GameTooltip, self.teamID, panel.selectedNpcID)
+			GameTooltip:AddLine(" ")
+			GameTooltip:AddLine("Click to load. Right-click for options.", 0.55, 0.55, 0.55)
+			GameTooltip:Show()
+		end)
+		button:SetScript("OnLeave", GameTooltip_Hide)
+
 		-- Three pet icons + ability ability icons (mouseover for ability details).
 		button.Pets = {}
 		for slot = 1, 3 do
@@ -1090,6 +1120,11 @@ function panel:Setup(frame)
 	ns.events:Register(panel, "FIGHTCLUB_TEAM_LOADED", function()
 		if panel.frame and panel.frame:IsShown() then
 			panel:Refresh()
+		end
+	end)
+	ns.events:Register(panel, "FIGHTCLUB_BATTLESTATS_CHANGED", function()
+		if panel.frame and panel.frame:IsShown() and panel.teamList then
+			panel:UpdateTeamList(panel.teamList.rows)
 		end
 	end)
 	ns.events:Register(panel, "FIGHTCLUB_TARGET_CHANGED", function()

@@ -13,14 +13,14 @@ local defaults = {
 	frameRelativePoint = "CENTER",
 	frameX = 0,
 	frameY = 0,
-	frameScale = C.DEFAULT_SCALE,
 	minimized = false,
 	useJournalReplacement = false,
 	showMinimapButton = true,
 	minimapAngle = 200, -- degrees around the minimap edge
 	cardSpeed = 0.2,
 	tooltipSpeed = 0.2,
-	confirmDeletes = true,
+	confirmDeletes = true, -- ask before deleting a team or caging a pet
+	filterTeamsForTarget = true, -- Teams list shows only the current target's teams
 	autobattleKey = "A",
 	PetNotes = {},
 	GroupOrder = { "group:favorites", "group:none" },
@@ -47,13 +47,12 @@ local defaults = {
 	showPetModels = true,
 	petDisplayMode = "3d", -- 3d | 2d
 	showSwapPetModels = false,
-	chromeShowAfterBattleIfInjured = true,
-	safariHatReminder = true,
-	showReminderPopup = true,
+	-- Reminder popup (Revive / Bandage / Safari Hat). Each kind has one switch.
+	injuryReminder = true, -- after battles, and on targeting a trainer whose loaded team is hurt
+	safariHatReminder = true, -- toolbar pulse + popup when the loaded team can level
 	notifySquirtDay = false,
 	notifySuperSquirtDay = false,
 	notifyPetBattleBonus = false,
-	warnInjuredOnTarget = true,
 	rematchMigrationDone = false,
 	rematchMigrationDontAsk = false,
 	-- Set when Rematch must be enabled + /reload to expose its SavedVariables.
@@ -73,6 +72,8 @@ local defaults = {
 	loadHealthiestAfterBattle = false,
 	-- Win/loss/draw per team (team.winrecord, Rematch format).
 	trackWinRecord = true,
+	-- Chat line when a team beats its fastest win against a trainer.
+	announceBestTimes = true,
 	rematchImportWinRecords = true,
 	winRecordImportDontAsk = false,
 	-- Random pet slots: "strict" | "normal" | "lenient".
@@ -110,6 +111,27 @@ ns.settings = setmetatable(settings, {
 
 -- Methods must use rawset so they are not written into SavedVariables.
 rawset(settings, "ApplyDefaults", function()
+	-- Four reminder switches became two. Anyone who had turned off an injury
+	-- reminder, or the popup as a whole, keeps injury reminders off; the
+	-- popup switch also covered the hat popup.
+	if FightClubSettings.injuryReminder == nil and (
+		FightClubSettings.chromeShowAfterBattleIfInjured ~= nil
+		or FightClubSettings.warnInjuredOnTarget ~= nil
+		or FightClubSettings.showReminderPopup ~= nil
+	) then
+		local popupOff = FightClubSettings.showReminderPopup == false
+		FightClubSettings.injuryReminder = not (popupOff
+			or FightClubSettings.chromeShowAfterBattleIfInjured == false
+			or FightClubSettings.warnInjuredOnTarget == false)
+		if popupOff then
+			FightClubSettings.safariHatReminder = false
+		end
+	end
+	-- The window scale setting was removed; drop any saved value.
+	FightClubSettings.frameScale = nil
+	FightClubSettings.chromeShowAfterBattleIfInjured = nil
+	FightClubSettings.warnInjuredOnTarget = nil
+	FightClubSettings.showReminderPopup = nil
 	copyDefaults(FightClubSettings, defaults)
 	-- Older builds defaulted Target Interact to "none", which silently skips load prompts
 	-- inside dungeons. Promote once to Rematch-like "prompt" unless the player already

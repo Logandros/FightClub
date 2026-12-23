@@ -151,6 +151,12 @@ local function createRow(parent)
 	button.QueueArrow:SetTexture("Interface\\AddOns\\FightClub\\media\\levelingstat")
 	button.QueueArrow:Hide()
 
+	-- Player's tag (marker icon), between the name and the family emblem.
+	button.Tag = button:CreateTexture(nil, "OVERLAY")
+	button.Tag:SetSize(16, 16)
+	button.Tag:SetPoint("RIGHT", button, "RIGHT", -44, 0)
+	button.Tag:Hide()
+
 	button.Favorite = button:CreateTexture(nil, "OVERLAY")
 	button.Favorite:SetSize(20, 20)
 	button.Favorite:SetPoint("TOPLEFT", button.Icon, "TOPLEFT", -6, 5)
@@ -207,6 +213,8 @@ local function fillRow(button, petKey, index)
 		ns.ink:ApplyFamilyRowWash(button, nil)
 		button.Favorite:Hide()
 		button.Status:Hide()
+		button.Tag:Hide()
+		button:SetAlpha(1)
 		return
 	end
 
@@ -246,8 +254,18 @@ local function fillRow(button, petKey, index)
 	end
 
 	button.Name:SetText(info.name)
-	-- Breed overlays the emblem; name only needs room for TypeDecal.
-	button.Name:SetPoint("RIGHT", -44, 0)
+	-- Breed overlays the emblem; name only needs room for TypeDecal (and a tag).
+	local tag = info.isOwned and ns.petMarks:GetTag(info.petID)
+	if tag then
+		button.Tag:SetTexture(ns.petMarks:GetTagTexture(tag))
+		button.Tag:Show()
+		button.Name:SetPoint("RIGHT", -62, 0)
+	else
+		button.Tag:Hide()
+		button.Name:SetPoint("RIGHT", -44, 0)
+	end
+	-- Hidden pets only show with "Show Hidden Pets"; dim them so they stand out.
+	button:SetAlpha(ns.petMarks:IsHidden(info) and 0.5 or 1)
 	ns.ink:StyleBreedOnEmblem(button, info.breedName)
 
 	-- Blue arrow left of the breed letters when this pet is in the leveling queue.
@@ -2030,6 +2048,30 @@ function panel:OpenPetMenu(petKey)
 				panel:AddPetToNewTeam(info.petID)
 			end,
 		}
+		local currentTag = ns.petMarks:GetTag(info.petID)
+		local tagMenu = { { text = "Tag", isTitle = true } }
+		for tag = 1, ns.petMarks.NUM_TAGS do
+			tagMenu[#tagMenu + 1] = {
+				text = ns.petMarks:GetTagLabel(tag),
+				checked = currentTag == tag,
+				func = function()
+					ns.petMarks:SetTag(info.petID, currentTag ~= tag and tag or nil)
+				end,
+			}
+		end
+		tagMenu[#tagMenu + 1] = {
+			text = "Remove Tag",
+			disabled = currentTag == nil,
+			func = function()
+				ns.petMarks:SetTag(info.petID, nil)
+			end,
+		}
+		menu[#menu + 1] = {
+			text = "Tag",
+			hasArrow = true,
+			submenu = tagMenu,
+			submenuWidth = 130,
+		}
 		if ns.queue and ns.queue:PetIDCanLevel(info.petID) then
 			local queued = ns.queue:IsPetLeveling(info.petID)
 			menu[#menu + 1] = {
@@ -2066,11 +2108,24 @@ function panel:OpenPetMenu(petKey)
 				text = "Put in Cage" .. blocked,
 				disabled = blocked ~= "",
 				func = function()
+					if ns.settings.confirmDeletes == false then
+						-- Skip the question; OnAccept does the same checks.
+						StaticPopupDialogs["FIGHTCLUB_CAGE_PET"].OnAccept(nil, info.petID)
+						return
+					end
 					StaticPopup_Show("FIGHTCLUB_CAGE_PET", info.name, nil, info.petID)
 				end,
 			}
 		end
 	end
+
+	local hidden = ns.petMarks:IsHidden(info)
+	menu[#menu + 1] = {
+		text = hidden and "Unhide" or (info.isOwned and "Hide This Pet" or "Hide This Species"),
+		func = function()
+			ns.petMarks:SetHidden(info, not hidden)
+		end,
+	}
 
 	menu[#menu + 1] = { text = "Cancel" }
 	showMenu(menu, "cursor")
@@ -2089,6 +2144,7 @@ end
 -- After a pet leaves the collection: drop cached info, close its card, prune the queue.
 local function onPetRemoved(petID)
 	ns.petInfo:Invalidate(petID)
+	ns.petMarks:Forget(petID)
 	if panel.selectedPetKey == petID then
 		panel.selectedPetKey = nil
 	end
@@ -2199,6 +2255,64 @@ function panel:OpenFilterMenu(anchor)
 		}
 	end
 
+	local expansionMenu = {
+		{ text = "Expansion", isTitle = true },
+	}
+	local numExpansions = GetNumExpansions and GetNumExpansions() or 11
+	for expansionID = 0, numExpansions - 1 do
+		local name = _G["EXPANSION_NAME" .. expansionID]
+		if name then
+			expansionMenu[#expansionMenu + 1] = {
+				text = name,
+				checked = not not filters.expansions[expansionID],
+				func = function() ns.filters:Toggle("expansions", expansionID) end,
+				keepShownOnClick = true,
+			}
+		end
+	end
+
+	local breedMenu = {
+		{ text = "Breed", isTitle = true },
+	}
+	for breedID = 3, 12 do
+		breedMenu[#breedMenu + 1] = {
+			text = ns.breed:GetName(breedID),
+			checked = not not filters.breeds[breedID],
+			func = function() ns.filters:Toggle("breeds", breedID) end,
+			keepShownOnClick = true,
+		}
+	end
+
+	local tagMenu = {
+		{ text = "Tags", isTitle = true },
+	}
+	for tag = 1, ns.petMarks.NUM_TAGS do
+		tagMenu[#tagMenu + 1] = {
+			text = ns.petMarks:GetTagLabel(tag),
+			checked = not not filters.tags[tag],
+			func = function() ns.filters:Toggle("tags", tag) end,
+			keepShownOnClick = true,
+		}
+	end
+	tagMenu[#tagMenu + 1] = {
+		text = "No Tag",
+		checked = not not filters.tags[0],
+		func = function() ns.filters:Toggle("tags", 0) end,
+		keepShownOnClick = true,
+	}
+
+	local otherMenu = {
+		{ text = "Other", isTitle = true },
+	}
+	for _, entry in ipairs(ns.filters.OTHER) do
+		otherMenu[#otherMenu + 1] = {
+			text = entry.label,
+			checked = not not (filters.other and filters.other[entry.key]),
+			func = function() ns.filters:Toggle("other", entry.key) end,
+			keepShownOnClick = true,
+		}
+	end
+
 	local levelMenu = {
 		{ text = "Level", isTitle = true },
 		{
@@ -2292,7 +2406,36 @@ function panel:OpenFilterMenu(anchor)
 			submenu = levelMenu,
 			submenuWidth = 130,
 		},
-		{ text = "Expansion / Tags / Scripts: soon", disabled = true },
+		{
+			text = "Expansion",
+			hasArrow = true,
+			submenu = expansionMenu,
+			submenuWidth = 170,
+		},
+		{
+			text = "Breed",
+			hasArrow = true,
+			submenu = breedMenu,
+			submenuWidth = 110,
+		},
+		{
+			text = "Tags",
+			hasArrow = true,
+			submenu = tagMenu,
+			submenuWidth = 130,
+		},
+		{
+			text = "Other",
+			hasArrow = true,
+			submenu = otherMenu,
+			submenuWidth = 190,
+		},
+		{
+			text = format("Show Hidden Pets (%d)", ns.petMarks:CountHidden()),
+			checked = not not filters.showHidden,
+			func = function() ns.filters:Toggle("showHidden") end,
+			keepShownOnClick = true,
+		},
 		{
 			text = "Add Filtered to Queue",
 			func = function()

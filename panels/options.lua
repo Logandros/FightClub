@@ -310,6 +310,16 @@ function panel:UpdateTeamOptions()
 	if self.trackWins then
 		self.trackWins:SetChecked(ns.settings.trackWinRecord ~= false)
 	end
+	if self.targetFilter then
+		self.targetFilter:SetChecked(ns.settings.filterTeamsForTarget ~= false)
+	end
+	if self.confirmDeletes then
+		self.confirmDeletes:SetChecked(ns.settings.confirmDeletes ~= false)
+	end
+	if self.announceBest then
+		self.announceBest:SetChecked(ns.settings.announceBestTimes ~= false)
+		setCheckEnabled(self.announceBest, ns.settings.trackWinRecord ~= false)
+	end
 	if self.randomRulesButton then
 		self.randomRulesButton:SetText(randomRulesLabel(ns.settings.randomPetRules or "normal"))
 	end
@@ -519,39 +529,47 @@ function panel:Setup(frame)
 	minimapButton:SetPoint("TOPLEFT", chromeStrip, "BOTTOMLEFT", 0, -2)
 	self.minimapButton = minimapButton
 
-	local chromeInjured = makeCheckbox(child, "Show injury reminder after battle", ns.settings.chromeShowAfterBattleIfInjured ~= false, function(checked)
-		ns.settings.chromeShowAfterBattleIfInjured = checked and true or false
-	end)
-	chromeInjured:SetPoint("TOPLEFT", minimapButton, "BOTTOMLEFT", 0, -2)
-	self.chromeInjured = chromeInjured
-
-	local safariRem = makeCheckbox(child, "Remind me to equip the Safari Hat", ns.settings.safariHatReminder ~= false, function(checked)
-		ns.settings.safariHatReminder = checked and true or false
-		if ns.chrome and ns.chrome.Update then
-			ns.chrome:Update()
-		end
-	end)
-	safariRem:SetPoint("TOPLEFT", chromeInjured, "BOTTOMLEFT", 0, -2)
-	self.safariRem = safariRem
-
-	local reminderPopup = makeCheckbox(child, "Show hat and injury reminder popup", ns.settings.showReminderPopup ~= false, function(checked)
-		ns.settings.showReminderPopup = checked and true or false
-		if not checked and ns.chrome then
+	-- Both reminders share one popup with Revive, Bandage and Safari Hat buttons.
+	local function hideReminderIfBothOff()
+		if ns.settings.injuryReminder == false and ns.settings.safariHatReminder == false and ns.chrome then
 			ns.chrome.pendingPetsNotice = nil
 			local notice = ns.chrome.petsOpenNotice
 			if notice and notice:IsShown() then
 				notice:Hide()
 			end
 		end
-	end)
-	reminderPopup:SetPoint("TOPLEFT", safariRem, "BOTTOMLEFT", 0, -2)
-	self.reminderPopup = reminderPopup
+	end
 
-	local injuredWarn = makeCheckbox(child, "Warn when targeting an injured loaded team", ns.settings.warnInjuredOnTarget ~= false, function(checked)
-		ns.settings.warnInjuredOnTarget = checked and true or false
+	local injuryReminder = makeCheckbox(child, "Remind me about injured pets", ns.settings.injuryReminder ~= false, function(checked)
+		ns.settings.injuryReminder = checked and true or false
+		hideReminderIfBothOff()
 	end)
-	injuredWarn:SetPoint("TOPLEFT", reminderPopup, "BOTTOMLEFT", 0, -2)
-	self.injuredWarn = injuredWarn
+	injuryReminder:SetPoint("TOPLEFT", minimapButton, "BOTTOMLEFT", 0, -2)
+	injuryReminder:HookScript("OnEnter", function(btn)
+		GameTooltip:SetOwner(btn, "ANCHOR_RIGHT")
+		GameTooltip:SetText("Remind me about injured pets", 1, 1, 1)
+		GameTooltip:AddLine("Shows Revive and Bandage buttons after a battle that left pets hurt, and when you target a trainer whose loaded team is hurt.", 0.8, 0.8, 0.8, true)
+		GameTooltip:Show()
+	end)
+	injuryReminder:HookScript("OnLeave", GameTooltip_Hide)
+	self.injuryReminder = injuryReminder
+
+	local safariRem = makeCheckbox(child, "Remind me to wear the Safari Hat", ns.settings.safariHatReminder ~= false, function(checked)
+		ns.settings.safariHatReminder = checked and true or false
+		hideReminderIfBothOff()
+		if ns.chrome and ns.chrome.Update then
+			ns.chrome:Update()
+		end
+	end)
+	safariRem:SetPoint("TOPLEFT", injuryReminder, "BOTTOMLEFT", 0, -2)
+	safariRem:HookScript("OnEnter", function(btn)
+		GameTooltip:SetOwner(btn, "ANCHOR_RIGHT")
+		GameTooltip:SetText("Remind me to wear the Safari Hat", 1, 1, 1)
+		GameTooltip:AddLine("When the loaded team has a pet that can level and you aren't wearing the hat, the toolbar hat pulses and the reminder offers a button to put it on.", 0.8, 0.8, 0.8, true)
+		GameTooltip:Show()
+	end)
+	safariRem:HookScript("OnLeave", GameTooltip_Hide)
+	self.safariRem = safariRem
 
 	local modelsOn = not ns.npcModel or not ns.npcModel.ModelsEnabled or ns.npcModel:ModelsEnabled()
 	local petModels = makeCheckbox(child, "Use 3D models", modelsOn, function(checked)
@@ -561,7 +579,7 @@ function panel:Setup(frame)
 			ns.npcModel:RefreshDisplays()
 		end
 	end)
-	petModels:SetPoint("TOPLEFT", injuredWarn, "BOTTOMLEFT", 0, -2)
+	petModels:SetPoint("TOPLEFT", safariRem, "BOTTOMLEFT", 0, -2)
 	self.petModels = petModels
 
 	local swapPetModels = makeCheckbox(child, "Use 3D models for Switch Pet", ns.settings.showSwapPetModels == true, function(checked)
@@ -606,14 +624,24 @@ function panel:Setup(frame)
 	afterBattle:SetPoint("TOPLEFT", anyBreed, "BOTTOMLEFT", 0, -2)
 	self.healthiestAfterBattle = afterBattle
 
-	local trackWins = makeCheckbox(child, "Track win/loss records", ns.settings.trackWinRecord ~= false, function(checked)
+	local trackWins = makeCheckbox(child, "Track win records and battle times", ns.settings.trackWinRecord ~= false, function(checked)
 		ns.settings.trackWinRecord = checked and true or false
+		if self.announceBest then
+			setCheckEnabled(self.announceBest, checked)
+		end
 	end)
 	trackWins:SetPoint("TOPLEFT", afterBattle, "BOTTOMLEFT", -16, -2)
 	self.trackWins = trackWins
 
+	local announceBest = makeCheckbox(child, "Announce new best times in chat", ns.settings.announceBestTimes ~= false, function(checked)
+		ns.settings.announceBestTimes = checked and true or false
+	end)
+	announceBest:SetPoint("TOPLEFT", trackWins, "BOTTOMLEFT", 16, -2)
+	setCheckEnabled(announceBest, ns.settings.trackWinRecord ~= false)
+	self.announceBest = announceBest
+
 	local rulesLabel = child:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-	rulesLabel:SetPoint("TOPLEFT", trackWins, "BOTTOMLEFT", 4, -8)
+	rulesLabel:SetPoint("TOPLEFT", announceBest, "BOTTOMLEFT", -12, -8)
 	rulesLabel:SetText("Random pets:")
 	rulesLabel:SetJustifyH("LEFT")
 
@@ -646,9 +674,25 @@ function panel:Setup(frame)
 	end)
 	randomAbilities:SetPoint("TOPLEFT", aggressive, "BOTTOMLEFT", 0, -2)
 	self.randomAbilities = randomAbilities
+
+	local targetFilter = makeCheckbox(child, "Show only your target's teams in the Teams list", ns.settings.filterTeamsForTarget ~= false, function(checked)
+		ns.settings.filterTeamsForTarget = checked and true or false
+		if ns.panels.teams and ns.panels.teams.list then
+			ns.panels.teams:UpdateList()
+		end
+	end)
+	targetFilter:SetPoint("TOPLEFT", randomAbilities, "BOTTOMLEFT", -12, -8)
+	self.targetFilter = targetFilter
+
+	local confirmDeletes = makeCheckbox(child, "Ask before deleting teams or caging pets", ns.settings.confirmDeletes ~= false, function(checked)
+		ns.settings.confirmDeletes = checked and true or false
+	end)
+	confirmDeletes:SetPoint("TOPLEFT", targetFilter, "BOTTOMLEFT", 0, -2)
+	self.confirmDeletes = confirmDeletes
+
 	self:UpdateTeamOptions()
 
-	child.bottomAnchors = { levelingToast, randomAbilities }
+	child.bottomAnchors = { levelingToast, confirmDeletes }
 end
 
 function panel:UpdateJournalCheckbox()
@@ -673,19 +717,13 @@ function panel:OnShow()
 	if self.minimapButton then
 		self.minimapButton:SetChecked(ns.settings.showMinimapButton ~= false)
 	end
-	if self.chromeInjured then
-		self.chromeInjured:SetChecked(ns.settings.chromeShowAfterBattleIfInjured ~= false)
+	if self.injuryReminder then
+		self.injuryReminder:SetChecked(ns.settings.injuryReminder ~= false)
 	end
 	if self.safariRem then
 		self.safariRem:SetChecked(ns.settings.safariHatReminder ~= false)
 	end
-	if self.reminderPopup then
-		self.reminderPopup:SetChecked(ns.settings.showReminderPopup ~= false)
-	end
 	self:UpdateQueueOptions()
-	if self.injuredWarn then
-		self.injuredWarn:SetChecked(ns.settings.warnInjuredOnTarget ~= false)
-	end
 	if self.petModels then
 		local modelsOn = not ns.npcModel or not ns.npcModel.ModelsEnabled or ns.npcModel:ModelsEnabled()
 		self.petModels:SetChecked(modelsOn and true or false)
