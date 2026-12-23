@@ -532,39 +532,47 @@ function panel:Setup(frame)
 	minimapButton:SetPoint("TOPLEFT", chromeStrip, "BOTTOMLEFT", 0, -2)
 	self.minimapButton = minimapButton
 
-	local chromeInjured = makeCheckbox(child, "Show injury reminder after battle", ns.settings.chromeShowAfterBattleIfInjured ~= false, function(checked)
-		ns.settings.chromeShowAfterBattleIfInjured = checked and true or false
-	end)
-	chromeInjured:SetPoint("TOPLEFT", minimapButton, "BOTTOMLEFT", 0, -2)
-	self.chromeInjured = chromeInjured
-
-	local safariRem = makeCheckbox(child, "Remind me to equip the Safari Hat", ns.settings.safariHatReminder ~= false, function(checked)
-		ns.settings.safariHatReminder = checked and true or false
-		if ns.chrome and ns.chrome.Update then
-			ns.chrome:Update()
-		end
-	end)
-	safariRem:SetPoint("TOPLEFT", chromeInjured, "BOTTOMLEFT", 0, -2)
-	self.safariRem = safariRem
-
-	local reminderPopup = makeCheckbox(child, "Show hat and injury reminder popup", ns.settings.showReminderPopup ~= false, function(checked)
-		ns.settings.showReminderPopup = checked and true or false
-		if not checked and ns.chrome then
+	-- Both reminders share one popup with Revive, Bandage and Safari Hat buttons.
+	local function hideReminderIfBothOff()
+		if ns.settings.injuryReminder == false and ns.settings.safariHatReminder == false and ns.chrome then
 			ns.chrome.pendingPetsNotice = nil
 			local notice = ns.chrome.petsOpenNotice
 			if notice and notice:IsShown() then
 				notice:Hide()
 			end
 		end
-	end)
-	reminderPopup:SetPoint("TOPLEFT", safariRem, "BOTTOMLEFT", 0, -2)
-	self.reminderPopup = reminderPopup
+	end
 
-	local injuredWarn = makeCheckbox(child, "Warn when targeting an injured loaded team", ns.settings.warnInjuredOnTarget ~= false, function(checked)
-		ns.settings.warnInjuredOnTarget = checked and true or false
+	local injuryReminder = makeCheckbox(child, "Remind me about injured pets", ns.settings.injuryReminder ~= false, function(checked)
+		ns.settings.injuryReminder = checked and true or false
+		hideReminderIfBothOff()
 	end)
-	injuredWarn:SetPoint("TOPLEFT", reminderPopup, "BOTTOMLEFT", 0, -2)
-	self.injuredWarn = injuredWarn
+	injuryReminder:SetPoint("TOPLEFT", minimapButton, "BOTTOMLEFT", 0, -2)
+	injuryReminder:HookScript("OnEnter", function(btn)
+		GameTooltip:SetOwner(btn, "ANCHOR_RIGHT")
+		GameTooltip:SetText("Remind me about injured pets", 1, 1, 1)
+		GameTooltip:AddLine("Shows Revive and Bandage buttons after a battle that left pets hurt, and when you target a trainer whose loaded team is hurt.", 0.8, 0.8, 0.8, true)
+		GameTooltip:Show()
+	end)
+	injuryReminder:HookScript("OnLeave", GameTooltip_Hide)
+	self.injuryReminder = injuryReminder
+
+	local safariRem = makeCheckbox(child, "Remind me to wear the Safari Hat", ns.settings.safariHatReminder ~= false, function(checked)
+		ns.settings.safariHatReminder = checked and true or false
+		hideReminderIfBothOff()
+		if ns.chrome and ns.chrome.Update then
+			ns.chrome:Update()
+		end
+	end)
+	safariRem:SetPoint("TOPLEFT", injuryReminder, "BOTTOMLEFT", 0, -2)
+	safariRem:HookScript("OnEnter", function(btn)
+		GameTooltip:SetOwner(btn, "ANCHOR_RIGHT")
+		GameTooltip:SetText("Remind me to wear the Safari Hat", 1, 1, 1)
+		GameTooltip:AddLine("When the loaded team has a pet that can level and you aren't wearing the hat, the toolbar hat pulses and the reminder offers a button to put it on.", 0.8, 0.8, 0.8, true)
+		GameTooltip:Show()
+	end)
+	safariRem:HookScript("OnLeave", GameTooltip_Hide)
+	self.safariRem = safariRem
 
 	local modelsOn = not ns.npcModel or not ns.npcModel.ModelsEnabled or ns.npcModel:ModelsEnabled()
 	local petModels = makeCheckbox(child, "Use 3D models", modelsOn, function(checked)
@@ -574,7 +582,7 @@ function panel:Setup(frame)
 			ns.npcModel:RefreshDisplays()
 		end
 	end)
-	petModels:SetPoint("TOPLEFT", injuredWarn, "BOTTOMLEFT", 0, -2)
+	petModels:SetPoint("TOPLEFT", safariRem, "BOTTOMLEFT", 0, -2)
 	self.petModels = petModels
 
 	local swapPetModels = makeCheckbox(child, "Use 3D models for Switch Pet", ns.settings.showSwapPetModels == true, function(checked)
@@ -785,19 +793,13 @@ function panel:OnShow()
 	if self.minimapButton then
 		self.minimapButton:SetChecked(ns.settings.showMinimapButton ~= false)
 	end
-	if self.chromeInjured then
-		self.chromeInjured:SetChecked(ns.settings.chromeShowAfterBattleIfInjured ~= false)
+	if self.injuryReminder then
+		self.injuryReminder:SetChecked(ns.settings.injuryReminder ~= false)
 	end
 	if self.safariRem then
 		self.safariRem:SetChecked(ns.settings.safariHatReminder ~= false)
 	end
-	if self.reminderPopup then
-		self.reminderPopup:SetChecked(ns.settings.showReminderPopup ~= false)
-	end
 	self:UpdateQueueOptions()
-	if self.injuredWarn then
-		self.injuredWarn:SetChecked(ns.settings.warnInjuredOnTarget ~= false)
-	end
 	if self.petModels then
 		local modelsOn = not ns.npcModel or not ns.npcModel.ModelsEnabled or ns.npcModel:ModelsEnabled()
 		self.petModels:SetChecked(modelsOn and true or false)

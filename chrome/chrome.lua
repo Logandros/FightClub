@@ -975,11 +975,12 @@ function chrome:RefreshPetsOpenNotice()
 end
 
 function chrome:ShowPetsOpenNotice(safariMissing, teamHurt, teamID, injuryScope)
-	-- Missing saved value stays on. When off, skip the popup and leave the journal closed.
-	if ns.settings.showReminderPopup == false then
-		return
+	-- Each half of the popup follows its own reminder setting.
+	if ns.settings.injuryReminder == false then
+		teamHurt = false
 	end
-	safariMissing = safariMissing and self:PlayerOwnsSafariHat() and not self:GetSafariBuffName()
+	safariMissing = safariMissing and ns.settings.safariHatReminder ~= false
+		and self:PlayerOwnsSafariHat() and not self:GetSafariBuffName()
 	if not safariMissing and not teamHurt then
 		return
 	end
@@ -1056,11 +1057,7 @@ function chrome:HandleSafariReminder(teamID)
 end
 
 function chrome:OnBattleClose()
-	if ns.settings.chromeShowAfterBattleIfInjured == false then
-		self:Update()
-		return
-	end
-	if self:AnyPetInjured() then
+	if ns.settings.injuryReminder ~= false and self:AnyPetInjured() then
 		self:ShowPetsOpenNotice(false, true, ns.settings.currentTeamID, "any")
 	end
 	self:Update()

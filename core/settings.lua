@@ -48,13 +48,12 @@ local defaults = {
 	showPetModels = true,
 	petDisplayMode = "3d", -- 3d | 2d
 	showSwapPetModels = false,
-	chromeShowAfterBattleIfInjured = true,
-	safariHatReminder = true,
-	showReminderPopup = true,
+	-- Reminder popup (Revive / Bandage / Safari Hat). Each kind has one switch.
+	injuryReminder = true, -- after battles, and on targeting a trainer whose loaded team is hurt
+	safariHatReminder = true, -- toolbar pulse + popup when the loaded team can level
 	notifySquirtDay = false,
 	notifySuperSquirtDay = false,
 	notifyPetBattleBonus = false,
-	warnInjuredOnTarget = true,
 	rematchMigrationDone = false,
 	rematchMigrationDontAsk = false,
 	-- Set when Rematch must be enabled + /reload to expose its SavedVariables.
@@ -113,6 +112,25 @@ ns.settings = setmetatable(settings, {
 
 -- Methods must use rawset so they are not written into SavedVariables.
 rawset(settings, "ApplyDefaults", function()
+	-- Four reminder switches became two. Anyone who had turned off an injury
+	-- reminder, or the popup as a whole, keeps injury reminders off; the
+	-- popup switch also covered the hat popup.
+	if FightClubSettings.injuryReminder == nil and (
+		FightClubSettings.chromeShowAfterBattleIfInjured ~= nil
+		or FightClubSettings.warnInjuredOnTarget ~= nil
+		or FightClubSettings.showReminderPopup ~= nil
+	) then
+		local popupOff = FightClubSettings.showReminderPopup == false
+		FightClubSettings.injuryReminder = not (popupOff
+			or FightClubSettings.chromeShowAfterBattleIfInjured == false
+			or FightClubSettings.warnInjuredOnTarget == false)
+		if popupOff then
+			FightClubSettings.safariHatReminder = false
+		end
+	end
+	FightClubSettings.chromeShowAfterBattleIfInjured = nil
+	FightClubSettings.warnInjuredOnTarget = nil
+	FightClubSettings.showReminderPopup = nil
 	copyDefaults(FightClubSettings, defaults)
 	-- Older builds defaulted Target Interact to "none", which silently skips load prompts
 	-- inside dungeons. Promote once to Rematch-like "prompt" unless the player already

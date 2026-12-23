@@ -8,6 +8,7 @@ Fight Club Pets (unreleased)
 - **Export** a single team or group from its right-click menu, and the leveling queue from the Queue menu.
 - **Window scale** slider in Options → Teams for the standalone window.
 - Deleting a team now asks first. **Ask before deleting teams or caging pets** (Options → Teams) turns off that question and the cage question. Releasing a pet always asks.
+- The four reminder options in Options → Extras are now two: **Remind me about injured pets** (after a battle, and when you target a trainer whose loaded team is hurt) and **Remind me to wear the Safari Hat**. Both use the same reminder window with Revive, Bandage and Safari Hat buttons; the separate "Pets Injured" window is gone. Turning off an old injury option or the popup switch carries over.
 - **Pet tags**: right-click a pet → Tag to mark it with one of eight marker icons, shown on its row.
 - **Hide pets**: right-click → Hide This Pet (or Hide This Species for pets you don't own). Filters → Show Hidden Pets brings them back, dimmed.
 - New Pets filters: **Expansion**, **Breed**, **Tags**, and **Other** (In a Team, Not in a Team, Has Notes, Tradable, Not Tradable, Two or More Copies, Species Has No Level 25, Found in Current Zone).

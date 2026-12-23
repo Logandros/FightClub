@@ -94,7 +94,7 @@ function ns.interact:ShouldWarnInjured(npcID)
 	if not npcID then
 		return false
 	end
-	if ns.settings.warnInjuredOnTarget == false then
+	if ns.settings.injuryReminder == false then
 		return false
 	end
 	if npcID == lastInjuredWarn then
@@ -297,24 +297,17 @@ function ns.interact:LayoutPromptButtons(showBrowse)
 	end
 end
 
+-- Same reminder popup as after a battle (Revive / Bandage, plus the Safari
+-- Hat when the team can level).
 function ns.interact:ShowInjuredPrompt(npcID)
-	self:EnsureInjuredPrompt()
-	local dialog = self.injuredPrompt
-	if not dialog then
+	local teamID = ns.savedTargets:GetPreferredTeamID(npcID)
+	if not (teamID and ns.chrome and ns.chrome.ShowPetsOpenNotice) then
 		return
 	end
-	local name = ns.targetInfo:GetNpcName(npcID)
-	dialog.npcID = npcID
-	local teamID = ns.savedTargets:GetPreferredTeamID(npcID)
-	dialog.teamID = teamID
-	dialog.Title:SetText("Pets Injured")
-	dialog.Text:SetText(format(
-		"Your team for %s is loaded, but pets on that team are hurt or dead.",
-		name
-	))
-	self:UpdateInjuredActions()
-	dialog:Show()
-	dialog:Raise()
+	if ns.chrome.RefreshSafariShine then
+		ns.chrome:RefreshSafariShine(teamID)
+	end
+	ns.chrome:ShowPetsOpenNotice(ns.chrome.safariShine and true or false, true, teamID, "team")
 end
 
 function ns.interact:ShowWindow(npcID)
@@ -610,248 +603,8 @@ function ns.interact:EnsurePrompt()
 	self:LayoutPromptButtons(false)
 end
 
-local function publicNumber(value)
-	if issecretvalue and issecretvalue(value) then
-		return nil
-	end
-	if type(value) ~= "number" then
-		return nil
-	end
-	return value
-end
-
-local function makeInjuredActionButton(parent, name)
-	local btn = CreateFrame("Button", name, parent, "SecureActionButtonTemplate")
-	btn:SetSize(36, 36)
-	btn:RegisterForClicks("AnyUp", "AnyDown")
-
-	btn.Icon = btn:CreateTexture(nil, "ARTWORK")
-	btn.Icon:SetAllPoints()
-	btn.Icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-
-	btn.Border = btn:CreateTexture(nil, "OVERLAY")
-	btn.Border:SetAllPoints()
-	btn.Border:SetTexture("Interface\\Buttons\\UI-Quickslot2")
-	btn.Border:SetTexCoord(0.2, 0.8, 0.2, 0.8)
-	btn.Border:SetVertexColor(0.65, 0.65, 0.65, 0.9)
-
-	btn.Count = btn:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
-	btn.Count:SetPoint("BOTTOMRIGHT", 2, 2)
-
-	btn.Cooldown = CreateFrame("Cooldown", nil, btn, "CooldownFrameTemplate")
-	btn.Cooldown:SetAllPoints()
-
-	btn:SetScript("OnLeave", GameTooltip_Hide)
-	return btn
-end
-
-local function applyReviveCooldown(btn, spellID)
-	if not btn or not btn.Cooldown then
-		return false
-	end
-	local start, duration, modRate
-	if C_Spell and C_Spell.GetSpellCooldown then
-		local info = C_Spell.GetSpellCooldown(spellID)
-		if type(info) == "table" then
-			start = publicNumber(info.startTime)
-			duration = publicNumber(info.duration)
-			modRate = publicNumber(info.modRate)
-		else
-			start = publicNumber(info)
-		end
-	elseif GetSpellCooldown then
-		local s, d = GetSpellCooldown(spellID)
-		start, duration = publicNumber(s), publicNumber(d)
-	end
-	if start and duration and duration > 1.5 then
-		btn.Cooldown:SetCooldown(start, duration, modRate)
-		return true
-	end
-	btn.Cooldown:Clear()
-	return false
-end
-
-function ns.interact:UpdateInjuredActions()
-	local dialog = self.injuredPrompt
-	if not dialog or not dialog.Heal then
-		return
-	end
-	local C = ns.constants
-	local injured = false
-	if ns.chrome then
-		if dialog.teamID and ns.chrome.TeamHasInjuredPets then
-			injured = ns.chrome:TeamHasInjuredPets(dialog.teamID)
-		elseif ns.chrome.AnyPetInjured then
-			injured = ns.chrome:AnyPetInjured()
-		end
-	end
-
-	local spellID = C.REVIVE_SPELL_ID
-	local spellIcon = (C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(spellID))
-		or (GetSpellTexture and GetSpellTexture(spellID))
-		or "Interface\\Icons\\Spell_Holy_DivineSpirit"
-	dialog.Heal.Icon:SetTexture(spellIcon)
-	local onCooldown = applyReviveCooldown(dialog.Heal, spellID)
-	dialog.Heal.onCooldown = onCooldown
-	if not InCombatLockdown() then
-		-- Keep the click wired so the secure button still fires, but dim when
-		-- Revive is on CD so it is obvious heal will not apply yet.
-		if injured then
-			dialog.Heal:SetAttribute("type", "spell")
-			dialog.Heal:SetAttribute("spell", spellID)
-		else
-			dialog.Heal:SetAttribute("type", nil)
-		end
-	end
-	local healDim = (not injured) or onCooldown
-	dialog.Heal.Icon:SetDesaturated(onCooldown)
-	dialog.Heal.Icon:SetVertexColor(healDim and 0.5 or 1, healDim and 0.5 or 1, healDim and 0.5 or 1)
-
-	local itemID = C.BANDAGE_ITEM_ID
-	local itemIcon = (C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(itemID))
-		or (GetItemIcon and GetItemIcon(itemID))
-		or "Interface\\Icons\\INV_Misc_Bandage_01"
-	local count = (C_Item and C_Item.GetItemCount and C_Item.GetItemCount(itemID))
-		or (GetItemCount and GetItemCount(itemID))
-		or 0
-	dialog.Bandage.Icon:SetTexture(itemIcon)
-	dialog.Bandage.Count:SetText(count > 0 and count or "")
-	if not InCombatLockdown() then
-		if injured and count > 0 then
-			dialog.Bandage:SetAttribute("type", "item")
-			dialog.Bandage:SetAttribute("item", "item:" .. itemID)
-		else
-			dialog.Bandage:SetAttribute("type", nil)
-		end
-	end
-	local dimBandage = (not injured) or count == 0
-	dialog.Bandage.Icon:SetVertexColor(dimBandage and 0.5 or 1, dimBandage and 0.5 or 1, dimBandage and 0.5 or 1)
-
-	-- If pets are healed, auto-close the warning.
-	if not injured and dialog:IsShown() then
-		dialog:Hide()
-	end
-end
-
-function ns.interact:EnsureInjuredPrompt()
-	if self.injuredPrompt then
-		return
-	end
-
-	local dialog = CreateFrame("Frame", "FightClubInjuredPrompt", UIParent, "BackdropTemplate")
-	dialog:SetSize(340, 170)
-	dialog:SetPoint("CENTER")
-	dialog:SetFrameStrata("DIALOG")
-	dialog:SetBackdrop({
-		bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
-		edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
-		tile = true,
-		tileSize = 32,
-		edgeSize = 32,
-		insets = { left = 8, right = 8, top = 8, bottom = 8 },
-	})
-	dialog:Hide()
-	dialog:EnableMouse(true)
-	dialog:SetMovable(true)
-	dialog:RegisterForDrag("LeftButton")
-	dialog:SetScript("OnDragStart", dialog.StartMoving)
-	dialog:SetScript("OnDragStop", dialog.StopMovingOrSizing)
-
-	dialog.Title = dialog:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-	dialog.Title:SetPoint("TOP", 0, -16)
-
-	dialog.Text = dialog:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-	dialog.Text:SetPoint("TOPLEFT", 20, -38)
-	dialog.Text:SetPoint("TOPRIGHT", -20, -38)
-	dialog.Text:SetJustifyH("CENTER")
-	dialog.Text:SetWordWrap(true)
-
-	-- Exact width of three 36px icons + two 10px gaps so the row centers cleanly.
-	local actions = CreateFrame("Frame", nil, dialog)
-	actions:SetSize(36 * 3 + 10 * 2, 36)
-	actions:SetPoint("BOTTOM", 0, 44)
-
-	dialog.Heal = makeInjuredActionButton(actions, "FightClubInjuredHeal")
-	dialog.Heal:SetPoint("LEFT", actions, "LEFT", 0, 0)
-	dialog.Heal:SetScript("OnEnter", function(self)
-		GameTooltip:SetOwner(self, "ANCHOR_TOP")
-		GameTooltip:SetSpellByID(ns.constants.REVIVE_SPELL_ID)
-		-- Cooldown:GetCooldown() is not available on retail; use the flag from UpdateInjuredActions.
-		if self.onCooldown then
-			GameTooltip:AddLine("Revive Battle Pets is on cooldown.", 1, 0.35, 0.35, true)
-		end
-		GameTooltip:Show()
-	end)
-	dialog.Heal:SetScript("PostClick", function()
-		C_Timer.After(0.35, function()
-			ns.interact:UpdateInjuredActions()
-			if ns.chrome and ns.chrome.Update then
-				ns.chrome:Update()
-			end
-		end)
-	end)
-
-	dialog.Bandage = makeInjuredActionButton(actions, "FightClubInjuredBandage")
-	dialog.Bandage:SetPoint("LEFT", dialog.Heal, "RIGHT", 10, 0)
-	dialog.Bandage:SetScript("OnEnter", function(self)
-		GameTooltip:SetOwner(self, "ANCHOR_TOP")
-		GameTooltip:SetItemByID(ns.constants.BANDAGE_ITEM_ID)
-		GameTooltip:Show()
-	end)
-	dialog.Bandage:SetScript("PostClick", function()
-		C_Timer.After(0.35, function()
-			ns.interact:UpdateInjuredActions()
-			if ns.chrome and ns.chrome.Update then
-				ns.chrome:Update()
-			end
-		end)
-	end)
-
-	dialog.Dismiss = CreateFrame("Button", nil, actions)
-	dialog.Dismiss:SetSize(36, 36)
-	dialog.Dismiss:SetPoint("LEFT", dialog.Bandage, "RIGHT", 10, 0)
-	dialog.Dismiss.Icon = dialog.Dismiss:CreateTexture(nil, "ARTWORK")
-	dialog.Dismiss.Icon:SetAllPoints()
-	dialog.Dismiss.Icon:SetTexture("Interface\\Buttons\\UI-GroupLoot-Pass-Up")
-	dialog.Dismiss:SetScript("OnEnter", function(self)
-		GameTooltip:SetOwner(self, "ANCHOR_TOP")
-		GameTooltip:SetText("Dismiss", 1, 1, 1)
-		GameTooltip:Show()
-	end)
-	dialog.Dismiss:SetScript("OnLeave", GameTooltip_Hide)
-	dialog.Dismiss:SetScript("OnClick", function()
-		dialog:Hide()
-	end)
-
-	dialog.Open = CreateFrame("Button", nil, dialog, "UIPanelButtonTemplate")
-	dialog.Open:SetSize(120, 22)
-	dialog.Open:SetPoint("BOTTOM", 0, 14)
-	dialog.Open:SetText("Open Fight Club")
-	dialog.Open:SetScript("OnClick", function()
-		local npcID = dialog.npcID
-		dialog:Hide()
-		ns.interact:OpenTargetsForNpc(npcID)
-	end)
-
-	dialog:SetScript("OnShow", function(self)
-		ns.interact:UpdateInjuredActions()
-		self.elapsed = 0
-	end)
-	dialog:SetScript("OnUpdate", function(self, elapsed)
-		self.elapsed = (self.elapsed or 0) + elapsed
-		if self.elapsed < 0.25 then
-			return
-		end
-		self.elapsed = 0
-		ns.interact:UpdateInjuredActions()
-	end)
-
-	self.injuredPrompt = dialog
-end
-
 ns.events:Register(ns.interact, "FIGHTCLUB_READY", function(self)
 	self:EnsurePrompt()
-	self:EnsureInjuredPrompt()
 end)
 
 ns.events:Register(ns.interact, "FIGHTCLUB_TARGET_CHANGED", function(self, npcID)
@@ -878,9 +631,6 @@ function ns.interact:SuppressCurrent()
 	end
 	if self.prompt and self.prompt:IsShown() then
 		self.prompt:Hide()
-	end
-	if self.injuredPrompt and self.injuredPrompt:IsShown() then
-		self.injuredPrompt:Hide()
 	end
 end
 
