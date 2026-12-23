@@ -48,6 +48,7 @@ teams\savedGroups.lua
 teams\teamStrings.lua
 teams\rematchMigrate.lua
 teams\randomPets.lua
+teams\counterTeam.lua
 teams\loadouts.lua
 teams\loadTeam.lua
 teams\winRecord.lua

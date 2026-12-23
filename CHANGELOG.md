@@ -1,5 +1,6 @@
 Fight Club Pets (unreleased)
 
+- **Suggested team**: on the Targets tab, a trainer you have no team for shows a suggested team built from your own pets: for each of its pets, your best counter, with the abilities that hit it hardest. Hover a pet to see why it was picked (strong attacks, resisting the enemy's attacks, level, injuries). Click to load it, or right-click to save it as a team for that trainer. **Suggest Team** loads a suggestion for any trainer, even one you already have teams for. It's a quick estimate, not a battle simulation, so check it before tough fights.
 - **Battle timer**: a stopwatch sits next to Pass during pet battles. It keeps counting through a `/reload` and stops when the battle ends. Click it to open Battle Data.
 - **Battle times**: for a battle fought with a saved team, Fight Club records how long it took and the result, per team and per trainer. Hover a team for its last and average time, its five fastest wins and its recent results. The Targets tab shows each team's record and best time against that trainer. A chat line announces a new best time (Options → Teams). The win-record reset also clears times.
 - The battle Notes button and the timer now sit together beside Pass, styled like the Pass and Auto buttons. The separate Battle Data icon is gone; the timer opens Battle Data instead.
