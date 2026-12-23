@@ -23,7 +23,9 @@ local function ensureFilterTable()
 			levelMin = 1,
 			levelMax = 25,
 			breeds = {},
-			tags = {},
+			tags = {}, -- marker index 1-8, or 0 for "No Tag"
+			other = {}, -- see OTHER_FILTERS
+			showHidden = false,
 			scriptsOnly = false,
 			sort = "name",
 			reverse = false,
@@ -33,6 +35,9 @@ local function ensureFilterTable()
 	-- Migrate older saved filter tables.
 	if FightClubSettings.filters.battleOnly == nil then
 		FightClubSettings.filters.battleOnly = true
+	end
+	if type(FightClubSettings.filters.other) ~= "table" then
+		FightClubSettings.filters.other = {}
 	end
 	return FightClubSettings.filters
 end
@@ -145,6 +150,77 @@ local function matchesExpansion(info, expansions)
 	return not not expansions[expansionID]
 end
 
+-- "Other" filters. All picked ones must match.
+ns.filters.OTHER = {
+	{ key = "inTeam", label = "In a Team" },
+	{ key = "notInTeam", label = "Not in a Team" },
+	{ key = "hasNotes", label = "Has Notes" },
+	{ key = "tradable", label = "Tradable" },
+	{ key = "notTradable", label = "Not Tradable" },
+	{ key = "duplicates", label = "Two or More Copies" },
+	{ key = "no25", label = "Species Has No Level 25" },
+	{ key = "currentZone", label = "Found in Current Zone" },
+}
+
+-- Per-run facts about the whole collection: copies owned and level-25 owned
+-- per species.
+local speciesCount, speciesHas25 = {}, {}
+
+local function countCollection()
+	wipe(speciesCount)
+	wipe(speciesHas25)
+	for petKey in ns.roster:AllPets() do
+		local info = ns.petInfo:Get(petKey)
+		if info and info.valid and info.isOwned and info.speciesID then
+			speciesCount[info.speciesID] = (speciesCount[info.speciesID] or 0) + 1
+			if (info.level or 0) >= 25 then
+				speciesHas25[info.speciesID] = true
+			end
+		end
+	end
+end
+
+local function matchesOther(info, other, zone)
+	if other.inTeam or other.notInTeam then
+		local inTeam = info.isOwned and info.petID and ns.savedTeams:CountTeamsForPet(info.petID) > 0
+		if other.inTeam and not inTeam then
+			return false
+		end
+		if other.notInTeam and inTeam then
+			return false
+		end
+	end
+	if other.hasNotes and ns.notes:Get(info.speciesID) == "" then
+		return false
+	end
+	if other.tradable and not info.tradable then
+		return false
+	end
+	if other.notTradable and info.tradable then
+		return false
+	end
+	if other.duplicates and (speciesCount[info.speciesID] or 0) < 2 then
+		return false
+	end
+	if other.no25 and speciesHas25[info.speciesID] then
+		return false
+	end
+	if other.currentZone then
+		if not zone or not lowerText(info.sourceText):find(zone, 1, true) then
+			return false
+		end
+	end
+	return true
+end
+
+local function matchesTag(info, tags)
+	if not anySelected(tags) then
+		return true
+	end
+	local tag = info.isOwned and ns.petMarks:GetTag(info.petID) or 0
+	return not not tags[tag]
+end
+
 function ns.filters:Get()
 	return ensureFilterTable()
 end
@@ -180,6 +256,11 @@ function ns.filters:Reset()
 	ns.events:Fire("FIGHTCLUB_FILTERS_CHANGED")
 end
 
+-- Tags and hidden pets live outside the filter table; refilter when they change.
+ns.events:Register(ns.filters, "FIGHTCLUB_PET_MARKS_CHANGED", function()
+	ns.events:Fire("FIGHTCLUB_FILTERS_CHANGED")
+end)
+
 function ns.filters:GetResults()
 	return filtered
 end
@@ -193,6 +274,18 @@ function ns.filters:Run()
 	local filters = ensureFilterTable()
 	local words = parseSearch(filters.search)
 	local uniqueBest = {}
+	local other = filters.other or {}
+	local useOther = anySelected(other)
+	local zone
+	if other.currentZone then
+		zone = lowerText(GetZoneText and GetZoneText() or "")
+		if zone == "" then
+			zone = nil
+		end
+	end
+	if other.duplicates or other.no25 then
+		countCollection()
+	end
 
 	for petKey in ns.roster:AllPets() do
 		local info = ns.petInfo:Get(petKey)
@@ -206,6 +299,18 @@ function ns.filters:Run()
 			end
 
 			if ok and filters.favoritesOnly and not info.isFavorite then
+				ok = false
+			end
+
+			if ok and not filters.showHidden and ns.petMarks:IsHidden(info) then
+				ok = false
+			end
+
+			if ok and not matchesTag(info, filters.tags) then
+				ok = false
+			end
+
+			if ok and useOther and not matchesOther(info, other, zone) then
 				ok = false
 			end
 

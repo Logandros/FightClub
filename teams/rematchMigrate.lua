@@ -1407,8 +1407,8 @@ function ns.rematchMigrate:ShowImportDialog()
 	d.Edit:SetFocus()
 end
 
--- Export window (teams only; no queue export).
-function ns.rematchMigrate:ShowExportDialog(optionalText, summaryLabel)
+-- Export window. With no text it exports every team.
+function ns.rematchMigrate:ShowExportDialog(optionalText, summaryLabel, title)
 	local d = ensureExportDialog()
 	if importDialog and importDialog:IsShown() then
 		if importDialog.importBusy then
@@ -1417,7 +1417,7 @@ function ns.rematchMigrate:ShowExportDialog(optionalText, summaryLabel)
 		end
 		importDialog:Hide()
 	end
-	d.Title:SetText("Export Teams")
+	d.Title:SetText(title or "Export Teams")
 	if optionalText and optionalText ~= "" then
 		d.ShowExportText(optionalText, summaryLabel or format("Loaded %d characters — Ctrl+C to copy.", #optionalText))
 	else

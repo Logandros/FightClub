@@ -1,6 +1,6 @@
 local _, ns = ...
 
--- Battle chrome helpers (notes button, etc.). Autobattle remains owned by
+-- Battle chrome helpers (notes button, battle timer strip). Autobattle remains owned by
 -- Pet Battle Scripts (tdBattlePetScriptAutoButton); see battle/pbsPlugin.lua
 -- for Fight Club script keying only.
 
@@ -39,180 +39,75 @@ function battle:UpdateNotesButton()
 	end
 end
 
-local MICRO_BTN_SIZE = 24
-local MICRO_HOST_GAP = 8
+-- Utility strip: [Notes][03:27] on the wood rail left of Pass, built from the
+-- same red panel buttons as Pass and Auto so it reads as part of the bar.
+-- Clicking the timer opens Battle Data.
+local STRIP_HEIGHT = 22
+local NOTES_WIDTH = 30
+local TIMER_WIDTH = 66
+local STRIP_GAP = 2
+local STRIP_PAD = 3
 
--- Matched pair: same size, same dark recess, same icon inset. No gold frame,
--- no mouse-down offset (that left Notes stuck with a black corner).
-function battle:StyleMicroUtilityButton(btn, iconTexture, opts)
-	opts = opts or {}
-	btn:SetSize(MICRO_BTN_SIZE, MICRO_BTN_SIZE)
-	btn:EnableMouse(true)
+local function makePanelButton(parent, name, width)
+	local btn = CreateFrame("Button", name, parent, "UIPanelButtonTemplate")
+	btn:SetSize(width, STRIP_HEIGHT)
 	btn:RegisterForClicks("LeftButtonUp")
-
-	if btn.SetBackdrop then
-		btn:SetBackdrop(nil)
+	btn:SetMotionScriptsWhileDisabled(true)
+	if btn.Text then
+		btn.Text:SetText("")
 	end
-	if btn.Border then btn.Border:Hide() end
-	if btn.IconFill then btn.IconFill:Hide() end
-	if btn.Glyph then btn.Glyph:Hide() end
-	if btn.GlyphFill then btn.GlyphFill:Hide() end
-
-	if not btn.Plate then
-		btn.Plate = btn:CreateTexture(nil, "BACKGROUND")
-		btn.Plate:SetAllPoints()
-	end
-	-- Same dark well under both icons so Notes/Battle Data read as a set.
-	btn.Plate:SetColorTexture(0.08, 0.07, 0.06, 1)
-	btn.Plate:Show()
-
-	if not btn.Icon then
-		btn.Icon = btn:CreateTexture(nil, "ARTWORK")
-	end
-	btn.Icon:ClearAllPoints()
-	btn.Icon:SetPoint("TOPLEFT", 1, -1)
-	btn.Icon:SetPoint("BOTTOMRIGHT", -1, 1)
-	btn.Icon:Show()
-
-	if not btn.Hover then
-		btn.Hover = btn:CreateTexture(nil, "HIGHLIGHT")
-		btn.Hover:SetPoint("TOPLEFT", 1, -1)
-		btn.Hover:SetPoint("BOTTOMRIGHT", -1, 1)
-		btn.Hover:SetColorTexture(1, 1, 1, 0.15)
-	end
-
-	if iconTexture then
-		btn.Icon:SetTexture(iconTexture)
-		btn.Icon:SetTexCoord(opts.left or 0.08, opts.right or 0.92, opts.top or 0.08, opts.bottom or 0.92)
-	end
-
-	btn:SetScript("OnMouseDown", nil)
-	btn:SetScript("OnMouseUp", nil)
+	return btn
 end
 
--- Sit in the wood strip BETWEEN forfeit and the micro panel (outside the grid).
-function battle:LayoutMicroButtons()
+function battle:EnsureStrip()
+	if self.Strip then
+		return self.Strip
+	end
 	local bottom = PetBattleFrame and PetBattleFrame.BottomFrame
 	if not bottom then
-		return
-	end
-	local micro = bottom.MicroButtonFrame
-	local leftBound = bottom.ForfeitButton or bottom.CatchButton or bottom.Delimiter
-	local notes = self.NotesButton
-	local data = ns.battleData and ns.battleData.Button
-	local inBattle = C_PetBattles and C_PetBattles.IsInBattle and C_PetBattles.IsInBattle()
-	local hostH = MICRO_BTN_SIZE * 2 + MICRO_HOST_GAP
-
-	if not self.MicroUtilityHost then
-		self.MicroUtilityHost = CreateFrame("Frame", "FightClubMicroUtilityHost", UIParent)
-	end
-	local host = self.MicroUtilityHost
-	host:SetSize(MICRO_BTN_SIZE, hostH)
-	host:SetFrameStrata("FULLSCREEN")
-	host:SetFrameLevel(200)
-
-	local function prepare(btn)
-		if not btn then
-			return
-		end
-		btn:SetParent(host)
-		btn:SetFrameStrata("FULLSCREEN")
-		btn:SetFrameLevel(201)
-		btn:SetSize(MICRO_BTN_SIZE, MICRO_BTN_SIZE)
-		-- Re-apply even icon inset in case an older click script left it shifted.
-		if btn.Icon then
-			btn.Icon:ClearAllPoints()
-			btn.Icon:SetPoint("TOPLEFT", 1, -1)
-			btn.Icon:SetPoint("BOTTOMRIGHT", -1, 1)
-		end
-		btn:Show()
+		return nil
 	end
 
-	if not inBattle then
-		host:Hide()
-		if notes then notes:Hide() end
-		if data then data:Hide() end
-		return
-	end
-
-	host:ClearAllPoints()
-	host:SetSize(MICRO_BTN_SIZE, hostH)
-
-	local function placeInRecess()
-		if not (micro and micro:IsShown()) then
-			host:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", -120, 90)
-			return
-		end
-
-		local gapLeft = leftBound and leftBound:GetRight()
-		local gapRight = micro:GetLeft()
-		local _, microCY = micro:GetCenter()
-		if gapLeft and gapRight and microCY and (gapRight - gapLeft) >= MICRO_BTN_SIZE + 8 then
-			local cx = gapLeft + (gapRight - gapLeft) * 0.5
-			host:ClearAllPoints()
-			host:SetPoint("CENTER", UIParent, "BOTTOMLEFT", cx, microCY)
-		else
-			host:ClearAllPoints()
-			host:SetPoint("RIGHT", micro, "LEFT", -8, 0)
-		end
-	end
-
-	placeInRecess()
-	prepare(notes)
-	prepare(data)
-	if notes then
-		notes:ClearAllPoints()
-		notes:SetPoint("TOP", host, "TOP", 0, 0)
-	end
-	if data then
-		data:ClearAllPoints()
-		if notes then
-			data:SetPoint("TOP", notes, "BOTTOM", 0, -MICRO_HOST_GAP)
-		else
-			data:SetPoint("BOTTOM", host, "BOTTOM", 0, 0)
-		end
-	end
-	host:Show()
-
-	-- Coordinates are often nil on the opening frame; correct next tick.
-	C_Timer.After(0, function()
-		if C_PetBattles.IsInBattle() and host:IsShown() then
-			placeInRecess()
-		end
-	end)
-end
-
-function battle:SetupNotesButton()
-	if self.NotesButton or not PetBattleFrame or not PetBattleFrame.BottomFrame then
-		return
-	end
-
-	local btn = CreateFrame("Button", "FightClubNotesMicroButton", UIParent)
-	self:StyleMicroUtilityButton(btn, "Interface\\Icons\\INV_Misc_Note_01", {
-		left = 0.08, right = 0.92, top = 0.08, bottom = 0.92,
+	local strip = CreateFrame("Frame", "FightClubBattleStrip", bottom, "BackdropTemplate")
+	strip:SetSize(NOTES_WIDTH + TIMER_WIDTH + STRIP_GAP + STRIP_PAD * 2, STRIP_HEIGHT + STRIP_PAD * 2)
+	strip:SetFrameLevel(bottom:GetFrameLevel() + 20)
+	-- Dark recess like the plaques behind Pass and Auto.
+	strip:SetBackdrop({
+		bgFile = "Interface\\Buttons\\WHITE8X8",
+		edgeFile = "Interface\\Buttons\\WHITE8X8",
+		edgeSize = 1,
 	})
-	btn:Hide()
+	strip:SetBackdropColor(0.06, 0.03, 0.02, 0.9)
+	strip:SetBackdropBorderColor(0.32, 0.22, 0.1, 1)
+	strip:Hide()
 
-	btn:SetScript("OnEnter", function(self)
-		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+	-- Notes
+	local notes = makePanelButton(strip, "FightClubNotesMicroButton", NOTES_WIDTH)
+	notes:SetPoint("LEFT", strip, "LEFT", STRIP_PAD, 0)
+	notes.Icon = notes:CreateTexture(nil, "OVERLAY")
+	notes.Icon:SetSize(16, 16)
+	notes.Icon:SetPoint("CENTER", 0, 0)
+	notes.Icon:SetTexture("Interface\\Icons\\INV_Misc_Note_01")
+	notes.Icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+	notes:SetScript("OnEnter", function(btn)
+		GameTooltip:SetOwner(btn, "ANCHOR_TOP")
 		local teamID = ns.settings.currentTeamID
+		GameTooltip:SetText("Team notes", 1, 1, 1)
 		if isUserTeam(teamID) then
 			local team = ns.savedTeams[teamID]
-			GameTooltip:SetText("Notes", 1, 1, 1)
 			GameTooltip:AddLine(team and team.name or teamID, 0.9, 0.9, 0.9)
 			if teamHasNotes(teamID) then
-				GameTooltip:AddLine("Click to view or edit team notes.", 0.7, 0.7, 0.7, true)
+				GameTooltip:AddLine("Click to view or edit this team's notes.", 0.7, 0.7, 0.7, true)
 			else
-				GameTooltip:AddLine("Click to add team notes.", 0.7, 0.7, 0.7, true)
+				GameTooltip:AddLine("Click to add notes to this team.", 0.7, 0.7, 0.7, true)
 			end
 		else
-			GameTooltip:SetText("Notes", 1, 1, 1)
 			GameTooltip:AddLine("Load a Fight Club team to use notes.", 0.7, 0.7, 0.7, true)
 		end
 		GameTooltip:Show()
 	end)
-	btn:SetScript("OnLeave", GameTooltip_Hide)
-	btn:SetScript("OnClick", function()
+	notes:SetScript("OnLeave", GameTooltip_Hide)
+	notes:SetScript("OnClick", function(btn)
 		local teamID = ns.settings.currentTeamID
 		if not isUserTeam(teamID) then
 			return
@@ -220,13 +115,92 @@ function battle:SetupNotesButton()
 		local team = ns.savedTeams[teamID]
 		ns.notes:ShowTeamEditor(teamID, team and team.name, btn)
 	end)
-	btn:SetScript("OnShow", function()
+	notes:SetScript("OnShow", function()
 		battle:UpdateNotesButton()
 	end)
+	self.NotesButton = notes
 
-	self.NotesButton = btn
+	-- Timer (also the Battle Data button)
+	local timer = makePanelButton(strip, "FightClubBattleTimerButton", TIMER_WIDTH)
+	timer:SetPoint("LEFT", notes, "RIGHT", STRIP_GAP, 0)
+	timer.Display = ns.battleTimer:CreateDisplay(timer, "GameFontNormal")
+	timer:SetScript("OnEnter", function(btn)
+		ns.battleTimer:ShowButtonTooltip(btn)
+	end)
+	timer:SetScript("OnLeave", GameTooltip_Hide)
+	timer:SetScript("OnClick", function()
+		if ns.battleData then
+			if C_PetBattles.IsInBattle() and ns.battleData:GetLive() then
+				ns.battleData:ShowLive()
+			else
+				ns.battleData:ShowLast()
+			end
+		end
+	end)
+	ns.battleTimer.Button = timer
+	ns.battleTimer:UpdateDisplay()
+
+	if PetBattleFrame_UpdatePassButtonAndTimer then
+		hooksecurefunc("PetBattleFrame_UpdatePassButtonAndTimer", function()
+			battle:LayoutStrip()
+		end)
+	end
+
+	self.Strip = strip
 	self:UpdateNotesButton()
-	self:LayoutMicroButtons()
+	return strip
+end
+
+-- Left-most visible piece of the Pass area (PvP shows a turn-timer bar
+-- beside Pass; PvE shows Pass alone).
+local function passAreaAnchor()
+	local turnTimer = PetBattleFrame.BottomFrame.TurnTimer
+	local skip = turnTimer and turnTimer.SkipButton
+	if not (skip and skip:IsVisible()) then
+		return nil
+	end
+	local anchor, left = skip, skip:GetLeft()
+	for _, key in ipairs({ "TimerBG", "Bar", "ArtFrame", "ArtFrame2" }) do
+		local region = turnTimer[key]
+		if region and region.IsVisible and region:IsVisible() and region.GetLeft then
+			local l = region:GetLeft()
+			if l and left and l < left then
+				anchor, left = region, l
+			end
+		end
+	end
+	return anchor
+end
+
+function battle:LayoutStrip()
+	local strip = self:EnsureStrip()
+	if not strip then
+		return
+	end
+	if not C_PetBattles.IsInBattle() then
+		strip:Hide()
+		return
+	end
+	strip:ClearAllPoints()
+	local anchor = passAreaAnchor()
+	if anchor then
+		strip:SetPoint("RIGHT", anchor, "LEFT", -12, 0)
+	else
+		-- Pass is hidden (for example by another battle UI): sit above the bar.
+		strip:SetPoint("BOTTOM", PetBattleFrame.BottomFrame, "TOP", 0, 4)
+	end
+	strip:Show()
+	self:UpdateNotesButton()
+	ns.battleTimer:UpdateDisplay()
+end
+
+-- Kept for callers from older code paths.
+function battle:LayoutMicroButtons()
+	self:LayoutStrip()
+end
+
+function battle:SetupNotesButton()
+	self:EnsureStrip()
 end
 
 function battle:Setup()
@@ -234,11 +208,8 @@ function battle:Setup()
 		return
 	end
 	self.setupDone = true
-	self:SetupNotesButton()
-	if ns.battleData and ns.battleData.SetupButton then
-		ns.battleData:SetupButton()
-	end
-	self:LayoutMicroButtons()
+	self:EnsureStrip()
+	self:LayoutStrip()
 end
 
 function battle:ADDON_LOADED(addon)
@@ -250,22 +221,15 @@ end
 
 function battle:PET_BATTLE_OPENING_START()
 	-- Ensure the button exists even if PetBattleUI was already loaded oddly.
-	if not self.NotesButton then
+	if not self.Strip then
 		self.setupDone = false
 		self:Setup()
 	end
-	if self.NotesButton then
-		self.NotesButton:Show()
-		self:UpdateNotesButton()
-	end
-	if ns.battleData and ns.battleData.SetupButton then
-		ns.battleData:SetupButton()
-	end
-	self:LayoutMicroButtons()
-	-- Micro children often lack valid GetLeft until the next frame.
+	self:LayoutStrip()
+	-- Pass/turn-timer positions settle on the next frame.
 	C_Timer.After(0, function()
 		if C_PetBattles.IsInBattle() then
-			battle:LayoutMicroButtons()
+			battle:LayoutStrip()
 		end
 	end)
 end
@@ -275,14 +239,8 @@ function battle:PET_BATTLE_FINAL_ROUND()
 end
 
 function battle:PET_BATTLE_CLOSE()
-	if self.MicroUtilityHost then
-		self.MicroUtilityHost:Hide()
-	end
-	if self.NotesButton then
-		self.NotesButton:Hide()
-	end
-	if ns.battleData and ns.battleData.Button then
-		ns.battleData.Button:Hide()
+	if self.Strip then
+		self.Strip:Hide()
 	end
 
 	if ns.notes and ns.notes:IsShown() then

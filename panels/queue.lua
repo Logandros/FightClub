@@ -418,6 +418,17 @@ function panel:OpenQueueMenu(anchor)
 			end,
 		},
 		{
+			text = "Export String…",
+			func = function()
+				local text = ns.teamStrings:ExportQueue()
+				if text == "" then
+					print(ns.constants.CHAT_PREFIX .. " The leveling queue is empty.")
+					return
+				end
+				ns.rematchMigrate:ShowExportDialog(text, "Queue export ready — Ctrl+C to copy.", "Export Queue")
+			end,
+		},
+		{
 			text = "Import from Rematch",
 			-- Pets Queue pane imports leveling queue only (Teams → Import pulls teams).
 			func = function()

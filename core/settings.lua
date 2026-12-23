@@ -20,7 +20,8 @@ local defaults = {
 	minimapAngle = 200, -- degrees around the minimap edge
 	cardSpeed = 0.2,
 	tooltipSpeed = 0.2,
-	confirmDeletes = true,
+	confirmDeletes = true, -- ask before deleting a team or caging a pet
+	filterTeamsForTarget = true, -- Teams list shows only the current target's teams
 	autobattleKey = "A",
 	PetNotes = {},
 	GroupOrder = { "group:favorites", "group:none" },
@@ -73,6 +74,8 @@ local defaults = {
 	loadHealthiestAfterBattle = false,
 	-- Win/loss/draw per team (team.winrecord, Rematch format).
 	trackWinRecord = true,
+	-- Chat line when a team beats its fastest win against a trainer.
+	announceBestTimes = true,
 	rematchImportWinRecords = true,
 	winRecordImportDontAsk = false,
 	-- Random pet slots: "strict" | "normal" | "lenient".

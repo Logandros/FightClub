@@ -370,54 +370,9 @@ function module:ShowLive()
 	self:ShowExport(current or lastBattle)
 end
 
-function module:SetupButton()
-	if self.Button or not PetBattleFrame or not PetBattleFrame.BottomFrame then
-		return
-	end
-	local btn = CreateFrame("Button", "FightClubBattleDataButton", UIParent)
-	if ns.battle and ns.battle.StyleMicroUtilityButton then
-		ns.battle:StyleMicroUtilityButton(btn, "Interface\\AddOns\\FightClub\\media\\battledataicon")
-	else
-		btn:SetSize(22, 22)
-		btn.Icon = btn:CreateTexture(nil, "ARTWORK")
-		btn.Icon:SetAllPoints()
-		btn.Icon:SetTexture("Interface\\AddOns\\FightClub\\media\\battledataicon")
-	end
-	btn:Hide()
-
-	btn:SetScript("OnEnter", function(self)
-		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		GameTooltip:SetText("Battle Data", 1, 1, 1)
-		GameTooltip:AddLine("Open a copyable log of this battle (teams, rounds, combat text).", 0.7, 0.7, 0.7, true)
-		GameTooltip:Show()
-	end)
-	btn:SetScript("OnLeave", GameTooltip_Hide)
-	btn:SetScript("OnClick", function()
-		if current then
-			module:ShowLive()
-		else
-			module:ShowLast()
-		end
-	end)
-
-	self.Button = btn
-	if ns.battle and ns.battle.LayoutMicroButtons then
-		ns.battle:LayoutMicroButtons()
-	end
-end
-
 ns.events:Register(module, "PLAYER_LOGIN", function(self)
 	ns.events:Register(self, "PET_BATTLE_OPENING_START", function()
 		startBattle()
-		C_Timer.After(0, function()
-			if ns.battle and ns.battle.SetupNotesButton then
-				ns.battle:SetupNotesButton()
-			end
-			self:SetupButton()
-			if ns.battle and ns.battle.LayoutMicroButtons then
-				ns.battle:LayoutMicroButtons()
-			end
-		end)
 	end)
 	ns.events:Register(self, "PET_BATTLE_CLOSE", function()
 		-- FINAL_ROUND usually fires first; CLOSE is a safety net.

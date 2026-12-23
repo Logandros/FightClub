@@ -48,9 +48,95 @@ function panel:GetSideline()
 	return ns.savedTeams:GetSideline()
 end
 
+local function teamMatchesSearch(team, search)
+	if (team.name or ""):lower():find(search, 1, true) then
+		return true
+	end
+	if type(team.notes) == "string" and team.notes:lower():find(search, 1, true) then
+		return true
+	end
+	for s = 1, 3 do
+		local name = slotLabel(team.pets and team.pets[s])
+		if name and name:lower():find(search, 1, true) then
+			return true
+		end
+	end
+	return false
+end
+
+-- Teams for the current target: linked to it, or with its name in the team name.
+function panel:GetTargetTeams()
+	if ns.settings.filterTeamsForTarget == false or self.showAllTeams then
+		return nil
+	end
+	local npcID = ns.targetInfo and ns.targetInfo.currentTarget
+	if not npcID then
+		return nil
+	end
+	local list, seen = {}, {}
+	local linked = ns.savedTargets:GetTeams(npcID)
+	for _, teamID in ipairs(linked or {}) do
+		if ns.savedTeams[teamID] and not seen[teamID] then
+			seen[teamID] = true
+			list[#list + 1] = teamID
+		end
+	end
+	local npcName = ns.targetInfo:GetNpcName(npcID)
+	if npcName and not npcName:find("^NPC %d") then
+		npcName = npcName:lower()
+		for _, groupID in ipairs(ns.savedGroups:GetOrder()) do
+			local group = ns.savedGroups[groupID]
+			for _, teamID in ipairs(group and group.teams or {}) do
+				local team = ns.savedTeams[teamID]
+				if team and not seen[teamID] and (team.name or ""):lower():find(npcName, 1, true) then
+					seen[teamID] = true
+					list[#list + 1] = teamID
+				end
+			end
+		end
+	end
+	if #list == 0 then
+		return nil
+	end
+	return list, npcID
+end
+
 function panel:BuildListRows()
 	local rows = {}
 	local order = ns.savedGroups:GetOrder()
+
+	-- Searching: every matching team under its group, collapsed groups included.
+	local search = self.searchText
+	if search and search ~= "" then
+		for _, groupID in ipairs(order) do
+			local group = ns.savedGroups[groupID]
+			local header
+			for _, teamID in ipairs(group and group.teams or {}) do
+				local team = ns.savedTeams[teamID]
+				if team and teamMatchesSearch(team, search) then
+					if not header then
+						header = { kind = "group", groupID = groupID, group = group, forceExpanded = true }
+						rows[#rows + 1] = header
+					end
+					rows[#rows + 1] = { kind = "team", teamID = teamID, team = team, groupID = groupID }
+				end
+			end
+		end
+		self.rows = rows
+		return rows
+	end
+
+	-- Targeting a trainer: only its teams, with a header that shows everything.
+	local targetTeams, npcID = self:GetTargetTeams()
+	if targetTeams then
+		rows[#rows + 1] = { kind = "target", npcID = npcID }
+		for _, teamID in ipairs(targetTeams) do
+			rows[#rows + 1] = { kind = "team", teamID = teamID, team = ns.savedTeams[teamID] }
+		end
+		self.rows = rows
+		return rows
+	end
+
 	for _, groupID in ipairs(order) do
 		local group = ns.savedGroups[groupID]
 		if group then
@@ -125,12 +211,20 @@ function panel:LayoutList()
 
 		button:SetScript("OnEnter", function(self)
 			local row = self.row
-			if not row or row.kind ~= "team" or not ns.winRecord:Get(row.teamID) then
+			if not row or row.kind ~= "team" then
+				return
+			end
+			local hasTimes = ns.battleTimer and ns.battleTimer:GetStats(row.teamID)
+			if not hasTimes and not ns.winRecord:Get(row.teamID) then
 				return
 			end
 			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 			GameTooltip:SetText(row.team.name or row.teamID, 1, 1, 1)
-			ns.winRecord:AddTooltipLines(GameTooltip, row.teamID)
+			-- Battle times include the win/loss line; older teams may only
+			-- have a win record (imported from Rematch, or before times existed).
+			if not (hasTimes and ns.battleTimer:AddTeamTooltipLines(GameTooltip, row.teamID)) then
+				ns.winRecord:AddTooltipLines(GameTooltip, row.teamID)
+			end
 			GameTooltip:Show()
 		end)
 		button:SetScript("OnLeave", GameTooltip_Hide)
@@ -184,8 +278,16 @@ function panel:UpdateList()
 				button.WinText:Hide()
 				button.Label:ClearAllPoints()
 				button.Label:SetPoint("RIGHT", -TEAM_ICON_RESERVE, 0)
-				if row.kind == "group" then
-					ns.ink:SetExpandDisc(button, row.group.isExpanded, true)
+				if row.kind == "target" then
+					ns.ink:SetExpandDisc(button, false, false)
+					button.Label:SetPoint("LEFT", 8, 0)
+					local name = ns.targetInfo:GetNpcName(row.npcID)
+					button.Label:SetText("Teams for " .. name .. "  |cff8c8c8c(click to show all)|r")
+					button.Label:SetFontObject(GameFontNormalSmall)
+					button.Label:SetTextColor(1, 0.82, 0)
+					ns.panelSurface:ApplyRowBackground(button.Background, "header")
+				elseif row.kind == "group" then
+					ns.ink:SetExpandDisc(button, row.forceExpanded or row.group.isExpanded, true)
 					button.Label:SetPoint("LEFT", button.ExpandDisc, "RIGHT", 6, 0)
 					button.Label:SetText(row.group.name or row.groupID)
 					button.Label:SetFontObject(GameFontNormalSmall)
@@ -226,10 +328,17 @@ function panel:OnRowClick(row, mouseButton, anchor)
 	if not row then
 		return
 	end
+	if row.kind == "target" then
+		-- Show every team until the target changes.
+		self.showAllTeams = true
+		self.offset = 0
+		self:UpdateList()
+		return
+	end
 	if row.kind == "group" then
 		if mouseButton == "RightButton" then
 			self:OpenGroupMenu(row.groupID, anchor)
-		else
+		elseif not row.forceExpanded then
 			ns.savedGroups:ToggleExpanded(row.groupID)
 			self:UpdateList()
 		end
@@ -260,6 +369,16 @@ function panel:OpenGroupMenu(groupID, anchor)
 				ns.preferences:ShowEditor("group", groupID)
 			end,
 		},
+		{
+			text = "Export Group…",
+			func = function()
+				ns.rematchMigrate:ShowExportDialog(
+					table.concat(ns.teamStrings:ExportGroup(groupID), "\n"),
+					"Group export ready — Ctrl+C to copy.",
+					"Export Group"
+				)
+			end,
+		},
 	}
 	if groupID ~= "group:favorites" and groupID ~= "group:none" then
 		menu[#menu + 1] = {
@@ -282,6 +401,32 @@ function panel:OpenGroupMenu(groupID, anchor)
 	menu[#menu + 1] = { text = "Cancel" }
 	showMenu(menu, anchor)
 end
+
+function panel:DeleteTeam(teamID)
+	if not ns.savedTeams[teamID] then
+		return
+	end
+	if panel.selectedTeamID == teamID then
+		panel.selectedTeamID = nil
+		ns.savedTeams:EmptySideline()
+	end
+	ns.savedTeams:Delete(teamID)
+	panel:Refresh()
+end
+
+StaticPopupDialogs["FIGHTCLUB_DELETE_TEAM"] = {
+	text = "Delete the team \"%s\"?",
+	button1 = DELETE,
+	button2 = CANCEL,
+	OnAccept = function(_, teamID)
+		panel:DeleteTeam(teamID)
+	end,
+	timeout = 0,
+	whileDead = true,
+	hideOnEscape = true,
+	showAlert = true,
+	preferredIndex = 3,
+}
 
 function panel:OpenTeamMenu(teamID, anchor)
 	local team = ns.savedTeams[teamID]
@@ -321,26 +466,33 @@ function panel:OpenTeamMenu(teamID, anchor)
 			ns.preferences:ShowEditor("team", teamID)
 		end,
 	}
-	if ns.winRecord:Get(teamID) then
+	menu[#menu + 1] = {
+		text = "Export Team…",
+		func = function()
+			ns.rematchMigrate:ShowExportDialog(
+				ns.teamStrings:ExportTeam(teamID) or "",
+				"Team export ready — Ctrl+C to copy.",
+				"Export Team"
+			)
+		end,
+	}
+	if ns.winRecord:Get(teamID) or (ns.battleTimer and ns.battleTimer:GetStats(teamID)) then
 		menu[#menu + 1] = {
-			text = "Reset Win Record",
+			text = "Reset Win Record and Times",
 			func = function()
 				ns.winRecord:Reset(teamID)
+				ns.battleTimer:ResetTeam(teamID)
 			end,
 		}
 	end
 	menu[#menu + 1] = {
 		text = "Delete",
 		func = function()
-			if ns.settings.confirmDeletes then
-				-- Simple confirm via second click pattern skipped; delete directly for v1.
+			if ns.settings.confirmDeletes == false then
+				panel:DeleteTeam(teamID)
+			else
+				StaticPopup_Show("FIGHTCLUB_DELETE_TEAM", team.name or teamID, nil, teamID)
 			end
-			if panel.selectedTeamID == teamID then
-				panel.selectedTeamID = nil
-				ns.savedTeams:EmptySideline()
-			end
-			ns.savedTeams:Delete(teamID)
-			panel:Refresh()
 		end,
 	}
 	menu[#menu + 1] = { text = "Cancel" }
@@ -1040,7 +1192,7 @@ function panel:Setup(frame)
 				end,
 			},
 			{
-				text = "Export",
+				text = "Export All Teams",
 				func = function()
 					ns.rematchMigrate:ShowExportDialog(
 						ns.teamStrings:ExportAll(),
@@ -1054,8 +1206,27 @@ function panel:Setup(frame)
 	bar.Import:SetPoint("LEFT", bar.SaveCurrent, "RIGHT", 6, 0)
 
 	-- List (same dark surface as Content — no InsetFrameTemplate marble mismatch)
+	local search = CreateFrame("EditBox", nil, frame, "SearchBoxTemplate")
+	search:SetHeight(20)
+	search:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", 8, -4)
+	search:SetWidth(LIST_WIDTH - 12)
+	search:SetAutoFocus(false)
+	if search.Instructions then
+		search.Instructions:SetText("Search teams, notes, pets")
+	end
+	search:SetScript("OnTextChanged", function(editBox)
+		if SearchBoxTemplate_OnTextChanged then
+			SearchBoxTemplate_OnTextChanged(editBox)
+		end
+		local text = strtrim(editBox:GetText() or ""):lower()
+		panel.searchText = text ~= "" and text or nil
+		panel.offset = 0
+		panel:UpdateList()
+	end)
+	self.searchBox = search
+
 	local list = ns.panelSurface:Create(frame)
-	list:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", 0, -4)
+	list:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", 0, -28)
 	list:SetPoint("BOTTOMLEFT", 0, 0)
 	list:SetWidth(LIST_WIDTH)
 	self.list = list
@@ -1082,7 +1253,7 @@ function panel:Setup(frame)
 
 	-- Editor
 	local editor = ns.panelSurface:Create(frame)
-	editor:SetPoint("TOPLEFT", list, "TOPRIGHT", 0, 0)
+	editor:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", LIST_WIDTH, -4)
 	editor:SetPoint("BOTTOMRIGHT", 0, 0)
 	self.editor = editor
 	ns.panelSurface:AddDivider(frame, list)
@@ -1460,6 +1631,11 @@ function panel:Setup(frame)
 			panel:Refresh()
 		end
 	end)
+	ns.events:Register(panel, "FIGHTCLUB_BATTLESTATS_CHANGED", function()
+		if panel.list then
+			panel:UpdateList()
+		end
+	end)
 	ns.events:Register(panel, "FIGHTCLUB_WINRECORD_CHANGED", function()
 		if panel.list then
 			panel:UpdateList()
@@ -1472,7 +1648,11 @@ function panel:Setup(frame)
 		end
 	end)
 	ns.events:Register(panel, "FIGHTCLUB_TARGET_CHANGED", function()
+		-- A new target ends "show all" and filters the list again.
+		panel.showAllTeams = nil
 		if panel.frame and panel.frame:IsShown() then
+			panel.offset = 0
+			panel:UpdateList()
 			panel:UpdateEditor()
 		end
 	end)

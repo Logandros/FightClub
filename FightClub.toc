@@ -34,6 +34,7 @@ collection\speciesInfo.lua
 collection\petInfo.lua
 collection\roster.lua
 collection\sort.lua
+collection\petMarks.lua
 collection\filters.lua
 
 cards\abilityTooltip.lua
@@ -70,6 +71,7 @@ battle\abilityBar.lua
 battle\petSwitcher.lua
 battle\battleData.lua
 battle\battleBreeds.lua
+battle\battleTimer.lua
 
 chrome\battleDates.lua
 chrome\chrome.lua
