@@ -634,6 +634,9 @@ function panel:UpdateDetail()
 		detail.Load:Disable()
 		detail.Assign:Disable()
 		detail.Create:Disable()
+		detail.Suggest:Disable()
+		self.suggestion = nil
+		detail.TeamsLabel:SetText("Your teams (top = preferred)")
 		self:UpdateEnemyPets(nil)
 		self:UpdateTeamList({})
 		self:UpdateTargetModel(nil)
@@ -663,12 +666,112 @@ function panel:UpdateDetail()
 	detail.Load:SetEnabled(#teams > 0)
 	detail.Assign:Enable()
 	detail.Create:Enable()
+	local hasEnemies = #(ns.notableData:GetPets(npcID) or {}) > 0
+	detail.Suggest:SetEnabled(hasEnemies)
+	-- With no saved team, the team strip offers a suggested counter team.
+	if #teams == 0 and hasEnemies then
+		self.suggestion = self:GetSuggestion(npcID)
+	else
+		self.suggestion = nil
+	end
+	detail.TeamsLabel:SetText(self.suggestion and "Suggested team from your pets" or "Your teams (top = preferred)")
 	self:UpdateTeamList(teams)
+end
+
+-- Cached per trainer until the collection changes (scoring walks every pet).
+function panel:GetSuggestion(npcID)
+	if self.suggestionCache and self.suggestionCache.npcID == npcID and not self.suggestionDirty then
+		return self.suggestionCache.result
+	end
+	self.suggestionDirty = nil
+	self.suggestionCache = { npcID = npcID, result = ns.counterTeam:Build(npcID) }
+	return self.suggestionCache.result
+end
+
+function panel:ShowSuggestionRow(button, suggestion)
+	button.teamID = nil
+	button.suggestion = suggestion
+	button:Show()
+	button.Label:SetText("|cffffd100Suggested team|r  |cff8c8c8c(click to load)|r")
+	button.Stats:SetText("Right-click to save it as a team for this target.")
+	ns.panelSurface:ApplyRowBackground(button.Background, "normal")
+	for slot = 1, 3 do
+		local petBtn = button.Pets[slot]
+		local pick = suggestion.slots[slot]
+		petBtn.display = nil
+		petBtn.pick = pick
+		if pick then
+			petBtn:Show()
+			petBtn.Icon:SetTexture(pick.info.icon or EMPTY_ICON)
+			petBtn.Icon:SetDesaturated(false)
+			for a = 1, 3 do
+				local ab = petBtn.abilities[a]
+				local abilityID = pick.abilities[a]
+				if abilityID and abilityID > 0 then
+					ab.abilityID = abilityID
+					ab.Icon:SetTexture(ns.petInfo:GetAbilityIcon(abilityID) or EMPTY_ICON)
+					ab:Show()
+				else
+					ab.abilityID = nil
+					ab:Hide()
+				end
+			end
+		else
+			petBtn:Hide()
+		end
+	end
+end
+
+function panel:LoadSuggestion(save)
+	local npcID = self.selectedNpcID
+	local suggestion = npcID and ns.counterTeam:Build(npcID)
+	if not suggestion then
+		print(ns.constants.CHAT_PREFIX .. " No suggestion: Fight Club doesn't know this target's pets, or none of yours can battle.")
+		return
+	end
+	ns.counterTeam:Load(suggestion, function(ok)
+		if save then
+			panel:SaveLoadoutForNpc(npcID)
+		end
+		panel:UpdateDetail()
+		if not ok then
+			print(ns.constants.CHAT_PREFIX .. " Some suggested pets or abilities didn't load. Try again in a moment.")
+		end
+	end)
+end
+
+-- Save what's in the battle slots as a team linked to the target, and mark it loaded.
+function panel:SaveLoadoutForNpc(npcID)
+	ns.savedTeams:EmptySideline()
+	local sideline = ns.savedTeams:GetSideline()
+	ns.savedTeams:FillFromLoadout(sideline)
+	sideline.name = ns.savedTeams:MakeUniqueName(npcName(npcID))
+	ns.savedTargets:AttachToSideline(npcID)
+	local teamID = ns.savedTeams:Create(sideline)
+	ns.savedTargets:AttachTeam(npcID, teamID, true)
+	ns.settings.currentTeamID = teamID
+	ns.events:Fire("FIGHTCLUB_TEAM_LOADED", teamID)
+	print(format("%s Saved |cffffffff%s|r as a team for %s.", ns.constants.CHAT_PREFIX, ns.savedTeams[teamID].name, npcName(npcID)))
 end
 
 function panel:UpdateTeamList(teams)
 	local list = self.teamList
 	if not list then
+		return
+	end
+	for _, button in ipairs(list.buttons) do
+		button.suggestion = nil
+		for slot = 1, 3 do
+			button.Pets[slot].pick = nil
+		end
+	end
+	if (not teams or #teams == 0) and self.suggestion then
+		list.rows = {}
+		list.Scroll:SetShown(false)
+		self:ShowSuggestionRow(list.buttons[1], self.suggestion)
+		for i = 2, #list.buttons do
+			list.buttons[i]:Hide()
+		end
 		return
 	end
 	list.rows = teams or {}
@@ -947,6 +1050,18 @@ function panel:Setup(frame)
 	detail.Create:SetScript("OnClick", function()
 		panel:CreateTeamForNpc()
 	end)
+	detail.Suggest = actionBtn("Suggest Team", 104)
+	detail.Suggest:SetPoint("LEFT", detail.Create, "RIGHT", 6, 0)
+	detail.Suggest:SetScript("OnClick", function()
+		panel:LoadSuggestion(false)
+	end)
+	detail.Suggest:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_TOP")
+		GameTooltip:SetText("Suggest Team", 1, 1, 1)
+		GameTooltip:AddLine("Load your best counter for each of this target's pets, with abilities that hit them hard. It isn't saved unless you save it.", 0.8, 0.8, 0.8, true)
+		GameTooltip:Show()
+	end)
+	detail.Suggest:SetScript("OnLeave", GameTooltip_Hide)
 
 	local teamListHeight = TEAM_ROW_VISIBLE * TEAM_ROW_HEIGHT
 	local teamList = CreateFrame("Frame", nil, detail)
@@ -1002,6 +1117,15 @@ function panel:Setup(frame)
 		button.Stats:SetWordWrap(false)
 
 		button:SetScript("OnEnter", function(self)
+			if self.suggestion then
+				GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+				GameTooltip:SetText("Suggested team", 1, 1, 1)
+				GameTooltip:AddLine("Your best counter for each of this target's pets, with abilities that hit them hard. Hover a pet to see why it was picked.", 0.8, 0.8, 0.8, true)
+				GameTooltip:AddLine(" ")
+				GameTooltip:AddLine("Click to load. Right-click to save it as a team.", 0.55, 0.55, 0.55)
+				GameTooltip:Show()
+				return
+			end
 			if not (self.teamID and panel.selectedNpcID) then
 				return
 			end
@@ -1026,6 +1150,12 @@ function panel:Setup(frame)
 			petBtn.Icon:SetAllPoints()
 			petBtn.Icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
 			petBtn:SetScript("OnEnter", function(self)
+				if self.pick then
+					GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+					ns.counterTeam:AddPickTooltip(GameTooltip, self.pick)
+					GameTooltip:Show()
+					return
+				end
 				showTeamPetTooltip(self, self.display)
 			end)
 			petBtn:SetScript("OnLeave", function()
@@ -1058,7 +1188,7 @@ function panel:Setup(frame)
 				ab:SetScript("OnEnter", function(self)
 					GameTooltip:Hide()
 					if self.abilityID and ns.abilityTooltip then
-						local display = petBtn.display
+						local display = petBtn.display or (petBtn.pick and petBtn.pick.info)
 						ns.abilityTooltip:Show(
 							self,
 							self.abilityID,
@@ -1083,6 +1213,19 @@ function panel:Setup(frame)
 
 		button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 		button:SetScript("OnClick", function(self, mouseButton)
+			if self.suggestion then
+				if mouseButton == "RightButton" then
+					showMenu({
+						{ text = "Suggested team", isTitle = true },
+						{ text = "Load", func = function() panel:LoadSuggestion(false) end },
+						{ text = "Save as Team for This Target", func = function() panel:LoadSuggestion(true) end },
+						{ text = "Cancel" },
+					}, self)
+				else
+					panel:LoadSuggestion(false)
+				end
+				return
+			end
 			if not self.teamID then
 				return
 			end
@@ -1121,6 +1264,9 @@ function panel:Setup(frame)
 		if panel.frame and panel.frame:IsShown() then
 			panel:Refresh()
 		end
+	end)
+	ns.events:Register(panel, "FIGHTCLUB_ROSTER_UPDATED", function()
+		panel.suggestionDirty = true
 	end)
 	ns.events:Register(panel, "FIGHTCLUB_BATTLESTATS_CHANGED", function()
 		if panel.frame and panel.frame:IsShown() and panel.teamList then

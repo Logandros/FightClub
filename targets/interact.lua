@@ -90,38 +90,48 @@ function ns.interact:ShouldInteract(npcID)
 	return true
 end
 
-function ns.interact:ShouldWarnInjured(npcID)
-	if not npcID then
-		return false
+-- Reminders for a trainer whose team is already loaded: nothing gets loaded,
+-- so the load-time reminders never run. The loaded team is shared by every
+-- character, so this is the usual case after switching characters.
+-- Returns injured, hatMissing (each only when its reminder is on).
+function ns.interact:GetLoadedReminders(npcID)
+	if not npcID or npcID == lastInjuredWarn then
+		return false, false
 	end
-	if ns.settings.injuryReminder == false then
-		return false
+	if not ns.savedTargets:HasTeams(npcID) or not self:IsTeamLoadedForTarget(npcID) then
+		return false, false
 	end
-	if npcID == lastInjuredWarn then
-		return false
-	end
-	if not ns.savedTargets:HasTeams(npcID) then
-		return false
-	end
-	if not self:IsTeamLoadedForTarget(npcID) then
-		return false
-	end
-	if InCombatLockdown() then
-		return false
+	if InCombatLockdown() or not ns.chrome then
+		return false, false
 	end
 	local teamID = ns.savedTargets:GetPreferredTeamID(npcID)
-	if not teamID or not ns.chrome or not ns.chrome.TeamHasInjuredPets then
-		return false
+	if not teamID then
+		return false, false
 	end
-	-- Only pets on this preferred team (not the whole journal).
-	if not ns.chrome:TeamHasInjuredPets(teamID) then
-		return false
+	-- Only pets on this preferred team (not the whole journal), and only when
+	-- Revive or a bandage can actually help.
+	local injured = ns.settings.injuryReminder ~= false
+		and ns.chrome.TeamHasInjuredPets and ns.chrome:TeamHasInjuredPets(teamID)
+		and not (ns.chrome.CanOfferHeal and not ns.chrome:CanOfferHeal())
+	local hatMissing = false
+	if ns.chrome.RefreshSafariShine then
+		ns.chrome:RefreshSafariShine(teamID)
+		hatMissing = ns.chrome.safariShine and true or false
 	end
-	-- Instance runs / post-revive CD: don't nag when neither Revive nor a bandage can help.
-	if ns.chrome.CanOfferHeal and not ns.chrome:CanOfferHeal() then
-		return false
+	return injured and true or false, hatMissing
+end
+
+-- Shows the reminder once per trainer until the target or hover moves on.
+function ns.interact:RemindLoaded(npcID)
+	local injured, hatMissing = self:GetLoadedReminders(npcID)
+	if not (injured or hatMissing) then
+		return
 	end
-	return true
+	lastInjuredWarn = npcID
+	local teamID = ns.savedTargets:GetPreferredTeamID(npcID)
+	if ns.chrome and ns.chrome.ShowPetsOpenNotice then
+		ns.chrome:ShowPetsOpenNotice(hatMissing, injured, teamID, "team")
+	end
 end
 
 local pendingInjuredOpen = false
@@ -297,19 +307,6 @@ function ns.interact:LayoutPromptButtons(showBrowse)
 	end
 end
 
--- Same reminder popup as after a battle (Revive / Bandage, plus the Safari
--- Hat when the team can level).
-function ns.interact:ShowInjuredPrompt(npcID)
-	local teamID = ns.savedTargets:GetPreferredTeamID(npcID)
-	if not (teamID and ns.chrome and ns.chrome.ShowPetsOpenNotice) then
-		return
-	end
-	if ns.chrome.RefreshSafariShine then
-		ns.chrome:RefreshSafariShine(teamID)
-	end
-	ns.chrome:ShowPetsOpenNotice(ns.chrome.safariShine and true or false, true, teamID, "team")
-end
-
 function ns.interact:ShowWindow(npcID)
 	self:OpenTargetsForNpc(npcID)
 end
@@ -353,10 +350,7 @@ function ns.interact:OnTargetChanged(npcID)
 		end
 		return
 	end
-	if self:ShouldWarnInjured(npcID) then
-		lastInjuredWarn = npcID
-		self:ShowInjuredPrompt(npcID)
-	end
+	self:RemindLoaded(npcID)
 end
 
 function ns.interact:ShouldMouseoverInteract(npcID)
@@ -387,6 +381,9 @@ end
 
 function ns.interact:ApplyMouseoverInteract(npcID)
 	if not self:ShouldMouseoverInteract(npcID) then
+		if mouseoverMode() ~= "none" then
+			self:RemindLoaded(npcID)
+		end
 		return
 	end
 	if ns.loadTeam and ns.loadTeam.ValidateLoadedTeam then
@@ -395,6 +392,7 @@ function ns.interact:ApplyMouseoverInteract(npcID)
 	-- Re-check after validate (loadout may now match preferred).
 	if self:IsTeamLoadedForTarget(npcID) then
 		lastMouseoverInteract = npcID
+		self:RemindLoaded(npcID)
 		return
 	end
 	-- Mouseover-only guard — do not set lastInteract (that blocked click re-prompts).
@@ -459,6 +457,9 @@ function ns.interact:OnMouseoverUnit()
 	-- Hovered a different NPC than the last prompt — allow returning to the old one.
 	if lastMouseoverInteract and lastMouseoverInteract ~= npcID then
 		lastMouseoverInteract = nil
+	end
+	if lastInjuredWarn and lastInjuredWarn ~= npcID then
+		lastInjuredWarn = nil
 	end
 	mouseoverToken = mouseoverToken + 1
 	local token = mouseoverToken
