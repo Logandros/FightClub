@@ -1,5 +1,7 @@
 Fight Club Pets (unreleased)
 
+Fight Club Pets 1.3.0
+
 - **Recovery row**: the injury reminder now shows your three battle pets with health bars, and dead pets are marked with a red glow and a skull. After Revive or a bandage goes off, both buttons rest for a moment so a quick second click can't spend another.
 - **Update Team**: after loading a team, swapping a pet or changing an ability marks the team "(changed)" on the Pets tab, and **Update Team** saves your current pets and abilities over it. Leveling, random and ignored slots stay as they are.
 - **Substitutes for missing pets**: loading a team with a pet you don't own now loads the closest pet you do own (same family, the same or similar abilities such as weather, stuns, heals or shields, and similar stats), says so in chat, and leaves the team unchanged. Check Pets lists the two closest for each missing pet. Turn it off in Options → Teams.
