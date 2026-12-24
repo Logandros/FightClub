@@ -48,6 +48,7 @@ Comments explain the code only, not who asked for a change or where files live o
   - set `## Version:` in `FightClub.toc` to the new version (the packager does not change it), and the `**Version:**` lines in `README.md` and `CURSEFORGE.md`;
   - rename the `Fight Club Pets (unreleased)` heading in `CHANGELOG.md` to `Fight Club Pets <version>` and add a new empty unreleased heading above it. `CHANGELOG.md` becomes the release notes.
 - Tag only from `main`, after the release commit is merged and the installed folder matches `main`. Then check the Release run on the Actions tab and the zip on the Releases page.
+- After tagging, update the description in `CURSEFORGE.md` by the rules in its "Updating the description at a release" section, and give the maintainer the new text to paste on CurseForge.
 - Files that should not ship to players (dev tools, agent docs, scripts) go in the `ignore` list in `.pkgmeta`. Do not change `package-as: FightClub`; players extract the zip straight into `Interface\AddOns`.
 
 ## Shared UI helpers
