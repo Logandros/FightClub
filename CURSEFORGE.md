@@ -1,4 +1,4 @@
-# CurseForge project draft (Fight Club Pets 1.1.3)
+# CurseForge project page (Fight Club Pets)
 
 Paste these into **Create Project** on CurseForge (WoW → Addons). Upload a zip of the `FightClub` folder (include `FightClub.toc` at the zip root as `FightClub/FightClub.toc`).
 
@@ -21,43 +21,65 @@ In-game name stays **Fight Club**; CurseForge listing name is **Fight Club Pets*
 | **Game versions** | Retail (match TOC Interface: 12.0.x / current) |
 | **Release type** | Release · **File name** e.g. `FightClub-1.1.3.zip` |
 
-## Description (Markdown — paste in Markdown mode)
+## Updating the description at a release
+
+The page has two lists that do different jobs. **What's New** covers only the current release. **Features** describes the whole addon and stays the same size. At each release:
+
+1. **Fold the old What's New into Features.** For each bullet, either work it into an existing Features line in a few words, or drop it (fixes, small tweaks, anything a player would find on their own).
+2. **Keep Features within its limits:** at most 8 lines, each one to three short sentences. To add something, tighten or replace words; don't just append. A new line only comes from splitting one that got too long, or replaces a weaker one.
+3. **Write the new What's New** from the release's CHANGELOG section: at most 10 bullets, one or two short sentences each, most interesting first.
+4. **Update the version line.** Leave older release notes off the page; the CHANGELOG link covers them, and CurseForge shows each file's notes.
+
+## Description (Markdown, paste in Markdown mode)
 
 ```markdown
-**Fight Club Pets** (in-game: **Fight Club**) is a retail pet journal alternative for managing battle pet teams, targets, and leveling — with battle UI polish, Squirt/bonus date tracking, and optional Rematch / Pet Battle Scripts integration.
+**Fight Club Pets** (in-game: **Fight Club**) is a pet journal for retail WoW. It manages battle pet teams, trainers and leveling, adds to the pet battle screen, and tracks Squirt and pet battle bonus days. It can import from Rematch and works with Pet Battle Scripts.
 
 **Author:** Logandros, with help from Cursor  
 **Version:** 1.3.0  
 **Source:** https://github.com/Logandros/FightClub
 
-**UI polish is a main focus right now.** **1.1.2** builds on the ink-sketch Pets three-pane layout with Import/Export polish, Target Interact mouseover Autoload, Autoload success sound, combat-safe journal sizing, Auto button hotkey, and Safari worn arrow at 30×30 — fully usable for teams, targets, queue, import, and battles. Expect more visual refinements; feedback on what feels rough is welcome.
+### What's New in 1.3.0
+
+- **Suggested teams** - Fight Club builds a counter team from your own pets for any trainer, with the best abilities picked for you.
+- **Battle timer and times** - A stopwatch on the battle bar, plus best, average and recent times for each team against each trainer.
+- **Check Pets** - Before you import or load a team, see which pets you're missing, breed differences, abilities you haven't unlocked, and injuries.
+- **Substitutes** - When a team uses a pet you don't have, the closest pet you own fills in.
+- **Send Team** - Share a team with a friend by character name or BattleTag.
+- **Update Team** - Changed a pet or ability after loading a team? Save it over the team in one click.
+- **Smarter Pets search** - Type filters like `level>20`, `breed=pp` or `ability=weather`. There are also new Expansion, Breed and Tag filters, pet tags, and hiding pets.
+- **Pet card stat preview** - See any pet's stats at any level, quality and breed. Pets can have their own notes too.
+- **In battle** - XP bars for your leveling pets, a cleaner Notes and timer bar, and a recovery reminder that shows your pets' health.
+- **Quality of life** - Team search, a Teams list that shows only your target's teams, team and group export, and a choice of what happens to your companion when a team loads.
+
+Every change, release by release: [CHANGELOG](https://github.com/Logandros/FightClub/blob/main/CHANGELOG.md)
 
 ### Features
 
-- **Teams & targets** — Save loadouts, organize groups, link teams to trainers. Multiple teams per target: preferred loads first; next healthy team if pets are hurt or dead.
-- **Pets** — Collection filters, type / Strong Vs / Tough Vs style filtering, pet cards, drag-to-slot loadouts, favorites and queue from menus.
-- **Leveling queue** — Queue pets to level into designated slots; sort / Active Sort / Rares First / Fill Queue; optional toast when a leveling pet is slotted.
-- **Target interact** — Prompt, open Targets, or autoload on hard-target. Heal / Bandage / Safari strip, Safari reminder, injured-team warning.
-- **Battle Dates** — Toolbar calendar for **Squirt**, **Super Squirt**, and **Pet Battle Bonus** (Sign of the Critter) windows, using NA dates on region 1 and EU dates on region 3, with optional notifications.
-- **In battle** — Larger ability icons with centered cooldown turn counts; switcher abilities + strong/weak arrows; optional enemy ability bar; Notes and Battle Data; Autobattle keybind when Rematch isn’t owning it.
-- **Rematch import** — Import teams, groups, and leveling queue. Autobattle scripts stay in Pet Battle Scripts and sync onto Fight Club teams when PBS is loaded.
+- **Teams and trainers** - Save teams in groups and link them to trainers. Target or hover a trainer to get a prompt, open its page, or autoload its team, with an optional sound. A trainer can have several teams: the preferred one loads first, or the next healthy one if pets are hurt.
+- **Pets** - A three-panel journal with filters for family, strong and tough matchups, source, rarity and more. Detailed pet cards show breeds, with breed detection built in. Drag pets into your slots, manage them from their menu (rename, cage, release, favorite, queue), and pick 2D or 3D models.
+- **Leveling queue** - Queue pets to level in chosen slots, picking healthy pets first, with an optional toast when one is slotted. Sort and fill the queue, add new pets automatically, and queue low-level pets when you import teams.
+- **Reminders** - Revive, Bandage and Safari Hat buttons on the toolbar, and a reminder when your team is hurt or could use the hat.
+- **In battle** - Larger ability icons with cooldown counts, strong and weak arrows on the pet switcher, an optional enemy ability bar, team notes, Battle Data and an Autobattle key.
+- **Battle Dates** - A toolbar calendar for Squirt, Super Squirt and Pet Battle Bonus days (NA and EU), with optional alerts.
+- **Import and export** - Import teams, groups and the leveling queue from Rematch, Xu-Fu or Fight Club strings. Pet Battle Scripts stay linked to your teams.
 
 ### How to use
 
 1. Install to `_retail_/Interface/AddOns/FightClub` and enable the addon.
 2. Open with `/fc`. Optionally check **Fight Club** on the Collections journal footer to replace the default pet journal.
-3. Build or import teams, link them on **Targets**, fill the **Queue** on the Pets tab (right pane).
-4. Set **Options → Target Interact** to Prompt or Autoload if desired.
-5. Use the toolbar calendar for Squirt / bonus dates.
+3. Build or import teams, link them on **Targets**, and fill the **Queue** on the Pets tab (right pane).
+4. Set **Options → Target Interact** to Prompt or Autoload if you like.
+5. Use the toolbar calendar for Squirt and bonus dates.
 
-Optional dependencies: [Rematch](https://www.curseforge.com/wow/addons/rematch), [Pet Battle Scripts](https://www.curseforge.com/wow/addons/tdbattlepetscript). If both addons autoload/prompt on target, disable one side’s interact options so they don’t race.
+Optional: [Rematch](https://www.curseforge.com/wow/addons/rematch) (for importing) and [Pet Battle Scripts](https://www.curseforge.com/wow/addons/tdbattlepetscript). If Rematch and Fight Club both autoload or prompt on target, turn off one of them so they don't race.
 
-`/fc` or `/fightclub` opens the journal. See in-game `/fc` help for more commands.
+`/fc` or `/fightclub` opens the journal. Type `/fc help` in game for more commands.
 
 ### FAQ
 
 **Can I uninstall Rematch?**  
-Yes — once you’re sure your teams and leveling queue are in Fight Club. Keep Rematch installed only while you import and visually compare. After you’ve settled on Fight Club, they aren’t meant to run side by side.
+Yes, once your teams and leveling queue are in Fight Club. Keep Rematch only while you import and compare; the two aren't meant to run side by side.
 
 Feedback: [GitHub Issues](https://github.com/Logandros/FightClub/issues) or comments here.
 ```
