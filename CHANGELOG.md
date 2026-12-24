@@ -1,5 +1,7 @@
 Fight Club Pets (unreleased)
 
+- The injury reminder now also comes up after you quit or forfeit a battle. The health a forfeit costs reaches the game a moment after the battle closes, so Fight Club now keeps checking for a few seconds instead of once.
+
 Fight Club Pets 1.3.0
 
 - **Recovery row**: the injury reminder now shows your three battle pets with health bars, and dead pets are marked with a red glow and a skull. After Revive or a bandage goes off, both buttons rest for a moment so a quick second click can't spend another.

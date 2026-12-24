@@ -1189,9 +1189,44 @@ function chrome:HandleSafariReminder(teamID)
 	self:Update()
 end
 
-function chrome:OnBattleClose()
-	if ns.settings.injuryReminder ~= false and self:AnyPetInjured() then
+-- After a battle, watch for injuries for a few seconds. Health lost by quitting
+-- or forfeiting reaches the journal a moment after the battle window closes, so
+-- one early check can miss it.
+local AFTER_BATTLE_CHECKS = { 0.5, 1.5, 3, 5 }
+local AFTER_BATTLE_WINDOW = 6
+
+-- Read the battle pets' health fresh instead of from the pet info cache.
+local function refreshLoadoutHealth()
+	for slot = 1, 3 do
+		local ok, petID = pcall(C_PetJournal.GetPetLoadOutInfo, slot)
+		if ok and type(petID) == "string" then
+			ns.petInfo:Invalidate(petID)
+		end
+	end
+end
+
+function chrome:CheckAfterBattle()
+	if not self.afterBattleUntil or GetTime() > self.afterBattleUntil then
+		return
+	end
+	if ns.settings.injuryReminder == false or C_PetBattles.IsInBattle() then
+		return
+	end
+	refreshLoadoutHealth()
+	if self:AnyPetInjured() then
+		-- One reminder per battle; the window keeps itself up to date after that.
+		self.afterBattleUntil = nil
 		self:ShowPetsOpenNotice(false, true, ns.settings.currentTeamID, "any")
+	end
+	self:Update()
+end
+
+function chrome:OnBattleClose()
+	self.afterBattleUntil = GetTime() + AFTER_BATTLE_WINDOW
+	for _, delay in ipairs(AFTER_BATTLE_CHECKS) do
+		C_Timer.After(delay, function()
+			chrome:CheckAfterBattle()
+		end)
 	end
 	self:Update()
 end
@@ -1505,10 +1540,17 @@ ns.events:Register(chrome, "PET_BATTLE_QUEUE_STATUS", function(self)
 end)
 
 ns.events:Register(chrome, "PET_BATTLE_CLOSE", function(self)
-	-- Defer so journal health has a moment to update.
-	C_Timer.After(0.5, function()
-		chrome:OnBattleClose()
-	end)
+	-- PET_BATTLE_CLOSE can fire twice per battle; the checks only restart the window.
+	self:OnBattleClose()
+end)
+
+-- The journal reporting new health during the window triggers a check right away.
+ns.events:Register(chrome, "PET_JOURNAL_LIST_UPDATE", function(self)
+	if self.afterBattleUntil then
+		C_Timer.After(0.1, function()
+			chrome:CheckAfterBattle()
+		end)
+	end
 end)
 
 ns.events:Register(chrome, "FIGHTCLUB_ROSTER_UPDATED", function(self)
