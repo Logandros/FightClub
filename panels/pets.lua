@@ -1189,14 +1189,21 @@ function panel:UpdateTeamPane()
 	if frame.TeamTitle then
 		frame.TeamTitle:SetText("Current Team")
 	end
+	local changedID = ns.loadTeam:GetChangedTeamID()
 	if frame.TeamHint then
 		local teamID = ns.settings.currentTeamID
 		local team = teamID and ns.savedTeams[teamID]
-		if team and team.name then
+		if changedID then
+			frame.TeamHint:SetText(format("%s |cffff9933(changed)|r", ns.savedTeams[changedID].name or "Team"))
+		elseif team and team.name then
 			frame.TeamHint:SetText(team.name)
 		else
 			frame.TeamHint:SetText("Drag pets from the list")
 		end
+	end
+	if frame.UpdateTeamButton then
+		frame.UpdateTeamButton.teamID = changedID
+		frame.UpdateTeamButton:SetShown(changedID ~= nil)
 	end
 
 	for slotIndex = 1, 3 do
@@ -1652,6 +1659,31 @@ function panel:Setup(frame)
 	teamTitle:SetJustifyH("LEFT")
 	teamTitle:SetText("Current Team")
 	frame.TeamTitle = teamTitle
+
+	-- Shown when the slots no longer match the team that was loaded.
+	local updateBtn = CreateFrame("Button", nil, teamPane, "UIPanelButtonTemplate")
+	updateBtn:SetSize(96, 20)
+	updateBtn:SetPoint("BOTTOMRIGHT", frame.TeamSlots[1], "TOPRIGHT", -2, 4)
+	updateBtn:SetText("Update Team")
+	updateBtn:Hide()
+	updateBtn:SetScript("OnClick", function(self)
+		local team = self.teamID and ns.savedTeams[self.teamID]
+		if team and ns.loadTeam:UpdateTeamFromLoadout(self.teamID) then
+			print(format("%s Updated |cffffffff%s|r with your current pets.", C and C.CHAT_PREFIX or "Fight Club", team.name or "team"))
+		end
+		panel:UpdateTeamPane()
+	end)
+	updateBtn:SetScript("OnEnter", function(self)
+		local team = self.teamID and ns.savedTeams[self.teamID]
+		GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+		GameTooltip:SetText("Update Team", 1, 1, 1)
+		GameTooltip:AddLine(format("Your pets or abilities no longer match %s. Save the current ones over it.",
+			team and team.name or "the loaded team"), 0.8, 0.8, 0.8, true)
+		GameTooltip:Show()
+	end)
+	updateBtn:SetScript("OnLeave", GameTooltip_Hide)
+	frame.UpdateTeamButton = updateBtn
+	teamHint:SetPoint("BOTTOMRIGHT", updateBtn, "BOTTOMLEFT", -4, 0)
 
 	-- Fixed-height model host so Current Team isn't pushed into a huge empty gap.
 	local modelHost = CreateFrame("Frame", nil, teamPane)

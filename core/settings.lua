@@ -88,6 +88,8 @@ local defaults = {
 	companionOnLoad = "game",
 	-- Offer to import teams other Fight Club users send you.
 	acceptSharedTeams = true,
+	-- Load the closest owned pet in place of a team pet you don't have.
+	substituteMissing = true,
 	-- Notes for one owned pet, by pet GUID (species notes are in PetNotes).
 	PetIDNotes = {},
 }

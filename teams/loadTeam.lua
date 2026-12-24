@@ -126,6 +126,7 @@ local function finishLoad()
 	clearPlan()
 
 	local team = teamID and ns.savedTeams[teamID]
+	ns.loadTeam.changedTeamID = nil
 	if team then
 		ns.settings.currentTeamID = teamID
 		for slot = 1, 3 do
@@ -208,6 +209,29 @@ local function startLoad(teamID)
 			resolved = ns.loadouts:FindHealthiestPetID(petID, skip)
 		end
 
+		-- A pet you don't own: fill in with the closest pet you do own.
+		local substitute
+		if not special and not resolved and ns.settings.substituteMissing ~= false and ns.substitutes then
+			local parsed = tag and ns.tags:Parse(tag)
+			local speciesID = (parsed and parsed.speciesID) or (type(petID) == "number" and petID > 0 and petID) or nil
+			if speciesID then
+				local skip = {}
+				for id in pairs(exclude) do
+					skip[id] = true
+				end
+				for id in pairs(teamPets) do
+					skip[id] = true
+				end
+				substitute = ns.substitutes:Best(speciesID, abilities, skip, parsed and parsed.breedID)
+				if substitute then
+					resolved = substitute.petID
+					local name = C_PetJournal.GetPetInfoBySpeciesID(speciesID)
+					print(format("%s Using %s in place of %s, which you don't have.", ns.constants.CHAT_PREFIX,
+						ns.substitutes:Describe(substitute), type(name) == "string" and name or "a missing pet"))
+				end
+			end
+		end
+
 		if special == "ignored" then
 			-- Leave journal slot alone.
 		elseif resolved and type(resolved) == "string" then
@@ -215,7 +239,11 @@ local function startLoad(teamID)
 			local a1 = abilities and abilities[1] or 0
 			local a2 = abilities and abilities[2] or 0
 			local a3 = abilities and abilities[3] or 0
-			if (a1 == 0 and a2 == 0 and a3 == 0) and tag then
+			if substitute then
+				a1, a2, a3 = substitute.abilities[1], substitute.abilities[2], substitute.abilities[3]
+			end
+			-- A substitute can't take the missing pet's abilities.
+			if (a1 == 0 and a2 == 0 and a3 == 0) and tag and not substitute then
 				a1, a2, a3 = ns.tags:GetAbilities(tag)
 			end
 			if special == "random" and ns.settings.randomAbilities then
@@ -319,7 +347,88 @@ function ns.loadTeam:ValidateLoadedTeam()
 	end
 	if not ns.savedTeams[teamID] or not self:TeamMatchesJournal(teamID) then
 		self:UnloadTeam()
+		-- Pets were swapped by hand: remember the team so it can be updated.
+		if ns.savedTeams[teamID] then
+			self.changedTeamID = teamID
+		end
 	end
+end
+
+-- Update Team -----------------------------------------------------------------
+-- After loading a team, swapping a pet or changing an ability makes the battle
+-- slots differ from the saved team. These let the player save the slots over it.
+
+local function abilitiesDiffer(saved, a1, a2, a3)
+	local loaded = { a1, a2, a3 }
+	for i = 1, 3 do
+		local want = saved and tonumber(saved[i]) or 0
+		if want > 0 and loaded[i] ~= want then
+			return true
+		end
+	end
+	return false
+end
+
+-- The team the slots came from (loaded, or unloaded by a manual swap), when the
+-- slots no longer match it. Returns nil when there is nothing to update.
+function ns.loadTeam:GetChangedTeamID()
+	if loading then
+		return nil
+	end
+	local teamID = ns.settings.currentTeamID or self.changedTeamID
+	local team = teamID and ns.savedTeams[teamID]
+	if not team then
+		self.changedTeamID = nil
+		return nil
+	end
+	for slot = 1, 3 do
+		local petID = team.pets and team.pets[slot]
+		local ok, loadedPetID, a1, a2, a3 = pcall(C_PetJournal.GetPetLoadOutInfo, slot)
+		if not ok then
+			return nil
+		end
+		if not ns.tags:IsSpecial(petID) then
+			if type(petID) == "string" and petID:find("^BattlePet%-") then
+				local standIn = ns.loadouts:IsHealthiestStandIn(petID, loadedPetID)
+				if loadedPetID ~= petID and not standIn then
+					return teamID
+				end
+				if not standIn and abilitiesDiffer(team.abilities and team.abilities[slot], a1, a2, a3) then
+					return teamID
+				end
+			elseif petID == nil and type(loadedPetID) == "string" then
+				return teamID
+			end
+		end
+	end
+	return nil
+end
+
+-- Saves the battle slots over the team. Leveling, random and ignored slots stay.
+function ns.loadTeam:UpdateTeamFromLoadout(teamID)
+	local team = teamID and ns.savedTeams[teamID]
+	if not team or InCombatLockdown() or C_PetBattles.IsInBattle() then
+		return false
+	end
+	for slot = 1, 3 do
+		if not ns.tags:IsSpecial(team.pets and team.pets[slot]) then
+			local ok, petID, a1, a2, a3 = pcall(C_PetJournal.GetPetLoadOutInfo, slot)
+			if ok and type(petID) == "string" then
+				ns.savedTeams:SetSlotPet(team, slot, petID, a1 or 0, a2 or 0, a3 or 0)
+			end
+		end
+	end
+	self.changedTeamID = nil
+	ns.savedTeams:SyncSidelineField(teamID, "pets")
+	ns.savedTeams:SyncSidelineField(teamID, "abilities")
+	ns.savedTeams:SyncSidelineField(teamID, "tags")
+	ns.settings.currentTeamID = teamID
+	for slot = 1, 3 do
+		ns.loadouts:SetSlotPetID(slot, team.pets[slot])
+	end
+	ns.savedTeams:TeamsChanged()
+	ns.events:Fire("FIGHTCLUB_TEAM_LOADED", teamID)
+	return true
 end
 
 local validatePending = false
@@ -342,6 +451,12 @@ end)
 
 ns.events:Register(ns.loadTeam, "FIGHTCLUB_READY", function(self)
 	self:ValidateLoadedTeam()
+end)
+
+-- Any other load (a team, a suggestion, random pets) replaces the changed team.
+-- ValidateLoadedTeam sets it again right after its own unload.
+ns.events:Register(ns.loadTeam, "FIGHTCLUB_TEAM_LOADED", function(self)
+	self.changedTeamID = nil
 end)
 
 --[[ Load healthiest: re-check after battles and heals ]]

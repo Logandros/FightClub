@@ -127,7 +127,8 @@ function ns.notes:Create(parent)
 	frame.Title:SetMaxLines(1)
 
 	local scroll = CreateFrame("ScrollFrame", nil, frame, "UIPanelScrollFrameTemplate")
-	scroll:SetPoint("TOPLEFT", 10, -28)
+	-- Starts below the close button so the scroll bar's up arrow doesn't cover it.
+	scroll:SetPoint("TOPLEFT", 10, -34)
 	scroll:SetPoint("BOTTOMRIGHT", -30, 36)
 
 	local edit = CreateFrame("EditBox", nil, scroll)
@@ -329,6 +330,15 @@ function ns.notes:ShowEditor(speciesID, petName, anchor, petID, speciesName)
 	self:UpdateScopeTabs()
 	frame:Show()
 	frame:Raise()
+	self:RaiseClose()
+end
+
+-- Reparenting resets frame levels; keep the close button above the scroll bar.
+function ns.notes:RaiseClose()
+	local frame = self.frame
+	if frame and frame.Close then
+		frame.Close:SetFrameLevel(frame:GetFrameLevel() + 10)
+	end
 end
 
 function ns.notes:SetTitleText(text)
@@ -385,4 +395,5 @@ function ns.notes:ShowTeamEditor(teamID, teamName, anchor, teamTable)
 	frame.EditBox:SetText(team.notes or "")
 	frame:Show()
 	frame:Raise()
+	self:RaiseClose()
 end

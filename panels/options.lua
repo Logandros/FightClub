@@ -374,6 +374,9 @@ function panel:UpdateTeamOptions()
 	if self.acceptShared then
 		self.acceptShared:SetChecked(ns.settings.acceptSharedTeams ~= false)
 	end
+	if self.substitute then
+		self.substitute:SetChecked(ns.settings.substituteMissing ~= false)
+	end
 end
 
 function panel:Setup(frame)
@@ -747,8 +750,21 @@ function panel:Setup(frame)
 	acceptShared:SetPoint("TOPLEFT", confirmDeletes, "BOTTOMLEFT", 0, -2)
 	self.acceptShared = acceptShared
 
+	local substitute = makeCheckbox(child, "Fill in for pets you don't own", ns.settings.substituteMissing ~= false, function(checked)
+		ns.settings.substituteMissing = checked and true or false
+	end)
+	substitute:SetPoint("TOPLEFT", acceptShared, "BOTTOMLEFT", 0, -2)
+	substitute:HookScript("OnEnter", function(btn)
+		GameTooltip:SetOwner(btn, "ANCHOR_RIGHT")
+		GameTooltip:SetText("Fill in for missing pets", 1, 1, 1)
+		GameTooltip:AddLine("When a team uses a pet you don't have, load the closest pet you own instead: same family, abilities that do the same job, similar stats. The team itself isn't changed.", 0.8, 0.8, 0.8, true)
+		GameTooltip:Show()
+	end)
+	substitute:HookScript("OnLeave", GameTooltip_Hide)
+	self.substitute = substitute
+
 	local companionLabelText = child:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-	companionLabelText:SetPoint("TOPLEFT", acceptShared, "BOTTOMLEFT", 4, -8)
+	companionLabelText:SetPoint("TOPLEFT", substitute, "BOTTOMLEFT", 4, -8)
 	companionLabelText:SetText("Companion after loading:")
 	companionLabelText:SetJustifyH("LEFT")
 

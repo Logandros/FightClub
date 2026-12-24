@@ -53,6 +53,7 @@ teams\counterTeam.lua
 teams\loadouts.lua
 teams\loadTeam.lua
 teams\winRecord.lua
+teams\substitutes.lua
 teams\importCheck.lua
 teams\teamShare.lua
 

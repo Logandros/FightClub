@@ -62,6 +62,16 @@ local function checkSlot(slot)
 	local info = slot.petID and ns.petInfo:Get(slot.petID)
 	if not info or not info.valid or not info.isOwned then
 		problems[#problems + 1] = RED .. "not in your collection|r"
+		-- Closest pets you own, which a team load uses in its place.
+		local subs = ns.substitutes:Find(speciesID, slot.abilities, { limit = 2, exclude = slot.exclude, breedID = slot.breedID })
+		if #subs > 0 then
+			local names = {}
+			for _, sub in ipairs(subs) do
+				local why = sub.reasons[1] and (" - " .. table.concat(sub.reasons, ", ", 1, math.min(2, #sub.reasons))) or ""
+				names[#names + 1] = ns.substitutes:Describe(sub) .. why
+			end
+			notes[#notes + 1] = format("%sclosest you own: %s|r", YELLOW, table.concat(names, "; "))
+		end
 		return speciesName(speciesID), problems, notes
 	end
 

@@ -1,5 +1,9 @@
 Fight Club Pets (unreleased)
 
+- **Recovery row**: the injury reminder now shows your three battle pets with health bars, and dead pets are marked with a red glow and a skull. After Revive or a bandage goes off, both buttons rest for a moment so a quick second click can't spend another.
+- **Update Team**: after loading a team, swapping a pet or changing an ability marks the team "(changed)" on the Pets tab, and **Update Team** saves your current pets and abilities over it. Leveling, random and ignored slots stay as they are.
+- **Substitutes for missing pets**: loading a team with a pet you don't own now loads the closest pet you do own (same family, the same or similar abilities such as weather, stuns, heals or shields, and similar stats), says so in chat, and leaves the team unchanged. Check Pets lists the two closest for each missing pet. Turn it off in Options → Teams.
+- The Notes window's close button no longer sits behind its scroll bar.
 - **Search filters**: the Pets search box understands filters such as `level>20`, `level=10-15`, `hp>=1500`, `speed=250-300`, `breed=pp`, `quality=rare`, `family=beast` and `expansion=df`, and `ability=bleed` searches ability names and descriptions. Use `!=` for "not". Hover the search box for the list.
 - **Stat preview** on the pet card: click (or scroll over) the level, quality or breed to see the pet's stats at any combination. Right-click steps back and Shift moves 5 levels. Abilities the shown level hasn't unlocked are greyed. Pets you don't own preview at Rare level 25.
 - **Notes for one pet**: the pet card's Notes now has **This Pet** and **Species** tabs, so a single pet can have its own note alongside the species note. Has Notes counts either.
