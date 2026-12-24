@@ -25,6 +25,17 @@ local function familyName(petType)
 	return _G["BATTLE_PET_NAME_" .. (petType or 0)] or "Unknown"
 end
 
+local function qualityRGB(quality)
+	local color = ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[(quality or 1) - 1]
+	if color then
+		return color.r, color.g, color.b
+	end
+	return 1, 1, 1
+end
+
+local PREVIEW_HEX = "|cff7fff7f"
+local MAX_PREVIEW_QUALITY = 4
+
 local function countSharedAbilities(a, b)
 	if not a or not b then
 		return 0
@@ -280,6 +291,52 @@ function ns.petCard:Create()
 	frame.Flags:SetPoint("TOPLEFT", frame.Level, "BOTTOMLEFT", 0, -6)
 	frame.Flags:SetJustifyH("LEFT")
 
+	-- Stat preview: click level, quality or breed to see the stats of any combination.
+	local function previewHit(region, field, title)
+		local hit = CreateFrame("Button", nil, frame)
+		hit:SetPoint("TOPLEFT", region, "TOPLEFT", -3, 3)
+		hit:SetPoint("BOTTOMRIGHT", region, "BOTTOMRIGHT", 3, -3)
+		hit:SetFrameLevel(frame:GetFrameLevel() + 5)
+		hit:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+		hit:EnableMouseWheel(true)
+		hit:SetScript("OnClick", function(_, button)
+			ns.petCard:StepPreview(field, button == "RightButton" and -1 or 1, IsShiftKeyDown())
+		end)
+		hit:SetScript("OnMouseWheel", function(_, delta)
+			ns.petCard:StepPreview(field, delta, IsShiftKeyDown())
+		end)
+		hit:SetScript("OnEnter", function(self)
+			GameTooltip:SetOwner(self, "ANCHOR_TOP")
+			GameTooltip:SetText("Preview " .. title, 1, 1, 1)
+			GameTooltip:AddLine("Click or scroll to see this pet's stats at another " .. title:lower() .. ". Right-click goes back.", 0.8, 0.8, 0.8, true)
+			if field == "level" then
+				GameTooltip:AddLine("Hold Shift to move 5 levels.", 0.8, 0.8, 0.8, true)
+			end
+			GameTooltip:Show()
+		end)
+		hit:SetScript("OnLeave", GameTooltip_Hide)
+		return hit
+	end
+	frame.LevelHit = previewHit(frame.Level, "level", "Level")
+	frame.QualityHit = previewHit(frame.Quality, "quality", "Quality")
+	frame.BreedHit = previewHit(frame.Breed, "breed", "Breed")
+
+	frame.PreviewReset = CreateFrame("Button", nil, frame)
+	frame.PreviewReset:SetPoint("TOPLEFT", frame.Flags, "TOPLEFT", -2, 2)
+	frame.PreviewReset:SetSize(90, 14)
+	frame.PreviewReset:SetFrameLevel(frame:GetFrameLevel() + 5)
+	frame.PreviewReset:SetScript("OnClick", function()
+		ns.petCard:ResetPreview()
+	end)
+	frame.PreviewReset:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_TOP")
+		GameTooltip:SetText("Previewed stats", 1, 1, 1)
+		GameTooltip:AddLine("These aren't this pet's real stats. Click to go back.", 0.8, 0.8, 0.8, true)
+		GameTooltip:Show()
+	end)
+	frame.PreviewReset:SetScript("OnLeave", GameTooltip_Hide)
+	frame.PreviewReset:Hide()
+
 	-- Same row as Flags: expansion name right-aligned. Anchor to Level (not Flags)
 	-- so Flags→Expansion does not create a circular SetPoint dependency.
 	frame.Expansion = frame:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
@@ -529,6 +586,69 @@ function ns.petCard:Create()
 	return frame
 end
 
+-- Preview state is { level, quality, breedID } while the card shows previewed stats.
+-- Pets you don't own always preview, starting at Rare level 25.
+function ns.petCard:StartPreview(info)
+	local frame = self.frame
+	if frame.preview then
+		return frame.preview
+	end
+	local possible = ns.breed:GetPossible(info.speciesID)
+	local breedID = info.breedID or (possible and possible[1])
+	if not breedID or not ns.breed:GetStats(info.speciesID, breedID, 4, 25) then
+		return nil
+	end
+	local owned = info.isOwned and (info.quality or 0) > 0
+	frame.preview = {
+		level = owned and info.level or 25,
+		quality = owned and info.quality or 4,
+		breedID = breedID,
+	}
+	return frame.preview
+end
+
+function ns.petCard:StepPreview(field, delta, shift)
+	local frame = self.frame
+	local info = frame and frame.petKey and ns.petInfo:Get(frame.petKey)
+	if not info or not info.valid then
+		return
+	end
+	local preview = self:StartPreview(info)
+	if not preview then
+		return
+	end
+	local step = delta > 0 and 1 or -1
+	if field == "level" then
+		preview.level = math.max(1, math.min(25, preview.level + step * (shift and 5 or 1)))
+	elseif field == "quality" then
+		local top = math.max(MAX_PREVIEW_QUALITY, info.quality or 0)
+		preview.quality = ((preview.quality - 1 + step) % top) + 1
+	elseif field == "breed" then
+		local list = ns.breed:GetPossible(info.speciesID) or { preview.breedID }
+		local index = 1
+		for i = 1, #list do
+			if list[i] == preview.breedID then
+				index = i
+			end
+		end
+		preview.breedID = list[((index - 1 + step) % #list) + 1]
+	end
+	-- Back on the pet's real values: drop the preview.
+	if info.isOwned and preview.level == info.level and preview.quality == info.quality
+		and preview.breedID == info.breedID then
+		frame.preview = nil
+	end
+	self:Update(frame.petKey)
+end
+
+function ns.petCard:ResetPreview()
+	local frame = self.frame
+	if frame and frame.preview then
+		frame.preview = nil
+		self:Update(frame.petKey)
+	end
+end
+
 function ns.petCard:FindSimilar(info, limit)
 	limit = limit or 3
 	if not info or not info.speciesID then
@@ -655,6 +775,22 @@ function ns.petCard:Update(petKey)
 		return
 	end
 
+	if frame.previewKey ~= petKey then
+		frame.preview = nil
+		frame.previewKey = petKey
+	end
+	if not info.isOwned then
+		self:StartPreview(info)
+	end
+	local preview = frame.preview
+	local previewHP, previewPower, previewSpeed
+	if preview then
+		previewHP, previewPower, previewSpeed = ns.breed:GetStats(info.speciesID, preview.breedID, preview.quality, preview.level)
+		if not previewHP then
+			preview = nil
+		end
+	end
+
 	frame.petKey = petKey
 	frame.maxHealth = info.maxHealth or 1000
 	frame.power = info.power or 100
@@ -690,7 +826,14 @@ function ns.petCard:Update(petKey)
 	if info.isWild then
 		flagBits[#flagBits + 1] = "Wild"
 	end
+	if preview then
+		table.insert(flagBits, 1, PREVIEW_HEX .. "Preview|r")
+		if not info.isOwned then
+			table.insert(flagBits, 2, "Not collected")
+		end
+	end
 	frame.Flags:SetText(table.concat(flagBits, "  ·  "))
+	frame.PreviewReset:SetShown(preview ~= nil and info.isOwned)
 
 	local expansionName = info.expansionName
 	if frame.Expansion then
@@ -725,6 +868,16 @@ function ns.petCard:Update(petKey)
 		frame.Power:SetText("—")
 		frame.Speed:SetText("—")
 	end
+	if preview then
+		frame.Level:SetText(format("%sLevel %d|r", PREVIEW_HEX, preview.level))
+		frame.Quality:SetText(qualityName(preview.quality))
+		frame.Quality:SetTextColor(qualityRGB(preview.quality))
+		frame.Breed:SetText(format("%sBreed %s|r", PREVIEW_HEX, ns.breed:GetName(preview.breedID) or "?"))
+		frame.Health:SetText(PREVIEW_HEX .. previewHP .. "|r")
+		frame.Power:SetText(PREVIEW_HEX .. previewPower .. "|r")
+		frame.Speed:SetText(PREVIEW_HEX .. previewSpeed .. "|r")
+		frame.maxHealth, frame.power, frame.speed = previewHP, previewPower, previewSpeed
+	end
 
 	frame.Family:SetText(familyName(info.petType))
 	local typeIcon = ns.petInfo:GetTypeIcon(info.petType)
@@ -744,7 +897,10 @@ function ns.petCard:Update(petKey)
 	self:UpdateModel(info)
 
 	-- Bars
-	if info.isOwned and (info.maxHealth or 0) > 0 then
+	if preview then
+		frame.HPBar:Show()
+		layoutStatusBar(frame.HPBar, previewHP, previewHP)
+	elseif info.isOwned and (info.maxHealth or 0) > 0 then
 		frame.HPBar:Show()
 		layoutStatusBar(frame.HPBar, info.health or 0, info.maxHealth or 0)
 	else
@@ -817,7 +973,11 @@ function ns.petCard:Update(petKey)
 			else
 				button.Name:SetText(name)
 			end
-			button.Icon:SetDesaturated(info.canBattle == false)
+			-- Abilities the shown level hasn't unlocked yet are greyed.
+			local shownLevel = preview and preview.level or (info.isOwned and info.level)
+			local locked = shownLevel and levelReq and shownLevel < levelReq
+			button.Icon:SetDesaturated(info.canBattle == false or not not locked)
+			button.Name:SetAlpha(locked and 0.5 or 1)
 
 			-- Custom family icons are omitted from the abilities list.
 			if button.TypeDecal then
@@ -908,7 +1068,8 @@ function ns.petCard:Update(petKey)
 	end)
 
 	frame.Notes:SetScript("OnClick", function()
-		ns.notes:ShowEditor(info.speciesID, info.speciesName or info.name, frame)
+		local petID = info.isOwned and info.petID or nil
+		ns.notes:ShowEditor(info.speciesID, info.name or info.speciesName, frame, petID, info.speciesName or info.name)
 	end)
 end
 

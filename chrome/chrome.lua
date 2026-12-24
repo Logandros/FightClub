@@ -708,6 +708,116 @@ local function makeNoticeActionButton(parent, name)
 	return btn
 end
 
+-- A second click right after a heal would spend another bandage or Revive before
+-- the pets' health updates. After one goes off, the buttons rest for a moment.
+local HEAL_LOCK = 1.5
+
+local function isActingClick(down)
+	return (down and true or false) == (GetCVarBool("ActionButtonUseKeyDown") and true or false)
+end
+
+local function healLocked(notice)
+	return notice.healLockUntil and GetTime() < notice.healLockUntil
+end
+
+-- One pet in the recovery row: icon, health bar, and a skull when dead.
+local function makeNoticePet(parent)
+	local pet = CreateFrame("Button", nil, parent)
+	pet:SetSize(40, 40)
+	pet.Icon = pet:CreateTexture(nil, "ARTWORK")
+	pet.Icon:SetPoint("TOPLEFT", 3, -3)
+	pet.Icon:SetPoint("BOTTOMRIGHT", -3, 3)
+	pet.Icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+	pet.Border = pet:CreateTexture(nil, "OVERLAY")
+	pet.Border:SetAllPoints()
+	pet.Border:SetTexture("Interface\\Common\\WhiteIconFrame")
+	pet.Glow = pet:CreateTexture(nil, "OVERLAY", nil, 2)
+	pet.Glow:SetPoint("TOPLEFT", -10, 10)
+	pet.Glow:SetPoint("BOTTOMRIGHT", 10, -10)
+	pet.Glow:SetTexture("Interface\\Buttons\\UI-ActionButton-Border")
+	pet.Glow:SetBlendMode("ADD")
+	pet.Glow:SetVertexColor(1, 0.1, 0.1, 1)
+	pet.Glow:Hide()
+	pet.Skull = pet:CreateTexture(nil, "OVERLAY", nil, 3)
+	pet.Skull:SetSize(20, 20)
+	pet.Skull:SetPoint("CENTER")
+	pet.Skull:SetTexture("Interface\\TargetingFrame\\UI-TargetingFrame-Skull")
+	pet.Skull:Hide()
+	pet.Health = CreateFrame("StatusBar", nil, pet)
+	pet.Health:SetSize(40, 5)
+	pet.Health:SetPoint("TOP", pet, "BOTTOM", 0, -2)
+	pet.Health:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
+	pet.Health.Back = pet.Health:CreateTexture(nil, "BACKGROUND")
+	pet.Health.Back:SetPoint("TOPLEFT", -1, 1)
+	pet.Health.Back:SetPoint("BOTTOMRIGHT", 1, -1)
+	pet.Health.Back:SetColorTexture(0, 0, 0, 0.8)
+	pet:SetScript("OnEnter", function(self)
+		local info = self.petID and ns.petInfo:Get(self.petID)
+		if not info or not info.valid then
+			return
+		end
+		GameTooltip:SetOwner(self, "ANCHOR_TOP")
+		GameTooltip:SetText(info.name or "Pet", info.qualityR or 1, info.qualityG or 1, info.qualityB or 1)
+		local health, maxHealth = publicNumber(info.health) or 0, publicNumber(info.maxHealth) or 0
+		if maxHealth > 0 and health <= 0 then
+			GameTooltip:AddLine("Dead", 1, 0.3, 0.3)
+		elseif maxHealth > 0 then
+			GameTooltip:AddLine(format("%d / %d health", health, maxHealth), 1, 1, 1)
+		end
+		GameTooltip:Show()
+	end)
+	pet:SetScript("OnLeave", GameTooltip_Hide)
+	pet:Hide()
+	return pet
+end
+
+-- Fills the recovery row from the battle slots. Returns true when it shows.
+local function updateNoticePets(notice, show)
+	local any = false
+	for slot = 1, 3 do
+		local pet = notice.Pets[slot]
+		local ok, petID = pcall(C_PetJournal.GetPetLoadOutInfo, slot)
+		local info = show and ok and type(petID) == "string" and ns.petInfo:Get(petID)
+		if info and info.valid then
+			any = true
+			pet.petID = petID
+			pet.Icon:SetTexture(info.icon)
+			pet.Border:SetVertexColor(info.qualityR or 1, info.qualityG or 1, info.qualityB or 1)
+			local health, maxHealth = publicNumber(info.health) or 0, publicNumber(info.maxHealth) or 0
+			local fraction = maxHealth > 0 and math.max(0, math.min(1, health / maxHealth)) or 1
+			local dead = maxHealth > 0 and health <= 0
+			pet.Health:SetMinMaxValues(0, 1)
+			pet.Health:SetValue(fraction)
+			pet.Health:SetStatusBarColor(1 - fraction, 0.25 + 0.6 * fraction, 0.2)
+			pet.Icon:SetDesaturated(dead)
+			pet.Glow:SetShown(dead)
+			pet.Skull:SetShown(dead)
+			pet:Show()
+		else
+			pet.petID = nil
+			pet:Hide()
+		end
+	end
+	if any then
+		local size, gap = 40, 14
+		for slot = 1, 3 do
+			local pet = notice.Pets[slot]
+			pet:ClearAllPoints()
+			pet:SetPoint("BOTTOM", notice, "BOTTOM", (slot - 2) * (size + gap), 92)
+		end
+	end
+	return any
+end
+
+-- Both heal buttons rest after either one goes off (one heals the whole team).
+local function lockHeals(notice)
+	notice.healLockUntil = GetTime() + HEAL_LOCK
+	if not InCombatLockdown() then
+		notice.Heal:SetAttribute("type", nil)
+		notice.Bandage:SetAttribute("type", nil)
+	end
+end
+
 local function noticeStillHurt(notice)
 	if not notice or not notice.teamHurt then
 		return false
@@ -788,6 +898,11 @@ function chrome:EnsurePetsOpenNotice()
 	notice.Text:SetJustifyH("CENTER")
 	notice.Text:SetJustifyV("TOP")
 
+	notice.Pets = {}
+	for slot = 1, 3 do
+		notice.Pets[slot] = makeNoticePet(notice)
+	end
+
 	notice.Heal = makeNoticeActionButton(notice, "FightClubNoticeHeal")
 	notice.Heal:Hide()
 	notice.Heal:SetScript("OnEnter", function(self)
@@ -804,12 +919,18 @@ function chrome:EnsurePetsOpenNotice()
 		end
 		chrome:RefreshPetsOpenNotice()
 	end)
-	notice.Heal:SetScript("PostClick", function()
+	notice.Heal:SetScript("PostClick", function(self, _, down)
+		if isActingClick(down) and self:GetAttribute("type") then
+			lockHeals(notice)
+		end
 		C_Timer.After(0.35, function()
 			chrome:RefreshPetsOpenNotice()
 			chrome:Update()
 		end)
 		C_Timer.After(1, function()
+			chrome:RefreshPetsOpenNotice()
+		end)
+		C_Timer.After(HEAL_LOCK + 0.1, function()
 			chrome:RefreshPetsOpenNotice()
 		end)
 	end)
@@ -827,12 +948,18 @@ function chrome:EnsurePetsOpenNotice()
 		end
 		chrome:RefreshPetsOpenNotice()
 	end)
-	notice.Bandage:SetScript("PostClick", function()
+	notice.Bandage:SetScript("PostClick", function(self, _, down)
+		if isActingClick(down) and self:GetAttribute("type") then
+			lockHeals(notice)
+		end
 		C_Timer.After(0.35, function()
 			chrome:RefreshPetsOpenNotice()
 			chrome:Update()
 		end)
 		C_Timer.After(1, function()
+			chrome:RefreshPetsOpenNotice()
+		end)
+		C_Timer.After(HEAL_LOCK + 0.1, function()
 			chrome:RefreshPetsOpenNotice()
 		end)
 	end)
@@ -907,9 +1034,15 @@ function chrome:RefreshPetsOpenNotice()
 		lines[#lines + 1] = "Team not at full health"
 	end
 	notice.Text:SetText(table.concat(lines, "\n"))
-	notice:SetHeight(#lines > 1 and 164 or 148)
+	-- Recovery row: the three battle pets, dead ones marked.
+	if updateNoticePets(notice, teamHurt) then
+		notice:SetHeight(#lines > 1 and 212 or 198)
+	else
+		notice:SetHeight(#lines > 1 and 164 or 148)
+	end
 
 	local injured = teamHurt
+	local locked = healLocked(notice)
 	if notice.Heal then
 		local spellID = C.REVIVE_SPELL_ID
 		notice.Heal.Icon:SetTexture(getSpellTexture(spellID) or "Interface\\Icons\\Spell_Holy_DivineSpirit")
@@ -935,14 +1068,14 @@ function chrome:RefreshPetsOpenNotice()
 			notice.Heal.Cooldown:Clear()
 		end
 		if not InCombatLockdown() then
-			if injured then
+			if injured and not locked then
 				notice.Heal:SetAttribute("type", "spell")
 				notice.Heal:SetAttribute("spell", spellID)
 			else
 				notice.Heal:SetAttribute("type", nil)
 			end
 		end
-		local healDim = (not injured) or onCooldown
+		local healDim = (not injured) or onCooldown or locked
 		notice.Heal.Icon:SetDesaturated(onCooldown and true or false)
 		notice.Heal.Icon:SetVertexColor(healDim and 0.5 or 1, healDim and 0.5 or 1, healDim and 0.5 or 1)
 
@@ -951,14 +1084,14 @@ function chrome:RefreshPetsOpenNotice()
 		local count = getItemCount(itemID)
 		notice.Bandage.Count:SetText(count > 0 and count or "")
 		if not InCombatLockdown() then
-			if injured and count > 0 then
+			if injured and count > 0 and not locked then
 				notice.Bandage:SetAttribute("type", "item")
 				notice.Bandage:SetAttribute("item", "item:" .. itemID)
 			else
 				notice.Bandage:SetAttribute("type", nil)
 			end
 		end
-		local dimBandage = (not injured) or count == 0
+		local dimBandage = (not injured) or count == 0 or locked
 		notice.Bandage.Icon:SetVertexColor(dimBandage and 0.5 or 1, dimBandage and 0.5 or 1, dimBandage and 0.5 or 1)
 
 		notice.Safari.Icon:SetTexture(self:GetSafariHatIcon())

@@ -26,6 +26,7 @@ core\events.lua
 core\settings.lua
 core\main.lua
 core\slash.lua
+core\api.lua
 
 collection\typeChart.lua
 collection\breedData.lua
@@ -52,6 +53,9 @@ teams\counterTeam.lua
 teams\loadouts.lua
 teams\loadTeam.lua
 teams\winRecord.lua
+teams\substitutes.lua
+teams\importCheck.lua
+teams\teamShare.lua
 
 targets\notableData.lua
 targets\savedTargets.lua
@@ -73,6 +77,7 @@ battle\petSwitcher.lua
 battle\battleData.lua
 battle\battleBreeds.lua
 battle\battleTimer.lua
+battle\battleXP.lua
 
 chrome\battleDates.lua
 chrome\chrome.lua

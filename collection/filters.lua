@@ -68,23 +68,202 @@ local function isSelected(map, key)
 	return not not map[key]
 end
 
-local function parseSearch(search)
-	wipe(searchWords)
-	search = (search or ""):lower()
-	if search == "" then
-		return searchWords
-	end
-	for word in search:gmatch("%S+") do
-		searchWords[#searchWords + 1] = word
-	end
-	return searchWords
-end
-
 local function lowerText(value)
 	if type(value) ~= "string" then
 		return ""
 	end
 	return value:lower()
+end
+
+--[[
+	Search operators. A word shaped like key<op>value filters on a field instead
+	of matching text:
+	  level>20   speed=250-300   hp>=1500   breed=pp   quality=rare
+	  family=beast   expansion=df   ability=bleed
+	Numeric keys take =, !=, <, <=, >, >= or a range (a-b). Text keys take = or !=.
+]]
+local searchTerms = {}
+
+local NUMERIC_KEYS = {
+	level = "level", lvl = "level",
+	health = "maxHealth", hp = "maxHealth",
+	power = "power", pow = "power", pw = "power",
+	speed = "speed", spd = "speed",
+}
+local TEXT_KEYS = {
+	breed = "breed",
+	quality = "quality", rarity = "quality",
+	family = "family", type = "family",
+	expansion = "expansion", exp = "expansion", xpac = "expansion",
+	ability = "ability", ab = "ability", desc = "ability",
+}
+local QUALITY_WORDS = { poor = 1, common = 2, uncommon = 3, rare = 4, epic = 5, legendary = 6 }
+local EXPANSION_WORDS = {
+	classic = 0, vanilla = 0, tbc = 1, bc = 1, wotlk = 2, wrath = 2, cata = 3,
+	mop = 4, wod = 5, legion = 6, bfa = 7, sl = 8, df = 9, tww = 10, mid = 11, midnight = 11,
+}
+
+local function parseNumberValue(op, value)
+	local low, high = value:match("^(%d+)%-(%d+)$")
+	if low then
+		return { kind = "range", low = tonumber(low), high = tonumber(high) }
+	end
+	local number = tonumber(value)
+	if not number then
+		return nil
+	end
+	return { kind = op, value = number }
+end
+
+local function parseTerm(word)
+	local key, op, value = word:match("^(%a+)([<>=!]+)(.+)$")
+	if not key then
+		key, value = word:match("^(%a+):(.+)$")
+		op = "="
+	end
+	if not key then
+		return nil
+	end
+	if op == "==" then
+		op = "="
+	end
+	local field = NUMERIC_KEYS[key]
+	if field then
+		if op ~= "=" and op ~= "!=" and op ~= "<" and op ~= "<=" and op ~= ">" and op ~= ">=" then
+			return nil
+		end
+		local test = parseNumberValue(op, value)
+		if test then
+			test.field = field
+			return test
+		end
+		return nil
+	end
+	field = TEXT_KEYS[key]
+	if field and (op == "=" or op == "!=") then
+		return { field = field, text = value, negate = op == "!=" }
+	end
+	return nil
+end
+
+local function parseSearch(search)
+	wipe(searchWords)
+	wipe(searchTerms)
+	search = (search or ""):lower()
+	if search == "" then
+		return searchWords
+	end
+	for word in search:gmatch("%S+") do
+		local term = parseTerm(word)
+		if term then
+			searchTerms[#searchTerms + 1] = term
+		else
+			searchWords[#searchWords + 1] = word
+		end
+	end
+	return searchWords
+end
+
+local function compareNumber(test, number)
+	if number == nil then
+		return false
+	end
+	local kind, value = test.kind, test.value
+	if kind == "range" then
+		return number >= math.min(test.low, test.high) and number <= math.max(test.low, test.high)
+	elseif kind == "=" then
+		return number == value
+	elseif kind == "!=" then
+		return number ~= value
+	elseif kind == "<" then
+		return number < value
+	elseif kind == "<=" then
+		return number <= value
+	elseif kind == ">" then
+		return number > value
+	elseif kind == ">=" then
+		return number >= value
+	end
+	return false
+end
+
+-- Lowercased name and description per ability, so the ability= search stays fast.
+local abilityText = {}
+
+local function getAbilityText(abilityID)
+	local text = abilityText[abilityID]
+	if text == nil then
+		local ok, _, name, _, _, description = pcall(C_PetBattles.GetAbilityInfoByID, abilityID)
+		text = ""
+		if ok then
+			text = lowerText(name) .. " " .. lowerText(description)
+		end
+		abilityText[abilityID] = text
+	end
+	return text
+end
+
+local function matchesTextTerm(info, term)
+	local field, text = term.field, term.text
+	if field == "breed" then
+		local name = lowerText(info.breedName):gsub("/", "")
+		local want = text:gsub("/", "")
+		return name ~= "" and (name == want or tostring(info.breedID) == want)
+	elseif field == "quality" then
+		local want = QUALITY_WORDS[text] or tonumber(text)
+		if not want then
+			for word, quality in pairs(QUALITY_WORDS) do
+				if word:sub(1, #text) == text then
+					want = quality
+					break
+				end
+			end
+		end
+		return info.isOwned and want ~= nil and info.quality == want
+	elseif field == "family" then
+		local name = lowerText(_G["BATTLE_PET_NAME_" .. (info.petType or 0)])
+		return name ~= "" and name:sub(1, #text) == text
+	elseif field == "expansion" then
+		local expansionID = info.expansionID
+		if expansionID == nil then
+			return false
+		end
+		if EXPANSION_WORDS[text] then
+			return expansionID == EXPANSION_WORDS[text]
+		end
+		if tonumber(text) then
+			return expansionID == tonumber(text)
+		end
+		return lowerText(_G["EXPANSION_NAME" .. expansionID]):find(text, 1, true) ~= nil
+	elseif field == "ability" then
+		for i = 1, #(info.abilityIDs or {}) do
+			if getAbilityText(info.abilityIDs[i]):find(text, 1, true) then
+				return true
+			end
+		end
+		return false
+	end
+	return false
+end
+
+local function matchesTerms(info)
+	for i = 1, #searchTerms do
+		local term = searchTerms[i]
+		local hit
+		if term.kind then
+			-- Stats and level only mean something for pets you own.
+			hit = info.isOwned and compareNumber(term, tonumber(info[term.field])) or false
+		else
+			hit = matchesTextTerm(info, term)
+			if term.negate then
+				hit = not hit
+			end
+		end
+		if not hit then
+			return false
+		end
+	end
+	return true
 end
 
 local function matchesSearch(info, words)
@@ -190,7 +369,7 @@ local function matchesOther(info, other, zone)
 			return false
 		end
 	end
-	if other.hasNotes and ns.notes:Get(info.speciesID) == "" then
+	if other.hasNotes and not ns.notes:HasAny(info.speciesID, info.isOwned and info.petID) then
 		return false
 	end
 	if other.tradable and not info.tradable then
@@ -379,6 +558,10 @@ function ns.filters:Run()
 			end
 
 			if ok and not matchesSearch(info, words) then
+				ok = false
+			end
+
+			if ok and #searchTerms > 0 and not matchesTerms(info) then
 				ok = false
 			end
 

@@ -274,6 +274,7 @@ function module:Load(suggestion, onDone)
 		print(ns.constants.CHAT_PREFIX .. " Can't change pets right now.")
 		return
 	end
+	ns.loadTeam:RememberCompanion()
 	-- Not a saved team.
 	ns.settings.currentTeamID = nil
 	for slot = 1, 3 do
@@ -301,6 +302,7 @@ function module:Load(suggestion, onDone)
 			if PetJournal_UpdatePetLoadOut then
 				pcall(PetJournal_UpdatePetLoadOut)
 			end
+			ns.loadTeam:RestoreCompanion()
 			ns.events:Fire("FIGHTCLUB_TEAM_LOADED", nil)
 			if onDone then
 				onDone(done)

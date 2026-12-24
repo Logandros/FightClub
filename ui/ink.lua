@@ -335,6 +335,10 @@ function ns.ink:RestyleBattleLevelBadge(petButton, icon)
 		petButton.FightClubLevelRing = ring
 		petButton.FightClubLevelFS = fs
 	end
+	-- Top-left corner of the card, clear of the portrait and the pet's name.
+	local ring = petButton.FightClubLevelRing
+	ring:ClearAllPoints()
+	ring:SetPoint("TOPLEFT", petButton, "TOPLEFT", 6, -6)
 	local levelFS = petButton.Level
 	local levelNum = levelFS and levelFS.GetText and levelFS:GetText()
 	if levelFS then

@@ -467,6 +467,12 @@ function panel:OpenTeamMenu(teamID, anchor)
 		end,
 	}
 	menu[#menu + 1] = {
+		text = "Check Pets…",
+		func = function()
+			ns.importCheck:ShowForTeam(teamID)
+		end,
+	}
+	menu[#menu + 1] = {
 		text = "Export Team…",
 		func = function()
 			ns.rematchMigrate:ShowExportDialog(
@@ -474,6 +480,12 @@ function panel:OpenTeamMenu(teamID, anchor)
 				"Team export ready — Ctrl+C to copy.",
 				"Export Team"
 			)
+		end,
+	}
+	menu[#menu + 1] = {
+		text = "Send Team…",
+		func = function()
+			ns.teamShare:PromptSend(teamID)
 		end,
 	}
 	if ns.winRecord:Get(teamID) or (ns.battleTimer and ns.battleTimer:GetStats(teamID)) then

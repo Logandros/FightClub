@@ -113,4 +113,7 @@ function marks:Forget(petID)
 	end
 	store("PetTags")[petID] = nil
 	store("HiddenPets")[petID] = nil
+	if type(FightClubSettings.PetIDNotes) == "table" then
+		FightClubSettings.PetIDNotes[petID] = nil
+	end
 end

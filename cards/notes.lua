@@ -31,6 +31,39 @@ function ns.notes:Set(speciesID, text)
 	ns.events:Fire("FIGHTCLUB_NOTES_CHANGED", speciesID)
 end
 
+-- Notes for one owned pet (by pet GUID), separate from the species notes.
+local function ensurePetNotes()
+	if type(FightClubSettings.PetIDNotes) ~= "table" then
+		FightClubSettings.PetIDNotes = {}
+	end
+	return FightClubSettings.PetIDNotes
+end
+
+function ns.notes:GetPet(petID)
+	if type(petID) ~= "string" then
+		return ""
+	end
+	return ensurePetNotes()[petID] or ""
+end
+
+function ns.notes:SetPet(petID, text)
+	if type(petID) ~= "string" then
+		return
+	end
+	local notes = ensurePetNotes()
+	if not text or text == "" then
+		notes[petID] = nil
+	else
+		notes[petID] = text
+	end
+	ns.events:Fire("FIGHTCLUB_NOTES_CHANGED", nil, petID)
+end
+
+-- True when the species or this one pet has a note.
+function ns.notes:HasAny(speciesID, petID)
+	return self:Get(speciesID) ~= "" or self:GetPet(petID) ~= ""
+end
+
 function ns.notes:IsShown()
 	return self.frame and self.frame:IsShown()
 end
@@ -94,7 +127,8 @@ function ns.notes:Create(parent)
 	frame.Title:SetMaxLines(1)
 
 	local scroll = CreateFrame("ScrollFrame", nil, frame, "UIPanelScrollFrameTemplate")
-	scroll:SetPoint("TOPLEFT", 10, -28)
+	-- Starts below the close button so the scroll bar's up arrow doesn't cover it.
+	scroll:SetPoint("TOPLEFT", 10, -34)
 	scroll:SetPoint("BOTTOMRIGHT", -30, 36)
 
 	local edit = CreateFrame("EditBox", nil, scroll)
@@ -130,14 +164,105 @@ function ns.notes:Create(parent)
 				end
 				ns.events:Fire("FIGHTCLUB_TEAM_NOTES_CHANGED", frame.teamID or team.teamID)
 			end
-		elseif frame.speciesID then
-			ns.notes:Set(frame.speciesID, text)
+		else
+			ns.notes:SaveScope(text)
 		end
 		frame:Hide()
 	end)
 
+	-- Species / This Pet switch, shown when the notes belong to an owned pet.
+	local function scopeTab(label, scope)
+		local tab = CreateFrame("Button", nil, frame)
+		tab:SetSize(64, 18)
+		tab.Text = tab:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
+		tab.Text:SetPoint("CENTER")
+		tab.Text:SetText(label)
+		tab.Line = tab:CreateTexture(nil, "ARTWORK")
+		tab.Line:SetColorTexture(1, 0.82, 0, 0.9)
+		tab.Line:SetPoint("BOTTOMLEFT", 4, 0)
+		tab.Line:SetPoint("BOTTOMRIGHT", -4, 0)
+		tab.Line:SetHeight(1)
+		tab:SetScript("OnClick", function()
+			ns.notes:SwitchScope(scope)
+		end)
+		tab:SetScript("OnEnter", function(self)
+			GameTooltip:SetOwner(self, "ANCHOR_TOP")
+			if scope == "pet" then
+				GameTooltip:SetText("Notes for this pet only", 1, 1, 1)
+			else
+				GameTooltip:SetText("Notes for every pet of this species", 1, 1, 1)
+			end
+			GameTooltip:Show()
+		end)
+		tab:SetScript("OnLeave", GameTooltip_Hide)
+		tab:Hide()
+		return tab
+	end
+	frame.PetTab = scopeTab("This Pet", "pet")
+	frame.PetTab:SetPoint("BOTTOMLEFT", 8, 10)
+	frame.SpeciesTab = scopeTab("Species", "species")
+	frame.SpeciesTab:SetPoint("LEFT", frame.PetTab, "RIGHT", 2, 0)
+
 	self.frame = frame
 	return frame
+end
+
+-- Save the editor text to whichever note (species or pet) it is showing.
+function ns.notes:SaveScope(text)
+	local frame = self.frame
+	if not frame then
+		return
+	end
+	if frame.scope == "pet" and frame.petID then
+		if text ~= self:GetPet(frame.petID) then
+			self:SetPet(frame.petID, text)
+		end
+	elseif frame.speciesID then
+		if text ~= self:Get(frame.speciesID) then
+			self:Set(frame.speciesID, text)
+		end
+	end
+end
+
+function ns.notes:UpdateScopeTabs()
+	local frame = self.frame
+	local showTabs = frame.mode == "species" and frame.petID ~= nil
+	for _, tab in ipairs({ frame.PetTab, frame.SpeciesTab }) do
+		tab:SetShown(showTabs)
+	end
+	if not showTabs then
+		return
+	end
+	local function paint(tab, active, hasNote)
+		tab.Line:SetShown(active)
+		if active then
+			tab.Text:SetTextColor(1, 0.82, 0)
+		elseif hasNote then
+			tab.Text:SetTextColor(0.9, 0.9, 0.9)
+		else
+			tab.Text:SetTextColor(0.5, 0.5, 0.5)
+		end
+	end
+	paint(frame.PetTab, frame.scope == "pet", self:GetPet(frame.petID) ~= "")
+	paint(frame.SpeciesTab, frame.scope ~= "pet", self:Get(frame.speciesID) ~= "")
+	local name = frame.scope == "pet" and (frame.petName or "Pet") or (frame.speciesName or "Pet")
+	self:SetTitleText((frame.scope == "pet" and "Pet notes: " or "Species notes: ") .. name)
+end
+
+-- Keep what was typed, then show the other note.
+function ns.notes:SwitchScope(scope)
+	local frame = self.frame
+	if not frame or frame.scope == scope then
+		return
+	end
+	self:SaveScope(frame.EditBox:GetText() or "")
+	frame.scope = scope
+	if scope == "pet" then
+		frame.EditBox:SetText(self:GetPet(frame.petID))
+	else
+		frame.EditBox:SetText(self:Get(frame.speciesID))
+	end
+	self:UpdateScopeTabs()
 end
 
 local function positionNotesFrame(frame, anchor)
@@ -155,13 +280,15 @@ local function positionNotesFrame(frame, anchor)
 	frame.EditBox:SetWidth(math.max(100, frame:GetWidth() - 40))
 end
 
-function ns.notes:ShowEditor(speciesID, petName, anchor)
+-- petID is optional: with an owned pet the editor also offers notes for that one pet.
+-- speciesName names the species tab when the pet has a custom name.
+function ns.notes:ShowEditor(speciesID, petName, anchor, petID, speciesName)
 	if not speciesID then
 		return
 	end
 
 	local frame = self:Create(anchor)
-	if self:IsShown() and frame.mode == "species" and frame.speciesID == speciesID then
+	if self:IsShown() and frame.mode == "species" and frame.speciesID == speciesID and frame.petID == petID then
 		frame:Hide()
 		return
 	end
@@ -189,10 +316,29 @@ function ns.notes:ShowEditor(speciesID, petName, anchor)
 	frame.mode = "species"
 	frame.teamID = nil
 	frame.speciesID = speciesID
+	frame.petID = type(petID) == "string" and petID or nil
+	frame.petName = petName
+	frame.speciesName = speciesName or petName
+	-- Open on the pet's own note when it has one.
+	frame.scope = (frame.petID and self:GetPet(frame.petID) ~= "") and "pet" or "species"
+	if frame.scope == "pet" then
+		frame.EditBox:SetText(self:GetPet(frame.petID))
+	else
+		frame.EditBox:SetText(self:Get(speciesID))
+	end
 	self:SetTitleText("Notes: " .. (petName or "Pet"))
-	frame.EditBox:SetText(self:Get(speciesID))
+	self:UpdateScopeTabs()
 	frame:Show()
 	frame:Raise()
+	self:RaiseClose()
+end
+
+-- Reparenting resets frame levels; keep the close button above the scroll bar.
+function ns.notes:RaiseClose()
+	local frame = self.frame
+	if frame and frame.Close then
+		frame.Close:SetFrameLevel(frame:GetFrameLevel() + 10)
+	end
 end
 
 function ns.notes:SetTitleText(text)
@@ -243,8 +389,11 @@ function ns.notes:ShowTeamEditor(teamID, teamName, anchor, teamTable)
 	frame.teamID = teamID
 	frame.teamTable = team
 	frame.speciesID = nil
+	frame.petID = nil
+	self:UpdateScopeTabs()
 	self:SetTitleText("Team notes: " .. (teamName or team.name or "Team"))
 	frame.EditBox:SetText(team.notes or "")
 	frame:Show()
 	frame:Raise()
+	self:RaiseClose()
 end

@@ -82,6 +82,16 @@ local defaults = {
 	randomAbilities = false,
 	-- Breed tooltip when hovering pets in a pet battle.
 	showBattleBreeds = true,
+	-- XP bars on your pets under level 25 during a battle.
+	showBattleXP = true,
+	-- Companion after a team loads: "game" | "keep" | "dismiss".
+	companionOnLoad = "game",
+	-- Offer to import teams other Fight Club users send you.
+	acceptSharedTeams = true,
+	-- Load the closest owned pet in place of a team pet you don't have.
+	substituteMissing = true,
+	-- Notes for one owned pet, by pet GUID (species notes are in PetNotes).
+	PetIDNotes = {},
 }
 
 local function copyDefaults(target, source)

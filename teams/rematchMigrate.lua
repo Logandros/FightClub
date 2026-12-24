@@ -1122,6 +1122,9 @@ local function ensureImportDialog()
 		if dialog.Analyze then
 			dialog.Analyze:SetEnabled(enabled)
 		end
+		if dialog.Check then
+			dialog.Check:SetEnabled(enabled)
+		end
 		if dialog.Close then
 			dialog.Close:SetEnabled(enabled)
 		end
@@ -1290,6 +1293,29 @@ local function ensureImportDialog()
 		end)
 	end)
 	dialog.Import:SetPoint("LEFT", dialog.Analyze, "RIGHT", 6, 0)
+
+	-- Lists missing pets, breed differences, locked abilities and injuries.
+	dialog.Check = makeBtn("Check Pets", 90, function()
+		if dialog.importBusy then
+			return
+		end
+		local text = getImportText()
+		if text:match("^%s*$") then
+			dialog.Summary:SetText("Paste an export string first.")
+			return
+		end
+		if not ns.importCheck:ShowForText(text) then
+			dialog.Summary:SetText("No teams to check in this paste.")
+		end
+	end)
+	dialog.Check:SetPoint("LEFT", dialog.Import, "RIGHT", 6, 0)
+	dialog.Check:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_TOP")
+		GameTooltip:SetText("Check Pets", 1, 1, 1)
+		GameTooltip:AddLine("See which pets you're missing, breed differences, abilities your pets haven't unlocked, and injuries. Nothing is imported.", 0.8, 0.8, 0.8, true)
+		GameTooltip:Show()
+	end)
+	dialog.Check:SetScript("OnLeave", GameTooltip_Hide)
 
 	dialog.Close = makeBtn("Close", 80, function()
 		if dialog.importBusy then
