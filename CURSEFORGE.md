@@ -57,8 +57,8 @@ Every change, release by release: [CHANGELOG](https://github.com/Logandros/Fight
 ### Features
 
 - **Teams and trainers** - Save teams in groups and link them to trainers. Target or hover a trainer to get a prompt, open its page, or autoload its team, with an optional sound. A trainer can have several teams: the preferred one loads first, or the next healthy one if pets are hurt.
-- **Pets** - A three-panel journal with filters for family, strong and tough matchups, source, rarity and more. Detailed pet cards show breeds, with breed detection built in. Rename, cage, release and favorite pets from their menu, and pick 2D or 3D models.
-- **Leveling queue** - Queue pets to level in chosen slots. Sort and fill the queue, add new pets automatically, and queue low-level pets when you import teams.
+- **Pets** - A three-panel journal with filters for family, strong and tough matchups, source, rarity and more. Detailed pet cards show breeds, with breed detection built in. Drag pets into your slots, manage them from their menu (rename, cage, release, favorite, queue), and pick 2D or 3D models.
+- **Leveling queue** - Queue pets to level in chosen slots, picking healthy pets first, with an optional toast when one is slotted. Sort and fill the queue, add new pets automatically, and queue low-level pets when you import teams.
 - **Reminders** - Revive, Bandage and Safari Hat buttons on the toolbar, and a reminder when your team is hurt or could use the hat.
 - **In battle** - Larger ability icons with cooldown counts, strong and weak arrows on the pet switcher, an optional enemy ability bar, team notes, Battle Data and an Autobattle key.
 - **Battle Dates** - A toolbar calendar for Squirt, Super Squirt and Pet Battle Bonus days (NA and EU), with optional alerts.
