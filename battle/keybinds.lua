@@ -1,5 +1,6 @@
 --[[
-	Rematch-style “+” to change the Autobattle keybind.
+	Autobattle keybind. The key shows in the battle bar's right strip
+	(battle/battle.lua), which also starts the key capture.
 	Autobattle itself stays owned by Pet Battle Scripts (tdBattlePetScriptAutoButton).
 ]]
 
@@ -22,7 +23,6 @@ local ignoreKeys = {
 
 local captureFrame
 local bindingOwner
-local plusButton
 
 local function getAutoButton()
 	return _G.tdBattlePetScriptAutoButton
@@ -204,19 +204,41 @@ function module:ApplyAutobattleBinding()
 	end
 
 	if auto and not rematchOwnsAutobattleKeybind() then
-		-- Shorter label so the gold + and hotkey both fit.
+		-- The key shows in the right strip, so the Auto button is just "Auto".
 		auto:SetText("Auto")
 		if auto.HotKey then
-			auto.HotKey:SetText(binding or "")
-			-- TOPLEFT clears centered "Auto" and the TOPRIGHT + badge.
-			-- Inset from left inner edge (x=+12); slight drop from top (y=-5).
-			auto.HotKey:ClearAllPoints()
-			auto.HotKey:SetPoint("TOPLEFT", auto, "TOPLEFT", 12, -5)
-			auto.HotKey:SetTextColor(1, 0.69, 0.20, 1)
+			auto.HotKey:SetText("")
 		end
 	elseif auto and auto.HotKey then
 		auto.HotKey:SetText(binding or "")
 	end
+	-- The Auto button can appear after the battle opens; place the strip beside it.
+	if ns.battle and ns.battle.LayoutRightStrip and inBattle then
+		ns.battle:LayoutRightStrip()
+	elseif ns.battle and ns.battle.UpdateRightStrip then
+		ns.battle:UpdateRightStrip()
+	end
+end
+
+-- True when Fight Club sets the Autobattle key (Pet Battle Scripts' Auto button
+-- is there and Rematch isn't handling the key).
+function module:OwnsKeybind()
+	return getAutoButton() ~= nil and not rematchOwnsAutobattleKeybind()
+end
+
+function module:GetAutoButton()
+	return getAutoButton()
+end
+
+function module:GetKey()
+	local key = ns.settings.autobattleKey
+	return type(key) == "string" and key ~= "" and key or nil
+end
+
+-- "Set keybind..." prompt above anchor; the next key or wheel scroll becomes the key.
+function module:StartCapture(anchor)
+	GameTooltip:Hide()
+	showCapture(anchor)
 end
 
 function module:SetAutobattleKey(binding)
@@ -224,76 +246,13 @@ function module:SetAutobattleKey(binding)
 	self:ApplyAutobattleBinding()
 end
 
+-- Called as a battle opens: apply the key and refresh the strip.
 function module:EnsurePlusButton()
-	if rematchOwnsAutobattleKeybind() then
-		if plusButton then
-			plusButton:Hide()
-		end
-		return
-	end
-
-	local auto = getAutoButton()
-	if not auto then
-		if plusButton then
-			plusButton:Hide()
-		end
-		return
-	end
-
-	if not plusButton then
-		local plus = CreateFrame("Button", "FightClubAutobattleKeybindPlus", UIParent)
-		plus:SetSize(18, 18)
-		plus:SetFrameStrata("FULLSCREEN")
-		plus:SetFrameLevel(220)
-		plus:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-		plus:EnableMouse(true)
-
-		plus.Text = plus:CreateFontString(nil, "OVERLAY")
-		plus.Text:SetFont(STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", 16, "OUTLINE")
-		plus.Text:SetPoint("CENTER", 0, 0)
-		plus.Text:SetText("+")
-		plus.Text:SetTextColor(1, 0.69, 0.20, 1)
-
-		plus:SetScript("OnEnter", function(self)
-			self.Text:SetTextColor(1, 0.9, 0.58, 1)
-			GameTooltip:SetOwner(self, "ANCHOR_TOP")
-			GameTooltip:SetText("Change Autobattle keybind")
-			GameTooltip:AddLine("Left-click, then press a key or scroll the mouse wheel.", 0.85, 0.88, 0.92, true)
-			GameTooltip:AddLine("Right-click to clear the keybind.", 0.85, 0.88, 0.92, true)
-			local current = ns.settings.autobattleKey
-			if type(current) == "string" and current ~= "" then
-				GameTooltip:AddLine("Current: " .. current, 0.67, 0.78, 0.88, true)
-			end
-			GameTooltip:Show()
-		end)
-		plus:SetScript("OnLeave", function(self)
-			self.Text:SetTextColor(1, 0.69, 0.20, 1)
-			GameTooltip:Hide()
-		end)
-		plus:SetScript("OnClick", function(self, mouseButton)
-			if mouseButton == "RightButton" then
-				module:SetAutobattleKey("")
-				return
-			end
-			GameTooltip:Hide()
-			showCapture(self)
-		end)
-
-		plusButton = plus
-	end
-
-	plusButton:ClearAllPoints()
-	plusButton:SetPoint("TOPRIGHT", auto, "TOPRIGHT", 2, 4)
-	plusButton:SetParent(UIParent)
-	plusButton:Show()
 	self:ApplyAutobattleBinding()
 end
 
 function module:Hide()
 	closeCapture()
-	if plusButton then
-		plusButton:Hide()
-	end
 	if not InCombatLockdown() then
 		ClearOverrideBindings(getBindingOwner())
 	end
