@@ -151,6 +151,152 @@ function battle:EnsureStrip()
 	return strip
 end
 
+-- Right strip: [key][queue count] on the rail right of Auto, mirroring the left
+-- strip. The key cell shows and changes the Autobattle key; the queue cell shows
+-- how many pets are left in the leveling queue.
+local QUEUE_WIDTH = 66
+local QUEUE_PREVIEW = 5
+
+local function stripBackdrop(strip)
+	strip:SetBackdrop({
+		bgFile = "Interface\\Buttons\\WHITE8X8",
+		edgeFile = "Interface\\Buttons\\WHITE8X8",
+		edgeSize = 1,
+	})
+	strip:SetBackdropColor(0.06, 0.03, 0.02, 0.9)
+	strip:SetBackdropBorderColor(0.32, 0.22, 0.1, 1)
+end
+
+local function keyLabel(key)
+	if not key then
+		return "|cff808080-|r"
+	end
+	return key
+end
+
+local function openQueue()
+	if not ns.ui or not ns.ui.frame then
+		return
+	end
+	ns.ui:Show()
+	if ns.settings.minimized and ns.ui.SetMinimized then
+		ns.ui:SetMinimized(false)
+	end
+	if ns.ui.SetPanel then
+		ns.ui:SetPanel(ns.constants.PANEL_PETS)
+	end
+end
+
+function battle:EnsureRightStrip()
+	if self.RightStrip then
+		return self.RightStrip
+	end
+	local bottom = PetBattleFrame and PetBattleFrame.BottomFrame
+	if not bottom then
+		return nil
+	end
+
+	local strip = CreateFrame("Frame", "FightClubBattleStripRight", bottom, "BackdropTemplate")
+	strip:SetFrameLevel(bottom:GetFrameLevel() + 20)
+	strip:SetHeight(STRIP_HEIGHT + STRIP_PAD * 2)
+	stripBackdrop(strip)
+	strip:Hide()
+
+	-- Autobattle key
+	local key = makePanelButton(strip, "FightClubAutobattleKeyButton", NOTES_WIDTH)
+	key:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+	key:SetPoint("LEFT", strip, "LEFT", STRIP_PAD, 0)
+	key.Label = key:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+	key.Label:SetPoint("CENTER", 0, 0)
+	key:SetScript("OnEnter", function(btn)
+		local current = ns.battleKeybinds:GetKey()
+		GameTooltip:SetOwner(btn, "ANCHOR_TOP")
+		GameTooltip:SetText("Autobattle key", 1, 1, 1)
+		if current then
+			GameTooltip:AddLine("Current key: |cffffffff" .. current .. "|r", 1, 0.82, 0)
+			GameTooltip:AddLine("Pressing it clicks Auto.", 0.8, 0.8, 0.8, true)
+		else
+			GameTooltip:AddLine("No key set.", 1, 0.82, 0)
+		end
+		GameTooltip:AddLine("Click to change it, then press a key or scroll the mouse wheel. Right-click to clear it.", 0.7, 0.7, 0.7, true)
+		GameTooltip:Show()
+	end)
+	key:SetScript("OnLeave", GameTooltip_Hide)
+	key:SetScript("OnClick", function(btn, mouseButton)
+		if mouseButton == "RightButton" then
+			ns.battleKeybinds:SetAutobattleKey("")
+		else
+			ns.battleKeybinds:StartCapture(btn)
+		end
+	end)
+	self.KeyButton = key
+
+	-- Leveling queue count
+	local queue = makePanelButton(strip, "FightClubQueueCountButton", QUEUE_WIDTH)
+	queue.Icon = queue:CreateTexture(nil, "OVERLAY")
+	queue.Icon:SetSize(14, 14)
+	queue.Icon:SetPoint("LEFT", 10, 0)
+	queue.Icon:SetTexture("Interface\\AddOns\\FightClub\\media\\levelingstat")
+	queue.Count = queue:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+	queue.Count:SetPoint("LEFT", queue.Icon, "RIGHT", 4, 0)
+	queue.Count:SetPoint("RIGHT", -8, 0)
+	queue.Count:SetJustifyH("CENTER")
+	queue:SetScript("OnEnter", function(btn)
+		local list = ns.queue:GetQueue()
+		GameTooltip:SetOwner(btn, "ANCHOR_TOP")
+		GameTooltip:SetText("Leveling queue", 1, 1, 1)
+		if #list == 0 then
+			GameTooltip:AddLine("No pets in the queue.", 0.8, 0.8, 0.8)
+		else
+			GameTooltip:AddLine(format("%d pet%s left to level", #list, #list == 1 and "" or "s"), 1, 0.82, 0)
+			for i = 1, math.min(QUEUE_PREVIEW, #list) do
+				local info = ns.petInfo:Get(list[i])
+				if info and info.valid then
+					GameTooltip:AddDoubleLine(info.name or "?", "Level " .. (info.level or "?"),
+						info.qualityR or 1, info.qualityG or 1, info.qualityB or 1, 0.8, 0.8, 0.8)
+				end
+			end
+			if #list > QUEUE_PREVIEW then
+				GameTooltip:AddLine(format("and %d more", #list - QUEUE_PREVIEW), 0.6, 0.6, 0.6)
+			end
+		end
+		GameTooltip:AddLine("Click to open the queue on the Pets tab.", 0.7, 0.7, 0.7, true)
+		GameTooltip:Show()
+	end)
+	queue:SetScript("OnLeave", GameTooltip_Hide)
+	queue:SetScript("OnClick", openQueue)
+	self.QueueButton = queue
+
+	self.RightStrip = strip
+	return strip
+end
+
+-- Key cell only when Fight Club handles the Autobattle key; it widens for long keys.
+function battle:UpdateRightStrip()
+	local strip = self.RightStrip
+	if not strip then
+		return
+	end
+	local key, queue = self.KeyButton, self.QueueButton
+	local showKey = ns.battleKeybinds and ns.battleKeybinds:OwnsKeybind()
+	key:SetShown(showKey and true or false)
+	queue:ClearAllPoints()
+	local width = STRIP_PAD * 2 + QUEUE_WIDTH
+	if showKey then
+		key.Label:SetText(keyLabel(ns.battleKeybinds:GetKey()))
+		local keyWidth = math.max(NOTES_WIDTH, math.ceil(key.Label:GetStringWidth()) + 14)
+		key:SetWidth(keyWidth)
+		queue:SetPoint("LEFT", key, "RIGHT", STRIP_GAP, 0)
+		width = width + keyWidth + STRIP_GAP
+	else
+		queue:SetPoint("LEFT", strip, "LEFT", STRIP_PAD, 0)
+	end
+	strip:SetWidth(width)
+	local count = ns.queue and ns.queue:GetCount() or 0
+	queue.Count:SetText(count > 0 and tostring(count) or "|cff808080-|r")
+	queue.Icon:SetDesaturated(count == 0)
+end
+
 -- Left-most visible piece of the Pass area (PvP shows a turn-timer bar
 -- beside Pass; PvE shows Pass alone).
 local function passAreaAnchor()
@@ -192,6 +338,31 @@ function battle:LayoutStrip()
 	strip:Show()
 	self:UpdateNotesButton()
 	ns.battleTimer:UpdateDisplay()
+	self:LayoutRightStrip()
+end
+
+-- Right of Auto, or of Pass when Pet Battle Scripts' Auto button isn't there.
+function battle:LayoutRightStrip()
+	local strip = self:EnsureRightStrip()
+	if not strip then
+		return
+	end
+	if not C_PetBattles.IsInBattle() then
+		strip:Hide()
+		return
+	end
+	strip:ClearAllPoints()
+	local auto = ns.battleKeybinds and ns.battleKeybinds:GetAutoButton()
+	local skip = PetBattleFrame.BottomFrame.TurnTimer and PetBattleFrame.BottomFrame.TurnTimer.SkipButton
+	if auto and auto:IsVisible() then
+		strip:SetPoint("LEFT", auto, "RIGHT", 12, 0)
+	elseif skip and skip:IsVisible() then
+		strip:SetPoint("LEFT", skip, "RIGHT", 12, 0)
+	else
+		strip:SetPoint("BOTTOMLEFT", self.Strip, "BOTTOMRIGHT", 8, 0)
+	end
+	self:UpdateRightStrip()
+	strip:Show()
 end
 
 -- Kept for callers from older code paths.
@@ -242,6 +413,9 @@ function battle:PET_BATTLE_CLOSE()
 	if self.Strip then
 		self.Strip:Hide()
 	end
+	if self.RightStrip then
+		self.RightStrip:Hide()
+	end
 
 	if ns.notes and ns.notes:IsShown() then
 		local frame = ns.notes.frame
@@ -278,4 +452,5 @@ ns.events:Register(battle, "PLAYER_LOGIN", function(self)
 	ns.events:Register(self, "PET_BATTLE_CLOSE", self.PET_BATTLE_CLOSE)
 	ns.events:Register(self, "FIGHTCLUB_TEAM_NOTES_CHANGED", self.OnTeamOrNotesChanged)
 	ns.events:Register(self, "FIGHTCLUB_TEAM_LOADED", self.OnTeamOrNotesChanged)
+	ns.events:Register(self, "FIGHTCLUB_QUEUE_CHANGED", self.UpdateRightStrip)
 end)
