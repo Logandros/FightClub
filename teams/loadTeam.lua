@@ -123,6 +123,15 @@ local function finishLoad()
 	loading = false
 	local teamID = loadingTeamID
 	loadingTeamID = nil
+	if #loadPlan > 0 then
+		for i = 1, #loadPlan do
+			local plan = loadPlan[i]
+			ns.trace:Add("  Slot %d did not finish: pet %s, abilities %s/%s/%s still pending (gave up after %d tries)",
+				plan[1], plan[2] and ns.trace:Pet(plan[2]) or "ok", tostring(plan[3] or "ok"), tostring(plan[4] or "ok"),
+				tostring(plan[5] or "ok"), timeout)
+		end
+	end
+	ns.trace:Add("Load finished: %s", ns.trace:Team(teamID))
 	clearPlan()
 
 	local team = teamID and ns.savedTeams[teamID]
@@ -172,8 +181,10 @@ end
 local function startLoad(teamID)
 	local team = ns.savedTeams[teamID]
 	if not team then
+		ns.trace:Add("Load refused: team %s no longer exists", tostring(teamID))
 		return false
 	end
+	ns.trace:Add("Loading %s", ns.trace:Team(teamID))
 
 	loading = true
 	loadingTeamID = teamID
@@ -196,6 +207,7 @@ local function startLoad(teamID)
 		local tag = team.tags and team.tags[slot]
 		local abilities = team.abilities and team.abilities[slot]
 		local resolved, special = ns.loadouts:ResolvePetID(petID, tag, exclude, enemyTypes[slot])
+		local firstResolved = resolved
 		if not special and resolved == petID and ns.settings.loadHealthiest then
 			local skip = {}
 			for id in pairs(exclude) do
@@ -207,6 +219,9 @@ local function startLoad(teamID)
 				end
 			end
 			resolved = ns.loadouts:FindHealthiestPetID(petID, skip)
+			if resolved ~= firstResolved then
+				ns.trace:Add("  Slot %d: healthier copy %s instead of %s", slot, ns.trace:Pet(resolved), ns.trace:Pet(firstResolved))
+			end
 		end
 
 		-- A pet you don't own: fill in with the closest pet you do own.
@@ -233,7 +248,10 @@ local function startLoad(teamID)
 		end
 
 		if special == "ignored" then
-			-- Leave journal slot alone.
+			ns.trace:Add("  Slot %d: ignored slot, left as is", slot)
+		elseif not resolved or type(resolved) ~= "string" then
+			ns.trace:Add("  Slot %d: no pet to load for %s%s", slot, ns.trace:Pet(petID),
+				special and (" (" .. special .. ": none eligible)") or " (not owned, no substitute)")
 		elseif resolved and type(resolved) == "string" then
 			exclude[resolved] = true
 			local a1 = abilities and abilities[1] or 0
@@ -250,6 +268,9 @@ local function startLoad(teamID)
 				a1, a2, a3 = ns.randomPets:PickAbilities(resolved)
 			end
 			loadPlan[#loadPlan + 1] = { slot, resolved, a1, a2, a3 }
+			ns.trace:Add("  Slot %d: %s%s, abilities %s/%s/%s", slot, ns.trace:Pet(resolved),
+				substitute and " (substitute)" or (special and (" (" .. special .. ")") or ""),
+				tostring(a1), tostring(a2), tostring(a3))
 		end
 	end
 
@@ -346,6 +367,7 @@ function ns.loadTeam:ValidateLoadedTeam()
 		return
 	end
 	if not ns.savedTeams[teamID] or not self:TeamMatchesJournal(teamID) then
+		ns.trace:Add("Loaded team %s no longer matches your battle slots; marked as not loaded", ns.trace:Team(teamID))
 		self:UnloadTeam()
 		-- Pets were swapped by hand: remember the team so it can be updated.
 		if ns.savedTeams[teamID] then

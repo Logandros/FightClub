@@ -40,6 +40,7 @@ local defaults = {
 	lastToastedPetID = nil,
 	showAfterBattle = false,
 	showAfterPveOnly = true,
+	openNotesInBattle = false, -- open the loaded team's notes when a trainer battle starts
 	showEnemyAbilityBar = true,
 	enemyAbilityBarX = nil,
 	enemyAbilityBarY = nil,

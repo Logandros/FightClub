@@ -95,6 +95,13 @@ local function createQueueRow(parent)
 	button.Favorite:SetAtlas("PetJournal-FavoritesIcon")
 	button.Favorite:Hide()
 
+	-- Locked leveling pet.
+	button.Lock = button:CreateTexture(nil, "OVERLAY", nil, 3)
+	button.Lock:SetSize(14, 14)
+	button.Lock:SetPoint("BOTTOMRIGHT", button.Icon, "BOTTOMRIGHT", 4, -3)
+	button.Lock:SetTexture("Interface\\PetBattles\\PetBattle-LockIcon")
+	button.Lock:Hide()
+
 	-- Round ink level badge + species-gap glow (#3 Glow toward species).
 	ns.ink:CreateRoundLevelBadge(button, button.Icon, {
 		size = 18,
@@ -133,7 +140,9 @@ local function createQueueRow(parent)
 				GameTooltip:AddLine(format("Health %d / %d", health, maxHealth), 0.7, 0.9, 0.7)
 			end
 		end
-		if not ns.queue:IsPetPreferred(self.petID) then
+		if ns.queue:IsPetLocked(self.petID) then
+			GameTooltip:AddLine("Locked: keeps the first leveling slot until level 25", 1, 0.82, 0, true)
+		elseif not ns.queue:IsPetPreferred(self.petID) then
 			GameTooltip:AddLine("Doesn't meet the loaded team's leveling preferences", 1, 0.45, 0.45, true)
 		end
 		GameTooltip:AddLine("Drag to Current Team to slot", 0.5, 0.5, 0.5)
@@ -211,6 +220,7 @@ local function fillQueueRow(button, petID, selected)
 	button.Icon:SetAlpha(preferred and 1 or 0.6)
 
 	button.Favorite:SetShown(not not (info and info.isFavorite))
+	button.Lock:SetShown(ns.queue:IsPetLocked(petID))
 
 	local level = info and info.level
 	ns.ink:ShowRoundLevelBadge(button, level, level ~= nil)
@@ -262,6 +272,21 @@ function panel:OpenPetMenu(petID, anchor)
 	local menu = {
 		{ text = info and info.name or petID, isTitle = true },
 	}
+	if ns.queue:IsPetLocked(petID) then
+		menu[#menu + 1] = {
+			text = "Unlock Leveling Pet",
+			func = function()
+				ns.queue:SetLockedPetID(nil)
+			end,
+		}
+	else
+		menu[#menu + 1] = {
+			text = "Lock as Leveling Pet",
+			func = function()
+				ns.queue:SetLockedPetID(petID)
+			end,
+		}
+	end
 	if not active then
 		menu[#menu + 1] = {
 			text = "Move to Top",

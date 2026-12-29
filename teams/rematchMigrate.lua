@@ -825,13 +825,23 @@ local function makeEditWell(parent, topOffset, bottomOffset)
 		edit:SetFocus()
 	end
 
+	-- EditBoxes can't report their text height, so measure it with a hidden
+	-- FontString in the same font and width.
+	local measure = well:CreateFontString(nil, "ARTWORK", "ChatFontNormal")
+	measure:SetJustifyH("LEFT")
+	measure:SetWordWrap(true)
+	measure:SetNonSpaceWrap(true)
+	measure:Hide()
+
 	local function sizeEditToWell()
 		local scrollH = scroll:GetHeight() or 0
 		local scrollW = scroll:GetWidth() or 480
 		if scrollW > 0 then
 			edit:SetWidth(scrollW)
+			measure:SetWidth(scrollW)
 		end
-		local textH = edit:GetStringHeight() or 0
+		measure:SetText(edit:GetText() or "")
+		local textH = measure:GetStringHeight() or 0
 		edit:SetHeight(math.max(scrollH, textH + 8, 40))
 	end
 

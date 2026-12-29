@@ -1,5 +1,11 @@
 Fight Club Pets (unreleased)
 
+- **Lock the leveling pet**: right-click a pet in the leveling queue and choose **Lock as Leveling Pet**. It keeps the first leveling slot, whatever the sort order or leveling preferences say, until it reaches level 25. A lock icon marks it in the queue.
+- **Targets search**: a search box above the Targets list finds trainers by name, zone or one of their pets.
+- **More sorting on the Pets tab**: sort by Teams, Expansion or Breed, and add a second and third sort level under **Then By** in the Sort menu.
+- **Notes when a battle starts**: turn on **Open team notes when a trainer battle starts** in Options → Battle, and the loaded team's notes open by themselves in trainer battles.
+- **/fc trace** opens a copyable log of recent team loads, target prompts and leveling picks, with your settings at the top. Paste it into a bug report to show why a team did or didn't load. `/fc trace clear` empties it.
+
 Fight Club Pets 1.4.0
 
 - **Battle bar, right side**: a strip right of Auto, matching the Notes and timer strip on the left, shows your Autobattle key and how many pets are left in your leveling queue. Click the key to change it (right-click clears it). Hover the queue count for the next few pets, or click it to open the queue. The Auto button now just says Auto, without the key and the +.

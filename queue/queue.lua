@@ -87,6 +87,35 @@ function ns.queue:PetIDCanLevel(petID)
 		and info.level < 25
 end
 
+--[[ Lock ]]
+
+-- A locked pet keeps the first leveling slot, whatever the sort order or the
+-- leveling preferences say, until it reaches 25 or leaves the queue.
+function ns.queue:GetLockedPetID()
+	local petID = ns.settings.queueLockedPetID
+	if petID and queueLookup[petID] then
+		return petID
+	end
+	return nil
+end
+
+function ns.queue:IsPetLocked(petID)
+	return petID ~= nil and self:GetLockedPetID() == petID
+end
+
+function ns.queue:SetLockedPetID(petID)
+	if petID and not queueLookup[petID] then
+		return
+	end
+	ns.settings.queueLockedPetID = petID
+	if petID then
+		ns.trace:Add("Locked leveling pet: %s", ns.trace:Pet(petID))
+	else
+		ns.trace:Add("Leveling pet unlocked")
+	end
+	self:Process()
+end
+
 function ns.queue:IsEligiblePick(petID, exclude)
 	if exclude and exclude[petID] then
 		return false
@@ -113,6 +142,13 @@ function ns.queue:UpdateTopPicks()
 			preferredLookup[petID] = (not active) or prefsAPI:IsPetPreferred(petID, prefs)
 		end
 	end
+	local locked = self:GetLockedPetID()
+	if locked and self:PetIDCanLevel(locked) then
+		topPicks[1] = locked
+		preferredLookup[locked] = true
+	else
+		locked = nil
+	end
 	for pass = 1, 2 do
 		local want = pass == 1
 		for i = 1, #q do
@@ -120,7 +156,7 @@ function ns.queue:UpdateTopPicks()
 				return
 			end
 			local petID = q[i].petID
-			if preferredLookup[petID] == want then
+			if preferredLookup[petID] == want and petID ~= locked then
 				topPicks[#topPicks + 1] = petID
 			end
 		end
@@ -294,6 +330,18 @@ function ns.queue:Update()
 	end
 	rebuildLookup()
 
+	-- The locked pet left the queue (usually by reaching 25): release the lock.
+	local locked = ns.settings.queueLockedPetID
+	if locked and not queueLookup[locked] then
+		ns.settings.queueLockedPetID = nil
+		local info = ns.petInfo:Get(locked)
+		if info and info.valid and (info.level or 0) >= 25 then
+			print(format("%s %s reached level 25, so it's no longer locked as your leveling pet.",
+				ns.constants.CHAT_PREFIX, info.name or "Your pet"))
+		end
+		ns.trace:Add("Leveling lock released: %s left the queue", ns.trace:Pet(locked))
+	end
+
 	if ns.settings.queueActiveSort then
 		migrateSortSettings()
 		local mode = ns.settings.queueSortMode
@@ -320,6 +368,8 @@ local function runProcess()
 			if petID then
 				local ok, loaded = pcall(C_PetJournal.GetPetLoadOutInfo, slot)
 				if ok and loaded ~= petID then
+					ns.trace:Add("Leveling slot %d: %s%s", slot, ns.trace:Pet(petID),
+						ns.queue:IsPetLocked(petID) and " (locked)" or "")
 					ns.loadouts:SlotPet(slot, petID)
 					-- Keep leveling intent on the special overlay.
 					ns.loadouts:SetSpecialPetID(slot, 0)
@@ -427,6 +477,9 @@ function ns.queue:RemovePetID(petID)
 		return
 	end
 	table.remove(getQueue(), index)
+	if ns.settings.queueLockedPetID == petID then
+		ns.settings.queueLockedPetID = nil
+	end
 	rebuildLookup()
 	self:Process()
 end
@@ -484,6 +537,7 @@ end
 
 function ns.queue:Empty()
 	wipe(getQueue())
+	ns.settings.queueLockedPetID = nil
 	rebuildLookup()
 	wipe(topPicks)
 	self:Process()
