@@ -36,33 +36,28 @@ The page has two lists that do different jobs. **What's New** covers only the cu
 **Fight Club Pets** (in-game: **Fight Club**) is a pet journal for retail WoW. It manages battle pet teams, trainers and leveling, adds to the pet battle screen, and tracks Squirt and pet battle bonus days. It can import from Rematch and works with Pet Battle Scripts.
 
 **Author:** Logandros, with help from Cursor  
-**Version:** 1.3.0  
+**Version:** 1.4.0  
 **Source:** https://github.com/Logandros/FightClub
 
-### What's New in 1.3.0
+### What's New in 1.4.0
 
-- **Suggested teams** - Fight Club builds a counter team from your own pets for any trainer, with the best abilities picked for you.
-- **Battle timer and times** - A stopwatch on the battle bar, plus best, average and recent times for each team against each trainer.
-- **Check Pets** - Before you import or load a team, see which pets you're missing, breed differences, abilities you haven't unlocked, and injuries.
-- **Substitutes** - When a team uses a pet you don't have, the closest pet you own fills in.
-- **Send Team** - Share a team with a friend by character name or BattleTag.
-- **Update Team** - Changed a pet or ability after loading a team? Save it over the team in one click.
-- **Smarter Pets search** - Type filters like `level>20`, `breed=pp` or `ability=weather`. There are also new Expansion, Breed and Tag filters, pet tags, and hiding pets.
-- **Pet card stat preview** - See any pet's stats at any level, quality and breed. Pets can have their own notes too.
-- **In battle** - XP bars for your leveling pets, a cleaner Notes and timer bar, and a recovery reminder that shows your pets' health.
-- **Quality of life** - Team search, a Teams list that shows only your target's teams, team and group export, and a choice of what happens to your companion when a team loads.
+- **Battle bar, right side** - Your Autobattle key and leveling queue count now sit right of Auto. Click the key to change it. Hover the count to see the next pets, or click it to open the queue.
+- **Heal reminder after a forfeit** - Quitting or forfeiting a battle now brings up the injury reminder too.
+- **Pet Battle Scripts import fix** - Every imported team now gets its own script, with its line breaks intact.
+- **ArkInventory fix** - No more high CPU use or stutter when Fight Club runs alongside ArkInventory or another addon that scans the pet journal.
 
 Every change, release by release: [CHANGELOG](https://github.com/Logandros/FightClub/blob/main/CHANGELOG.md)
 
 ### Features
 
-- **Teams and trainers** - Save teams in groups and link them to trainers. Target or hover a trainer to get a prompt, open its page, or autoload its team, with an optional sound. A trainer can have several teams: the preferred one loads first, or the next healthy one if pets are hurt.
-- **Pets** - A three-panel journal with filters for family, strong and tough matchups, source, rarity and more. Detailed pet cards show breeds, with breed detection built in. Drag pets into your slots, manage them from their menu (rename, cage, release, favorite, queue), and pick 2D or 3D models.
+- **Teams and trainers** - Save teams in groups and link them to trainers. Target or hover a trainer to get a prompt, open its page, or autoload its team. The preferred team loads first, or the next healthy one if pets are hurt.
+- **Team tools** - Fight Club can build a counter team for any trainer from your own pets. Check Pets shows missing pets, breed differences, locked abilities and injuries, and the closest pet you own fills in for a missing one. Update Team saves your changes in one click, and Send Team shares a team with a friend.
+- **Pets** - A three-panel journal with filters for family, matchups, source, breed, expansion and more, plus searches like `level>20` or `ability=weather`. Pet cards show breeds and stats at any level and quality, and hold your own notes. Drag pets into your slots and manage them from their menu (rename, cage, release, favorite, tag, queue).
 - **Leveling queue** - Queue pets to level in chosen slots, picking healthy pets first, with an optional toast when one is slotted. Sort and fill the queue, add new pets automatically, and queue low-level pets when you import teams.
-- **Reminders** - Revive, Bandage and Safari Hat buttons on the toolbar, and a reminder when your team is hurt or could use the hat.
-- **In battle** - Larger ability icons with cooldown counts, strong and weak arrows on the pet switcher, an optional enemy ability bar, team notes, Battle Data and an Autobattle key.
+- **Reminders** - Revive, Bandage and Safari Hat buttons on the toolbar, and a reminder with your pets' health when your team is hurt or could use the hat.
+- **In battle** - Larger ability icons with cooldown counts, strong and weak arrows on the pet switcher, and an optional enemy ability bar. XP bars for leveling pets, a battle timer with your best times per trainer, team notes, Battle Data and an Autobattle key.
 - **Battle Dates** - A toolbar calendar for Squirt, Super Squirt and Pet Battle Bonus days (NA and EU), with optional alerts.
-- **Import and export** - Import teams, groups and the leveling queue from Rematch, Xu-Fu or Fight Club strings. Pet Battle Scripts stay linked to your teams.
+- **Import and export** - Import teams, groups and the leveling queue from Rematch, Xu-Fu or Fight Club strings, and export teams and groups. Pet Battle Scripts stay linked to your teams.
 
 ### How to use
 
