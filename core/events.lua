@@ -16,9 +16,23 @@ local function dispatch(event, ...)
 		return
 	end
 
-	for i = 1, #list do
-		local entry = list[i]
+	-- Walk a snapshot: a handler may register or unregister (itself or others)
+	-- while this runs, which would otherwise shift or shorten the live list.
+	local n = #list
+	if n == 1 then
+		local entry = list[1]
 		entry.callback(entry.owner, ...)
+		return
+	end
+	local snapshot = {}
+	for i = 1, n do
+		snapshot[i] = list[i]
+	end
+	for i = 1, n do
+		local entry = snapshot[i]
+		if not entry.removed then
+			entry.callback(entry.owner, ...)
+		end
 	end
 end
 
@@ -58,6 +72,7 @@ function ns.events:Unregister(owner, event)
 
 	for i = #list, 1, -1 do
 		if list[i].owner == owner then
+			list[i].removed = true
 			table.remove(list, i)
 		end
 	end
