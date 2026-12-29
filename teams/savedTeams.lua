@@ -261,6 +261,10 @@ end
 function ns.savedTeams:Create(fromTeam)
 	fromTeam = fromTeam or metaTeams.sideline
 	local teamID = newTeamID()
+	-- IDs are reused; never let a new team pick up a script left under its ID.
+	if ns.pbs and ns.pbs.RemoveScript then
+		ns.pbs:RemoveScript(teamID)
+	end
 	local team = {
 		teamID = teamID,
 		name = "",

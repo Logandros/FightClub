@@ -153,6 +153,9 @@ end
 
 function ns.rematchMigrate:ClearTeams()
 	wipe(FightClubSavedTeams)
+	if ns.pbs and ns.pbs.RemoveOrphanScripts then
+		ns.pbs:RemoveOrphanScripts()
+	end
 	-- Keep builtins; remove user groups.
 	local keep = {
 		["group:favorites"] = true,

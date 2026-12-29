@@ -45,6 +45,14 @@ local function parseExtras(extras)
 	local scriptCode
 	if type(notes) == "string" and ns.pbs and ns.pbs.ExtractScriptFromNotes then
 		scriptCode, notes = ns.pbs.ExtractScriptFromNotes(notes)
+		-- Export strings escape line breaks as \n; the script needs real ones too.
+		if type(scriptCode) == "string" then
+			scriptCode = scriptCode:gsub("\\n", "\n")
+			scriptCode = scriptCode:match("^%s*(.-)%s*$") or scriptCode
+			if scriptCode == "" then
+				scriptCode = nil
+			end
+		end
 		if type(notes) == "string" then
 			notes = notes:gsub("\\n", "\n")
 			notes = notes:match("^%s*(.-)%s*$") or notes
@@ -231,7 +239,7 @@ local function finishImportWithScript(teamID, status)
 	local code = ns.teamStrings._pendingScriptCode
 	ns.teamStrings._pendingScriptCode = nil
 	if teamID and code and ns.pbs and ns.pbs.SetScriptCode then
-		ns.pbs:SetScriptCode(teamID, code)
+		ns.pbs:SetScriptCode(teamID, code, true)
 	end
 	return teamID, status
 end

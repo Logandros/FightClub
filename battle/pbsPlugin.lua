@@ -52,12 +52,17 @@ function ns.pbs:OpenEditor(teamID)
 	return true
 end
 
-function ns.pbs:SetScriptCode(teamID, code)
+-- replace: drop an existing script for this team first (used by imports, where the
+-- pasted script must win over anything already stored under the team ID).
+function ns.pbs:SetScriptCode(teamID, code, replace)
 	if not teamID or type(code) ~= "string" or code == "" or not self:IsAvailable() then
 		return false
 	end
 	if self.plugin:GetScript(teamID) then
-		return false
+		if not replace then
+			return false
+		end
+		self.plugin:RemoveScript(teamID)
 	end
 	local team = FightClubSavedTeams and FightClubSavedTeams[teamID]
 	local PBS = getPBS()
@@ -66,6 +71,36 @@ function ns.pbs:SetScriptCode(teamID, code)
 		code = code,
 	}, self.plugin, teamID))
 	return true
+end
+
+function ns.pbs:RemoveScript(teamID)
+	if not teamID or not self:IsAvailable() then
+		return false
+	end
+	if not self.plugin:GetScript(teamID) then
+		return false
+	end
+	self.plugin:RemoveScript(teamID)
+	return true
+end
+
+-- Team IDs are reused (lowest free number), so a script left behind by a removed
+-- team would attach itself to the next team created with that ID. Drop scripts
+-- whose team no longer exists. Returns the number removed.
+function ns.pbs:RemoveOrphanScripts()
+	if not self:IsAvailable() or type(FightClubSavedTeams) ~= "table" then
+		return 0
+	end
+	local orphans = {}
+	for key in self.plugin:IterateScripts() do
+		if not FightClubSavedTeams[key] then
+			orphans[#orphans + 1] = key
+		end
+	end
+	for i = 1, #orphans do
+		self.plugin:RemoveScript(orphans[i])
+	end
+	return #orphans
 end
 
 --- Extract fenced script body from notes; returns code, notesWithoutFence.
@@ -351,6 +386,18 @@ local function registerPlugin()
 	-- from SavedVariables and put us in the director plugin order.
 	hydrateScripts(PBS, plugin)
 	ensurePluginOrdered(PBS, PLUGIN_NAME)
+
+	-- Sweep orphaned scripts once saved teams are loaded (this can run before
+	-- Fight Club's SavedVariables when Pet Battle Scripts loads first).
+	if IsLoggedIn() then
+		ns.pbs:RemoveOrphanScripts()
+	else
+		local sweeper = {}
+		ns.events:Register(sweeper, "PLAYER_LOGIN", function()
+			ns.events:Unregister(sweeper, "PLAYER_LOGIN")
+			ns.pbs:RemoveOrphanScripts()
+		end)
+	end
 
 	plugin:EnableWithAddon("FightClub")
 	-- Do NOT call PluginManager:LoadPlugins() here. That drains PBS's whole
