@@ -3,6 +3,7 @@ Fight Club Pets (unreleased)
 - **Battle bar, right side**: a strip right of Auto, matching the Notes and timer strip on the left, shows your Autobattle key and how many pets are left in your leveling queue. Click the key to change it (right-click clears it). Hover the queue count for the next few pets, or click it to open the queue. The Auto button now just says Auto, without the key and the +.
 - The injury reminder now also comes up after you quit or forfeit a battle. The health a forfeit costs reaches the game a moment after the battle closes, so Fight Club now keeps checking for a few seconds instead of once.
 - Importing teams with Pet Battle Scripts now gives every team its own script. Before, a new team could keep a script left behind by a deleted or cleared team, and pasted scripts lost their line breaks.
+- Fixed heavy CPU use and a once-a-second stutter when Fight Club runs alongside another addon that scans the pet journal, such as ArkInventory. Fight Club now rescans your collection only when pets are added or removed, not every time the journal's filters change.
 
 Fight Club Pets 1.3.0
 

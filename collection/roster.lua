@@ -6,6 +6,9 @@ local allPets = {}
 local allSpecies = {}
 local speciesPetIDs = {}
 local uniqueOwnedCount = 0
+-- Owned pet IDs from the last full scan, to tell whether the collection itself changed.
+local knownOwned = {}
+local knownOwnedCount = 0
 
 local updating = false
 -- Stays true through expand/restore AND one frame after, so deferred
@@ -247,12 +250,18 @@ function ns.roster:Update()
 	wipe(allPets)
 	wipe(allSpecies)
 	wipe(speciesPetIDs)
+	wipe(knownOwned)
 	uniqueOwnedCount = 0
+	knownOwnedCount = ownedPetIDs and ownedCount or 0
 	ns.petInfo:Invalidate()
 
 	if ownedPetIDs then
 		for i = 1, #ownedPetIDs do
-			addOwned(ownedPetIDs[i])
+			local petID = ownedPetIDs[i]
+			if canRead(petID) then
+				knownOwned[petID] = true
+			end
+			addOwned(petID)
 		end
 	end
 
@@ -293,6 +302,26 @@ end
 
 local pendingUpdate = false
 
+-- True when pets were added or removed since the last full scan.
+local function ownedSetChanged()
+	local count, petIDs = readOwnedPetIDs()
+	if not petIDs or count ~= knownOwnedCount then
+		return true
+	end
+	for i = 1, count do
+		local petID = petIDs[i]
+		if canRead(petID) and not knownOwned[petID] then
+			return true
+		end
+	end
+	return false
+end
+
+-- PET_JOURNAL_LIST_UPDATE also fires whenever any addon changes the journal's
+-- filters. A full scan rewrites those filters itself, so rescanning on every
+-- update can ping-pong with another addon that scans the journal the same way
+-- (each one's filter writes trigger the other's scan). Only rescan when the
+-- collection itself changed; otherwise refresh pet info without touching filters.
 local function scheduleUpdate()
 	if updating or isUpdatingRoster or pendingUpdate then
 		return
@@ -300,9 +329,15 @@ local function scheduleUpdate()
 	pendingUpdate = true
 	C_Timer.After(0, function()
 		pendingUpdate = false
-		if not updating and not isUpdatingRoster then
-			ns.roster:Update()
+		if updating or isUpdatingRoster then
+			return
 		end
+		if loaded and not ownedSetChanged() then
+			ns.petInfo:Invalidate()
+			ns.events:Fire("FIGHTCLUB_ROSTER_UPDATED")
+			return
+		end
+		ns.roster:Update()
 	end)
 end
 
