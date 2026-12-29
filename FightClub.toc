@@ -23,6 +23,7 @@
 core\init.lua
 core\constants.lua
 core\events.lua
+core\trace.lua
 core\settings.lua
 core\main.lua
 core\slash.lua

@@ -137,7 +137,81 @@ function panel:CountLinkedInHeader(headerID)
 	return count
 end
 
+local function speciesFromPet(pet)
+	if type(pet) == "number" then
+		return pet
+	end
+	return type(pet) == "string" and tonumber(pet:match("battlepet:(%d+)")) or nil
+end
+
+-- Search matches the trainer's name or one of its pets' names.
+local function npcMatchesSearch(npcID, search)
+	if npcName(npcID):lower():find(search, 1, true) then
+		return true
+	end
+	for _, pet in ipairs(ns.notableData:GetPets(npcID)) do
+		local speciesID = speciesFromPet(pet)
+		local name = speciesID and C_PetJournal.GetPetInfoBySpeciesID(speciesID)
+		if type(name) == "string" and name:lower():find(search, 1, true) then
+			return true
+		end
+	end
+	return false
+end
+
+-- Searching: matching trainers under their zone, every zone opened. A zone whose
+-- name matches lists all its trainers.
+function panel:BuildSearchRows(search)
+	local rows = {}
+	local listed = {}
+	for _, headerID in ipairs(ns.notableData:GetHeaderOrder()) do
+		local header = ns.notableData:GetHeaderByID(headerID)
+		if header then
+			local zoneMatch = (header.name or ""):lower():find(search, 1, true)
+			local headerRow
+			for _, row in ipairs(ns.notableData:GetInHeader(headerID)) do
+				listed[row.npcID] = true
+				if zoneMatch or npcMatchesSearch(row.npcID, search) then
+					if not headerRow then
+						headerRow = { kind = "header", headerID = headerID, header = header, forceExpanded = true }
+						rows[#rows + 1] = headerRow
+					end
+					rows[#rows + 1] = { kind = "npc", npcID = row.npcID, row = row }
+				end
+			end
+		end
+	end
+	local others = {}
+	for npcID in ns.savedTargets:AllTargets() do
+		if not listed[npcID] and npcMatchesSearch(npcID, search) then
+			others[#others + 1] = npcID
+		end
+	end
+	if #others > 0 then
+		table.sort(others, function(a, b)
+			return npcName(a):lower() < npcName(b):lower()
+		end)
+		rows[#rows + 1] = {
+			kind = "header",
+			headerID = "other",
+			header = { name = "Other Linked Targets" },
+			forceExpanded = true,
+		}
+		for i = 1, #others do
+			rows[#rows + 1] = { kind = "npc", npcID = others[i] }
+		end
+	end
+	if #rows == 0 then
+		rows[#rows + 1] = { kind = "empty", text = "No targets match." }
+	end
+	self.rows = rows
+	return rows
+end
+
 function panel:BuildListRows()
+	if self.searchText then
+		return self:BuildSearchRows(self.searchText)
+	end
 	local rows = {}
 	local expanded = self:GetExpandedHeaders()
 	local listed = {}
@@ -327,7 +401,7 @@ function panel:UpdateList()
 			hideEnemyIcons(button)
 			button.Label:ClearAllPoints()
 			if row.kind == "header" then
-				local expanded = self:GetExpandedHeaders()[row.headerID]
+				local expanded = row.forceExpanded or self:GetExpandedHeaders()[row.headerID]
 				ns.ink:SetExpandDisc(button, expanded, true)
 				button.Label:SetPoint("LEFT", button.ExpandDisc, "RIGHT", 6, 0)
 				button.Label:SetText(row.header.name or ("Map " .. row.headerID))
@@ -381,6 +455,9 @@ function panel:OnRowClick(row, mouseButton, anchor)
 		return
 	end
 	if row.kind == "header" then
+		if row.forceExpanded then
+			return
+		end
 		local expanded = self:GetExpandedHeaders()
 		expanded[row.headerID] = not expanded[row.headerID]
 		self:UpdateList()
@@ -918,8 +995,27 @@ function panel:Setup(frame)
 	frame.Title:Hide()
 	self.offset = 0
 
+	local search = CreateFrame("EditBox", nil, frame, "SearchBoxTemplate")
+	search:SetHeight(20)
+	search:SetPoint("TOPLEFT", frame, "TOPLEFT", 8, -4)
+	search:SetWidth(LIST_WIDTH - 12)
+	search:SetAutoFocus(false)
+	if search.Instructions then
+		search.Instructions:SetText("Search trainers, zones, pets")
+	end
+	search:SetScript("OnTextChanged", function(editBox)
+		if SearchBoxTemplate_OnTextChanged then
+			SearchBoxTemplate_OnTextChanged(editBox)
+		end
+		local text = strtrim(editBox:GetText() or ""):lower()
+		panel.searchText = text ~= "" and text or nil
+		panel.offset = 0
+		panel:UpdateList()
+	end)
+	self.searchBox = search
+
 	local list = ns.panelSurface:Create(frame)
-	list:SetPoint("TOPLEFT", 0, 0)
+	list:SetPoint("TOPLEFT", 0, -28)
 	list:SetPoint("BOTTOMLEFT", 0, 0)
 	list:SetWidth(LIST_WIDTH)
 	self.list = list
@@ -945,7 +1041,7 @@ function panel:Setup(frame)
 	end)
 
 	local detail = ns.panelSurface:Create(frame)
-	detail:SetPoint("TOPLEFT", list, "TOPRIGHT", 0, 0)
+	detail:SetPoint("TOPLEFT", frame, "TOPLEFT", LIST_WIDTH, 0)
 	detail:SetPoint("BOTTOMRIGHT", 0, 0)
 	self.detail = detail
 	ns.panelSurface:AddDivider(frame, list)

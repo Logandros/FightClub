@@ -368,6 +368,9 @@ function panel:UpdateTeamOptions()
 	if self.battleXP then
 		self.battleXP:SetChecked(ns.settings.showBattleXP ~= false)
 	end
+	if self.openNotesInBattle then
+		self.openNotesInBattle:SetChecked(ns.settings.openNotesInBattle and true or false)
+	end
 	if self.companionButton then
 		self.companionButton:SetText(companionLabel(ns.settings.companionOnLoad or "game"))
 	end
@@ -519,9 +522,15 @@ function panel:Setup(frame)
 	battleXP:SetPoint("TOPLEFT", battleBreeds, "BOTTOMLEFT", 0, -2)
 	self.battleXP = battleXP
 
+	local openNotes = makeCheckbox(child, "Open team notes when a trainer battle starts", ns.settings.openNotesInBattle, function(checked)
+		ns.settings.openNotesInBattle = checked and true or false
+	end)
+	openNotes:SetPoint("TOPLEFT", battleXP, "BOTTOMLEFT", 0, -2)
+	self.openNotesInBattle = openNotes
+
 	-- Left column, continued: Leveling Queue.
 	local queueTitle = child:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-	queueTitle:SetPoint("TOPLEFT", battleXP, "BOTTOMLEFT", 4, -16)
+	queueTitle:SetPoint("TOPLEFT", openNotes, "BOTTOMLEFT", 4, -16)
 	queueTitle:SetText("Leveling Queue")
 	styleHeader(queueTitle)
 

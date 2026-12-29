@@ -64,28 +64,29 @@ function ns.interact:IsTeamLoadedForTarget(npcID)
 	return preferred and ns.settings.currentTeamID == preferred
 end
 
+-- Second return value: why nothing happens (for /fc trace).
 function ns.interact:ShouldInteract(npcID)
 	if not npcID then
-		return false
+		return false, "no NPC"
 	end
 	if mode() == "none" then
-		return false
+		return false, "Target Interact is off"
 	end
 	if npcID == lastInteract then
-		return false
+		return false, "already handled this target"
 	end
 	if not ns.savedTargets:HasTeams(npcID) then
-		return false
+		return false, "no team linked"
 	end
 	if InCombatLockdown() then
-		return false
+		return false, "in combat"
 	end
 	local preferred = ns.savedTargets:GetPreferredTeamID(npcID)
 	if not preferred then
-		return false
+		return false, "no preferred team"
 	end
 	if self:IsTeamLoadedForTarget(npcID) then
-		return false
+		return false, "its team is already loaded"
 	end
 	return true
 end
@@ -326,10 +327,16 @@ function ns.interact:OnTargetChanged(npcID)
 	if ns.loadTeam and ns.loadTeam.ValidateLoadedTeam then
 		ns.loadTeam:ValidateLoadedTeam()
 	end
-	if self:ShouldInteract(npcID) then
+	local should, reason = self:ShouldInteract(npcID)
+	if not should and reason ~= "no team linked" then
+		ns.trace:Add("Targeted %s: nothing to do (%s)", ns.trace:Npc(npcID), reason or "?")
+	end
+	if should then
 		lastInteract = npcID
 		lastMouseoverInteract = npcID
 		local m = mode()
+		ns.trace:Add("Targeted %s: %s, preferred team %s", ns.trace:Npc(npcID), m,
+			ns.trace:Team(ns.savedTargets:GetPreferredTeamID(npcID)))
 		if m == "prompt" then
 			self:ShowPrompt(npcID)
 		elseif m == "window" then
@@ -398,6 +405,8 @@ function ns.interact:ApplyMouseoverInteract(npcID)
 	-- Mouseover-only guard — do not set lastInteract (that blocked click re-prompts).
 	lastMouseoverInteract = npcID
 	local m = mouseoverMode()
+	ns.trace:Add("Hovered %s: %s, preferred team %s", ns.trace:Npc(npcID), m,
+		ns.trace:Team(ns.savedTargets:GetPreferredTeamID(npcID)))
 	if m == "prompt" then
 		self:ShowPrompt(npcID)
 	elseif m == "window" then

@@ -2507,10 +2507,55 @@ function panel:OpenSortMenu(anchor)
 	for _, entry in ipairs(ns.sort.names) do
 		menu[#menu + 1] = {
 			text = entry.label,
-			checked = filters.sort == entry.key,
+			checked = (filters.sort or "name") == entry.key,
 			func = function()
 				ns.filters:Set("sort", entry.key)
 			end,
+		}
+	end
+
+	-- Second and third sort levels, used when pets tie on the ones before.
+	local function levelSubmenu(field, earlier)
+		local sub = {
+			{
+				text = "None",
+				checked = not filters[field],
+				func = function()
+					ns.filters:Set(field, nil)
+				end,
+			},
+		}
+		for _, entry in ipairs(ns.sort.names) do
+			local used = false
+			for _, key in ipairs(earlier) do
+				if key == entry.key then
+					used = true
+				end
+			end
+			if not used then
+				sub[#sub + 1] = {
+					text = entry.label,
+					checked = filters[field] == entry.key,
+					func = function()
+						ns.filters:Set(field, entry.key)
+					end,
+				}
+			end
+		end
+		return sub
+	end
+	local primary = filters.sort or "name"
+	local secondLabel = filters.sort2 and filters.sort2 ~= primary and ns.sort:GetLabel(filters.sort2)
+	menu[#menu + 1] = {
+		text = "Then By: " .. (secondLabel or "None"),
+		submenu = levelSubmenu("sort2", { primary }),
+	}
+	if secondLabel then
+		local thirdLabel = filters.sort3 and filters.sort3 ~= primary and filters.sort3 ~= filters.sort2
+			and ns.sort:GetLabel(filters.sort3)
+		menu[#menu + 1] = {
+			text = "And Then By: " .. (thirdLabel or "None"),
+			submenu = levelSubmenu("sort3", { primary, filters.sort2 }),
 		}
 	end
 

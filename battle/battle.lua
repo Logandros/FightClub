@@ -403,6 +403,29 @@ function battle:PET_BATTLE_OPENING_START()
 			battle:LayoutStrip()
 		end
 	end)
+	self:MaybeOpenNotes()
+end
+
+-- Option: open the loaded team's notes when a trainer battle starts.
+function battle:MaybeOpenNotes()
+	if not ns.settings.openNotesInBattle or not ns.notes then
+		return
+	end
+	if C_PetBattles.IsWildBattle and C_PetBattles.IsWildBattle() then
+		return
+	end
+	if not C_PetBattles.IsPlayerNPC(Enum.BattlePetOwner.Enemy) then
+		return
+	end
+	local teamID = ns.settings.currentTeamID
+	if not isUserTeam(teamID) or not teamHasNotes(teamID) then
+		return
+	end
+	local frame = ns.notes.frame
+	if ns.notes:IsShown() and frame and frame.mode == "team" and frame.teamID == teamID then
+		return
+	end
+	ns.notes:ShowTeamEditor(teamID, nil, self.NotesButton)
 end
 
 function battle:PET_BATTLE_FINAL_ROUND()
