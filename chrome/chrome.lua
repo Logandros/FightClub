@@ -451,21 +451,28 @@ function chrome:GetSafariHatIcon()
 	return icon
 end
 
+-- safariReason says why there's no reminder (for /fc trace).
 function chrome:RefreshSafariShine(teamID)
 	self.safariShine = false
 	if ns.settings.safariHatReminder == false then
+		self.safariReason = "reminder is off"
 		return
 	end
 	teamID = teamID or ns.settings.currentTeamID
-	if not teamID or not self:TeamCanLevel(teamID) then
+	-- With no saved team loaded (e.g. Random Team), TeamCanLevel checks the battle slots.
+	if not self:TeamCanLevel(teamID) then
+		self.safariReason = "no pet can gain XP (all 25, and no queued pet for a leveling slot)"
 		return
 	end
 	if not self:PlayerOwnsSafariHat() then
+		self.safariReason = "Safari Hat not in your toy box"
 		return
 	end
 	if self:GetSafariBuffName() then
+		self.safariReason = "already wearing it"
 		return
 	end
+	self.safariReason = nil
 	self.safariShine = true
 end
 
@@ -609,14 +616,15 @@ function chrome:UpdateSafariButton()
 		end
 		setSafariPulse(false)
 	elseif hasHat then
-		-- Owned, not wearing: natural icon + edge-to-edge pulsating wash.
+		-- Owned, not wearing: natural icon. It pulses only when a pet can gain XP
+		-- (safariShine: setting on, team or queue has a pet below 25).
 		safariBtn.Icon:SetDesaturated(false)
 		safariBtn.Icon:SetVertexColor(1, 1, 1)
 		safariBtn.Border:SetVertexColor(0.65, 0.65, 0.65, 0.9)
 		if safariBtn.RemoveArrow then
 			safariBtn.RemoveArrow:Hide()
 		end
-		setSafariPulse(true)
+		setSafariPulse(self.safariShine and true or false)
 	else
 		-- No toy: dimmed.
 		safariBtn.Icon:SetDesaturated(true)
@@ -1183,6 +1191,11 @@ function chrome:HandleSafariReminder(teamID)
 	local fromTarget = self.loadedFromTarget
 	self.loadedFromTarget = false
 	self:RefreshSafariShine(teamID)
+	if teamID then
+		ns.trace:Add("Safari Hat after loading %s: %s", ns.trace:Team(teamID),
+			self.safariShine and (fromTarget and "reminder shown" or "toolbar pulse (popup only after a target load)")
+				or ("no reminder, " .. (self.safariReason or "?")))
+	end
 	-- After a target load that needs the hat, bring Fight Club forward on Pets.
 	if fromTarget and self.safariShine then
 		local hurt = teamID and self:TeamHasInjuredPets(teamID)
