@@ -1,6 +1,6 @@
 Fight Club Pets (unreleased)
 
-- The Safari Hat reminder no longer comes up for a team whose only leveling chance is an empty leveling slot. It now needs a pet below 25 on the team, or a pet in your leveling queue to fill the slot.
+- The Safari Hat reminder and the toolbar hat's pulse now only come up when a pet can gain XP: a pet below 25 on the team or in your battle slots, or a pet in your leveling queue for a leveling slot. Before, the toolbar hat pulsed whenever you weren't wearing it, and an empty leveling slot counted as a pet to level. `/fc trace` now notes the hat decision after each team load.
 - **Lock the leveling pet**: right-click a pet in the leveling queue and choose **Lock as Leveling Pet**. It keeps the first leveling slot, whatever the sort order or leveling preferences say, until it reaches level 25. A lock icon marks it in the queue.
 - **Targets search**: a search box above the Targets list finds trainers by name, zone or one of their pets.
 - **More sorting on the Pets tab**: sort by Teams, Expansion or Breed, and add a second and third sort level under **Then By** in the Sort menu.
