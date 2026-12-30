@@ -171,6 +171,63 @@ function ns.teamStrings:Analyze(import)
 	return numGroups, numTeams, numConflicts, numBad, foundFirst, false
 end
 
+-- Fills dest.pets / tags / abilities from three Rematch pet tags.
+local function decodeSlots(dest, tag1, tag2, tag3)
+	local exclude = {}
+	for slot, rematchTag in ipairs({ tag1, tag2, tag3 }) do
+		local petID, fcTag, a1, a2, a3 = ns.rematchTags:Decode(rematchTag, exclude)
+		if type(petID) == "string" and petID:find("^BattlePet%-") then
+			exclude[petID] = true
+		end
+		dest.pets[slot] = petID
+		dest.tags[slot] = fcTag
+		dest.abilities[slot] = { a1 or 0, a2 or 0, a3 or 0 }
+	end
+end
+
+-- name, npcIDs, tag1, tag2, tag3, extras of one team line, or nil.
+local function splitTeamLine(line)
+	if type(line) ~= "string" then
+		return nil
+	end
+	line = line:match("^%s*(.-)%s*$") or ""
+	local teamString, extras = line:match("^([^\n]-:[%w,]*:%w*:%w*:%w*:)(.+)$")
+	if not teamString then
+		teamString = line:match("^([^\n]-:[%w,]*:%w*:%w*:%w*:)$")
+	end
+	if not teamString then
+		return nil
+	end
+	local name, npcIDs, pet1, pet2, pet3 = teamString:match("([^\n]-):([%w,]*):(%w*):(%w*):(%w*):$")
+	if not name then
+		return nil
+	end
+	return name:match("^%s*(.-)%s*$") or name, npcIDs, pet1, pet2, pet3, extras
+end
+
+-- The same team line with one slot's Rematch pet tag replaced.
+function ns.teamStrings:ReplaceSlotInLine(line, slot, rematchTag)
+	local name, npcIDs, pet1, pet2, pet3, extras = splitTeamLine(line)
+	if not name or not rematchTag then
+		return nil
+	end
+	local pets = { pet1, pet2, pet3 }
+	pets[slot] = rematchTag
+	return format("%s:%s:%s:%s:%s:%s", name, npcIDs or "", pets[1] or "", pets[2] or "", pets[3] or "", extras or "")
+end
+
+-- An unsaved team table from one team line (for the import preview).
+-- Leaves the team editor's sideline alone.
+function ns.teamStrings:ParseTeamTable(line)
+	local name, _, pet1, pet2, pet3 = splitTeamLine(line)
+	if not name then
+		return nil
+	end
+	local team = { name = name, pets = {}, tags = {}, abilities = {} }
+	decodeSlots(team, pet1, pet2, pet3)
+	return team
+end
+
 local function fillSidelineFromParsed(name, npcIDs, tag1, tag2, tag3, preferences, notes, groupID)
 	ns.savedTeams:EmptySideline()
 	local sideline = ns.savedTeams:GetSideline()
@@ -186,13 +243,7 @@ local function fillSidelineFromParsed(name, npcIDs, tag1, tag2, tag3, preference
 	sideline.notes = notes
 	sideline.preferences = preferences
 
-	local exclude = {}
-	for slot, rematchTag in ipairs({ tag1, tag2, tag3 }) do
-		local petID, fcTag, a1, a2, a3 = ns.rematchTags:Decode(rematchTag, exclude)
-		sideline.pets[slot] = petID
-		sideline.tags[slot] = fcTag
-		sideline.abilities[slot] = { a1 or 0, a2 or 0, a3 or 0 }
-	end
+	decodeSlots(sideline, tag1, tag2, tag3)
 
 	if type(npcIDs) == "string" and npcIDs:len() > 0 then
 		sideline.targets = {}
@@ -210,22 +261,10 @@ end
 
 -- Parse one Rematch team line into the sideline (does not save).
 function ns.teamStrings:ParseTeamLine(line, groupID)
-	if type(line) ~= "string" then
-		return false
-	end
-	line = line:match("^%s*(.-)%s*$") or ""
-	local teamString, extras = line:match("^([^\n]-:[%w,]*:%w*:%w*:%w*:)(.+)$")
-	if not teamString then
-		teamString = line:match("^([^\n]-:[%w,]*:%w*:%w*:%w*:)$")
-	end
-	if not teamString then
-		return false
-	end
-	local name, npcIDs, pet1, pet2, pet3 = teamString:match("([^\n]-):([%w,]*):(%w*):(%w*):(%w*):$")
+	local name, npcIDs, pet1, pet2, pet3, extras = splitTeamLine(line)
 	if not name then
 		return false
 	end
-	name = name:match("^%s*(.-)%s*$") or name
 	local preferences, notes, scriptCode
 	if extras then
 		preferences, notes, scriptCode = parseExtras(extras)
@@ -335,6 +374,50 @@ local function splitImportLines(import)
 		lines[#lines + 1] = line:match("^%s*(.-)%s*$") or ""
 	end
 	return lines
+end
+
+-- Every group header and team line in an import, for the import preview.
+-- Group entries: { kind = "group", line, name }. Team entries: { kind = "team",
+-- line, name, team (unsaved table), exists (teamID with that name),
+-- missing (slots with a pet you don't own), group (index of its group entry) }.
+function ns.teamStrings:ListImportEntries(import)
+	local entries = {}
+	if type(import) ~= "string" then
+		return entries
+	end
+	local numGroups = self:Analyze(import)
+	local includeGroups = (numGroups or 0) > 0
+	local groupIndex
+	for _, test in ipairs(splitImportLines(import)) do
+		local kind, payload = classifyImportLine(test, includeGroups)
+		if kind == "group" then
+			local name = payload:match("^__ (.-) __$") or payload
+			name = (name:match("^([^:]+)") or name):match("^%s*(.-)%s*$")
+			entries[#entries + 1] = { kind = "group", line = payload, name = name }
+			groupIndex = #entries
+		elseif kind == "team" then
+			local team = self:ParseTeamTable(payload)
+			if team then
+				local missing = 0
+				for slot = 1, 3 do
+					local petID = team.pets[slot]
+					if type(petID) == "number" and petID > 0 then
+						missing = missing + 1
+					end
+				end
+				entries[#entries + 1] = {
+					kind = "team",
+					line = payload,
+					name = team.name,
+					team = team,
+					exists = ns.savedTeams:GetTeamIDByName(team.name),
+					missing = missing,
+					group = groupIndex,
+				}
+			end
+		end
+	end
+	return entries
 end
 
 -- Import Rematch export text. opts: conflictMode ("overwrite"|"skip"|"both"), defaultGroupID,

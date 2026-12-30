@@ -5,6 +5,12 @@ Fight Club Pets (unreleased)
 - **Targets search**: a search box above the Targets list finds trainers by name, zone or one of their pets.
 - **More sorting on the Pets tab**: sort by Teams, Expansion or Breed, and add a second and third sort level under **Then By** in the Sort menu.
 - **Notes when a battle starts**: turn on **Open team notes when a trainer battle starts** in Options → Battle, and the loaded team's notes open by themselves in trainer battles.
+- **PvE and PvP win records**: battles are now counted separately against trainers and wild pets (PvE) and against other players (PvP). Hover a team for both records. **Sort → Win Rates Count** chooses which one the Teams list shows. Battles fought before this update only count toward the overall record.
+- **Sort teams**: the **Sort** button next to the Teams search orders each group by name, win rate, battles fought, last changed or last loaded.
+- **Import preview**: **Preview** in the Import dialog lists every team in the paste with its pets, whether it's new or already saved, and how many pets you're missing. Click a pet you don't own to save one of yours in its place (the closest matches are listed, as in Check Pets), or click **Fill Missing** to swap in the closest pet for every missing one. Tick only the teams you want and click **Import**, or tick one and click **Load Without Saving** to try it without adding it to your teams.
+- **Explode damage**: in battle, Explode's ability button shows roughly how much damage it will do to the enemy pet (40% of your pet's max health, with family strengths and the Magic damage cap), green when it's enough to kill. Buffs, debuffs and weather aren't counted. Turn it off in Options → Battle.
+- **Collection statistics**: the **Stats** button on the Pets tab (or `/fc stats`) shows how many species you've collected by family, source and expansion, with level 25 and rare counts, and your pets by breed.
+- Saving a team in the team editor no longer clears its battle times.
 - **/fc trace** opens a copyable log of recent team loads, target prompts and leveling picks, with your settings at the top. Paste it into a bug report to show why a team did or didn't load. `/fc trace clear` empties it.
 
 Fight Club Pets 1.4.0

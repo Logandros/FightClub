@@ -1544,10 +1544,29 @@ function panel:Setup(frame)
 	end
 	frame.SortButton = sortButton
 
+	local statsButton = CreateFrame("Button", nil, petsChrome, "UIPanelButtonTemplate")
+	statsButton:SetSize(56, 18)
+	statsButton:SetPoint("RIGHT", filterButton, "LEFT", -4, 0)
+	statsButton:SetText("Stats")
+	statsButton:SetScript("OnClick", function()
+		ns.collectionStats:Toggle()
+	end)
+	statsButton:SetScript("OnEnter", function(button)
+		GameTooltip:SetOwner(button, "ANCHOR_BOTTOM")
+		GameTooltip:SetText("Collection Statistics", 1, 1, 1)
+		GameTooltip:AddLine("Species collected by family, source and expansion, and your pets by breed.", 0.8, 0.8, 0.8, true)
+		GameTooltip:Show()
+	end)
+	statsButton:SetScript("OnLeave", GameTooltip_Hide)
+	if ns.ink and ns.ink.StylePillTab then
+		ns.ink:StylePillTab(statsButton, false)
+	end
+	frame.StatsButton = statsButton
+
 	local search = CreateFrame("EditBox", nil, petsChrome, "SearchBoxTemplate")
 	search:SetHeight(18)
 	search:SetPoint("TOPLEFT", 6, -5)
-	search:SetPoint("RIGHT", filterButton, "LEFT", -4, 0)
+	search:SetPoint("RIGHT", statsButton, "LEFT", -4, 0)
 	search:SetAutoFocus(false)
 	search:SetScript("OnTextChanged", function(editBox)
 		if SearchBoxTemplate_OnTextChanged then

@@ -371,6 +371,9 @@ function panel:UpdateTeamOptions()
 	if self.openNotesInBattle then
 		self.openNotesInBattle:SetChecked(ns.settings.openNotesInBattle and true or false)
 	end
+	if self.healthDamageEstimate then
+		self.healthDamageEstimate:SetChecked(ns.settings.showHealthDamageEstimate ~= false)
+	end
 	if self.companionButton then
 		self.companionButton:SetText(companionLabel(ns.settings.companionOnLoad or "game"))
 	end
@@ -528,9 +531,18 @@ function panel:Setup(frame)
 	openNotes:SetPoint("TOPLEFT", battleXP, "BOTTOMLEFT", 0, -2)
 	self.openNotesInBattle = openNotes
 
+	local estimate = makeCheckbox(child, "Show Explode damage on the ability button", ns.settings.showHealthDamageEstimate ~= false, function(checked)
+		ns.settings.showHealthDamageEstimate = checked and true or false
+		if ns.abilityBar and ns.abilityBar.Refresh then
+			ns.abilityBar:Refresh()
+		end
+	end)
+	estimate:SetPoint("TOPLEFT", openNotes, "BOTTOMLEFT", 0, -2)
+	self.healthDamageEstimate = estimate
+
 	-- Left column, continued: Leveling Queue.
 	local queueTitle = child:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-	queueTitle:SetPoint("TOPLEFT", openNotes, "BOTTOMLEFT", 4, -16)
+	queueTitle:SetPoint("TOPLEFT", estimate, "BOTTOMLEFT", 4, -16)
 	queueTitle:SetText("Leveling Queue")
 	styleHeader(queueTitle)
 

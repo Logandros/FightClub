@@ -1138,6 +1138,9 @@ local function ensureImportDialog()
 		if dialog.Check then
 			dialog.Check:SetEnabled(enabled)
 		end
+		if dialog.Preview then
+			dialog.Preview:SetEnabled(enabled)
+		end
 		if dialog.Close then
 			dialog.Close:SetEnabled(enabled)
 		end
@@ -1264,12 +1267,12 @@ local function ensureImportDialog()
 	end)
 	dialog.Analyze:SetPoint("BOTTOMLEFT", 24, 36)
 
-	dialog.Import = makeBtn("Import", 80, function()
+	-- Imports text (the whole paste, or the teams ticked in the preview).
+	local function runImport(text)
 		if dialog.importBusy then
 			dialog.Summary:SetText("Import already running — please wait.")
 			return
 		end
-		local text = getImportText()
 		if type(text) ~= "string" or text:match("^%s*$") then
 			dialog.Summary:SetText("Paste an export string first (click the box, Ctrl+V).")
 			return
@@ -1304,6 +1307,10 @@ local function ensureImportDialog()
 				dialog.Summary:SetText("Import cancelled.")
 			end)
 		end)
+	end
+
+	dialog.Import = makeBtn("Import", 80, function()
+		runImport(getImportText())
 	end)
 	dialog.Import:SetPoint("LEFT", dialog.Analyze, "RIGHT", 6, 0)
 
@@ -1329,6 +1336,37 @@ local function ensureImportDialog()
 		GameTooltip:Show()
 	end)
 	dialog.Check:SetScript("OnLeave", GameTooltip_Hide)
+
+	-- Pick which teams to import, or load one without saving it.
+	dialog.Preview = makeBtn("Preview", 80, function()
+		if dialog.importBusy then
+			return
+		end
+		local text = getImportText()
+		if text:match("^%s*$") then
+			dialog.Summary:SetText("Paste an export string first.")
+			return
+		end
+		local _, _, _, _, _, isQueue = ns.teamStrings:Analyze(text)
+		if isQueue then
+			dialog.Summary:SetText("This is a leveling queue, not teams. Click Import to add it.")
+			return
+		end
+		if not ns.importPreview:Show(text, function(selectedText)
+			dialog.Summary:SetText("Importing the teams ticked in the preview…")
+			runImport(selectedText)
+		end) then
+			dialog.Summary:SetText("No teams to preview in this paste.")
+		end
+	end)
+	dialog.Preview:SetPoint("LEFT", dialog.Check, "RIGHT", 6, 0)
+	dialog.Preview:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_TOP")
+		GameTooltip:SetText("Preview", 1, 1, 1)
+		GameTooltip:AddLine("List every team in the paste. Tick the ones to import, or load one without saving it.", 0.8, 0.8, 0.8, true)
+		GameTooltip:Show()
+	end)
+	dialog.Preview:SetScript("OnLeave", GameTooltip_Hide)
 
 	dialog.Close = makeBtn("Close", 80, function()
 		if dialog.importBusy then
