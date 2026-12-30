@@ -73,6 +73,11 @@ SlashCmdList.FIGHTCLUB = function(msg)
 		return
 	end
 
+	if msg == "stats" then
+		ns.collectionStats:Toggle()
+		return
+	end
+
 	if msg == "trace clear" then
 		ns.trace:Clear()
 		print(C.CHAT_PREFIX .. " Trace cleared.")
@@ -129,7 +134,7 @@ SlashCmdList.FIGHTCLUB = function(msg)
 		return
 	end
 
-	print(C.CHAT_PREFIX .. " commands: /fc, /fightclub, /pl, /fc pets|teams|targets|options, /fc minimize, /fc import, /fc rematch, /fc import scripts, /fc battledata, /fc clear teams, /fc clear queue, /fc importtest, /fc target, /fc trace (copyable log for bug reports), /fc trace clear")
+	print(C.CHAT_PREFIX .. " commands: /fc, /fightclub, /pl, /fc pets|teams|targets|options, /fc minimize, /fc import, /fc rematch, /fc import scripts, /fc battledata, /fc clear teams, /fc clear queue, /fc importtest, /fc target, /fc stats (collection statistics), /fc trace (copyable log for bug reports), /fc trace clear")
 end
 
 BINDING_HEADER_FIGHTCLUB = "Fight Club"

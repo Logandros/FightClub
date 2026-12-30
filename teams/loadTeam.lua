@@ -6,6 +6,7 @@ local LOAD_TIMEOUT = 20
 local LOAD_WAIT = 0.25
 
 local loadingTeamID
+local loadingTable -- set while loading an unsaved team (import preview)
 local loadPlan = {}
 local timeout = 0
 local loading = false
@@ -122,7 +123,9 @@ end
 local function finishLoad()
 	loading = false
 	local teamID = loadingTeamID
+	local unsaved = loadingTable
 	loadingTeamID = nil
+	loadingTable = nil
 	if #loadPlan > 0 then
 		for i = 1, #loadPlan do
 			local plan = loadPlan[i]
@@ -131,15 +134,26 @@ local function finishLoad()
 				tostring(plan[5] or "ok"), timeout)
 		end
 	end
-	ns.trace:Add("Load finished: %s", ns.trace:Team(teamID))
+	ns.trace:Add("Load finished: %s", unsaved and ("unsaved team " .. tostring(unsaved.name)) or ns.trace:Team(teamID))
 	clearPlan()
 
-	local team = teamID and ns.savedTeams[teamID]
 	ns.loadTeam.changedTeamID = nil
-	if team then
-		ns.settings.currentTeamID = teamID
+	if unsaved then
+		-- Not a saved team, so nothing is marked as loaded.
+		ns.settings.currentTeamID = nil
 		for slot = 1, 3 do
-			ns.loadouts:SetSlotPetID(slot, team.pets[slot])
+			ns.loadouts:SetSlotPetID(slot, unsaved.pets and unsaved.pets[slot])
+		end
+		teamID = nil
+	else
+		local team = teamID and ns.savedTeams[teamID]
+		if team then
+			ns.settings.currentTeamID = teamID
+			team.lastLoaded = time()
+			ns.savedTeams:SyncSidelineField(teamID, "lastLoaded")
+			for slot = 1, 3 do
+				ns.loadouts:SetSlotPetID(slot, team.pets[slot])
+			end
 		end
 	end
 	refreshBlizzardLoadoutUI()
@@ -178,16 +192,23 @@ local function runLoad()
 	finishLoad()
 end
 
-local function startLoad(teamID)
-	local team = ns.savedTeams[teamID]
+-- teamTable: an unsaved team ({ name, pets, tags, abilities }) to load instead.
+local function startLoad(teamID, teamTable)
+	local team = teamTable or ns.savedTeams[teamID]
 	if not team then
 		ns.trace:Add("Load refused: team %s no longer exists", tostring(teamID))
 		return false
 	end
-	ns.trace:Add("Loading %s", ns.trace:Team(teamID))
+	team.pets = team.pets or {}
+	if teamTable then
+		ns.trace:Add("Loading unsaved team %s", tostring(team.name))
+	else
+		ns.trace:Add("Loading %s", ns.trace:Team(teamID))
+	end
 
 	loading = true
-	loadingTeamID = teamID
+	loadingTeamID = not teamTable and teamID or nil
+	loadingTable = teamTable
 	timeout = 0
 	clearPlan()
 	ns.loadTeam:RememberCompanion()
@@ -293,14 +314,30 @@ function ns.loadTeam:LoadTeamID(teamID)
 	if loading then
 		loading = false
 		loadingTeamID = nil
+		loadingTable = nil
 		clearPlan()
 	end
 	return startLoad(teamID)
 end
 
+-- Load a team that isn't saved (for example from the import preview).
+function ns.loadTeam:LoadTeamTable(team)
+	if type(team) ~= "table" or type(team.pets) ~= "table" then
+		return false
+	end
+	if loading then
+		loading = false
+		loadingTeamID = nil
+		loadingTable = nil
+		clearPlan()
+	end
+	return startLoad(nil, team)
+end
+
 function ns.loadTeam:UnloadTeam()
 	loading = false
 	loadingTeamID = nil
+	loadingTable = nil
 	clearPlan()
 	companionRemembered = false
 	companionBefore = nil
@@ -441,6 +478,8 @@ function ns.loadTeam:UpdateTeamFromLoadout(teamID)
 		end
 	end
 	self.changedTeamID = nil
+	team.lastChanged = time()
+	ns.savedTeams:SyncSidelineField(teamID, "lastChanged")
 	ns.savedTeams:SyncSidelineField(teamID, "pets")
 	ns.savedTeams:SyncSidelineField(teamID, "abilities")
 	ns.savedTeams:SyncSidelineField(teamID, "tags")

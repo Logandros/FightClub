@@ -67,6 +67,14 @@ local function copyTeam(source, dest)
 	else
 		dest.winrecord = nil
 	end
+	if type(source.battleStats) == "table" then
+		dest.battleStats = CopyTable(source.battleStats)
+	else
+		dest.battleStats = nil
+	end
+	-- time() stamps for the Teams list sort.
+	dest.lastChanged = tonumber(source.lastChanged)
+	dest.lastLoaded = tonumber(source.lastLoaded)
 
 	for i = 1, 3 do
 		dest.pets[i] = source.pets[i]
@@ -276,6 +284,7 @@ function ns.savedTeams:Create(fromTeam)
 	team.teamID = teamID
 	team.name = self:MakeUniqueName(team.name ~= "" and team.name or "New Team")
 	team.groupID = team.groupID or "group:none"
+	team.lastChanged = time()
 	FightClubSavedTeams[teamID] = team
 	metaTeams.sideline.sourceTeamID = teamID
 	queueChanged()
@@ -291,6 +300,7 @@ function ns.savedTeams:CommitSideline(teamID)
 		sideline.name = self:MakeUniqueName(sideline.name, teamID)
 		copyTeam(sideline, FightClubSavedTeams[teamID])
 		FightClubSavedTeams[teamID].teamID = teamID
+		FightClubSavedTeams[teamID].lastChanged = time()
 		queueChanged()
 		return teamID
 	end

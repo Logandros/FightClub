@@ -13,6 +13,87 @@ local function showMenu(menu, anchor)
 	ns.menu:Show(menu, anchor)
 end
 
+-- Order of teams inside each group (setting teamSortMode). Groups keep
+-- teams by name; other modes sort a copy, highest / newest first.
+local SORT_MODES = {
+	{ key = "name", label = "Name" },
+	{ key = "winrate", label = "Win rate" },
+	{ key = "battles", label = "Battles fought" },
+	{ key = "changed", label = "Last changed" },
+	{ key = "used", label = "Last loaded" },
+}
+
+local function sortValue(mode, teamID, team)
+	if mode == "winrate" then
+		local rate, battles = ns.winRecord:GetWinRate(teamID)
+		-- Teams without battles go last; more battles break ties.
+		return rate or -1, battles or 0
+	elseif mode == "battles" then
+		local record = ns.winRecord:Get(teamID, ns.winRecord:GetDisplayMode())
+		return record and record.battles or 0, 0
+	elseif mode == "changed" then
+		return tonumber(team.lastChanged) or 0, 0
+	elseif mode == "used" then
+		return tonumber(team.lastLoaded) or 0, 0
+	end
+	return 0, 0
+end
+
+local function sortedTeams(teamIDs)
+	local mode = ns.settings.teamSortMode
+	if not teamIDs or not mode or mode == "name" then
+		return teamIDs or {}
+	end
+	local list, first, second, index = {}, {}, {}, {}
+	for i, teamID in ipairs(teamIDs) do
+		local team = ns.savedTeams[teamID]
+		if team then
+			list[#list + 1] = teamID
+			first[teamID], second[teamID] = sortValue(mode, teamID, team)
+			index[teamID] = i
+		end
+	end
+	table.sort(list, function(a, b)
+		if first[a] ~= first[b] then
+			return first[a] > first[b]
+		end
+		if second[a] ~= second[b] then
+			return second[a] > second[b]
+		end
+		-- Same value: keep the name order.
+		return index[a] < index[b]
+	end)
+	return list
+end
+
+function panel:ShowSortMenu(anchor)
+	local current = ns.settings.teamSortMode or "name"
+	local menu = { { text = "Sort Teams By", isTitle = true } }
+	for _, entry in ipairs(SORT_MODES) do
+		menu[#menu + 1] = {
+			text = entry.label,
+			checked = current == entry.key,
+			func = function()
+				ns.settings.teamSortMode = entry.key
+				panel.offset = 0
+				panel:UpdateList()
+			end,
+		}
+	end
+	menu[#menu + 1] = { text = "Win Rates Count", isTitle = true }
+	local winMode = ns.winRecord:GetDisplayMode()
+	for _, key in ipairs({ "all", "pve", "pvp" }) do
+		menu[#menu + 1] = {
+			text = ns.winRecord:GetModeLabel(key),
+			checked = winMode == key,
+			func = function()
+				ns.winRecord:SetDisplayMode(key)
+			end,
+		}
+	end
+	showMenu(menu, anchor)
+end
+
 local function petTypeName(petType)
 	return _G["BATTLE_PET_NAME_" .. (petType or 0)] or "Any"
 end
@@ -111,7 +192,7 @@ function panel:BuildListRows()
 		for _, groupID in ipairs(order) do
 			local group = ns.savedGroups[groupID]
 			local header
-			for _, teamID in ipairs(group and group.teams or {}) do
+			for _, teamID in ipairs(sortedTeams(group and group.teams)) do
 				local team = ns.savedTeams[teamID]
 				if team and teamMatchesSearch(team, search) then
 					if not header then
@@ -142,8 +223,9 @@ function panel:BuildListRows()
 		if group then
 			rows[#rows + 1] = { kind = "group", groupID = groupID, group = group }
 			if group.isExpanded then
-				for i = 1, #(group.teams or {}) do
-					local teamID = group.teams[i]
+				local teams = sortedTeams(group.teams)
+				for i = 1, #teams do
+					local teamID = teams[i]
 					local team = ns.savedTeams[teamID]
 					if team then
 						rows[#rows + 1] = { kind = "team", teamID = teamID, team = team, groupID = groupID }
@@ -225,6 +307,7 @@ function panel:LayoutList()
 			if not (hasTimes and ns.battleTimer:AddTeamTooltipLines(GameTooltip, row.teamID)) then
 				ns.winRecord:AddTooltipLines(GameTooltip, row.teamID)
 			end
+			ns.winRecord:AddSplitTooltipLines(GameTooltip, row.teamID)
 			GameTooltip:Show()
 		end)
 		button:SetScript("OnLeave", GameTooltip_Hide)
@@ -1221,7 +1304,7 @@ function panel:Setup(frame)
 	local search = CreateFrame("EditBox", nil, frame, "SearchBoxTemplate")
 	search:SetHeight(20)
 	search:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", 8, -4)
-	search:SetWidth(LIST_WIDTH - 12)
+	search:SetWidth(LIST_WIDTH - 62)
 	search:SetAutoFocus(false)
 	if search.Instructions then
 		search.Instructions:SetText("Search teams, notes, pets")
@@ -1236,6 +1319,29 @@ function panel:Setup(frame)
 		panel:UpdateList()
 	end)
 	self.searchBox = search
+
+	local sortButton = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+	sortButton:SetSize(46, 22)
+	sortButton:SetText("Sort")
+	sortButton:SetPoint("LEFT", search, "RIGHT", 4, 0)
+	sortButton:SetScript("OnClick", function(button)
+		panel:ShowSortMenu(button)
+	end)
+	sortButton:SetScript("OnEnter", function(button)
+		GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
+		GameTooltip:SetText("Sort Teams", 1, 1, 1)
+		local label = "Name"
+		for _, entry in ipairs(SORT_MODES) do
+			if entry.key == (ns.settings.teamSortMode or "name") then
+				label = entry.label
+			end
+		end
+		GameTooltip:AddLine("Order: " .. label, 0.85, 0.85, 0.85)
+		GameTooltip:AddLine("Win rates: " .. ns.winRecord:GetModeLabel(ns.winRecord:GetDisplayMode()), 0.85, 0.85, 0.85)
+		GameTooltip:Show()
+	end)
+	sortButton:SetScript("OnLeave", GameTooltip_Hide)
+	self.sortButton = sortButton
 
 	local list = ns.panelSurface:Create(frame)
 	list:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", 0, -28)

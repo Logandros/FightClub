@@ -3,6 +3,8 @@ local C = ns.constants
 
 -- Win / loss / draw record per saved team, stored as team.winrecord
 -- { wins, losses, draws, battles } (same shape as Rematch, so imports copy over).
+-- record.pve and record.pvp hold the same counts split by opponent; they only
+-- exist for battles fought since the split was added.
 
 ns.winRecord = {}
 
@@ -10,24 +12,61 @@ local ALLY = Enum.BattlePetOwner.Ally
 local ENEMY = Enum.BattlePetOwner.Enemy
 
 local battleTeamID -- team loaded when the battle started
+local battleMode -- "pve" or "pvp", decided when the battle starts
 local playerForfeit
+
+local MODE_LABELS = { all = "All battles", pve = "PvE only", pvp = "PvP only" }
 
 local function chat(msg)
 	print(C.CHAT_PREFIX .. " " .. msg)
 end
 
-function ns.winRecord:Get(teamID)
+-- mode: nil or "all" for every battle, "pve" or "pvp" for one kind only.
+function ns.winRecord:Get(teamID, mode)
 	local team = teamID and ns.savedTeams[teamID]
 	local record = team and team.winrecord
-	if type(record) ~= "table" or (record.battles or 0) <= 0 then
+	if type(record) ~= "table" then
+		return nil
+	end
+	if mode == "pve" or mode == "pvp" then
+		record = record[mode]
+		if type(record) ~= "table" then
+			return nil
+		end
+	end
+	if (record.battles or 0) <= 0 then
 		return nil
 	end
 	return record
 end
 
+-- Which battles the Teams list shows win rates for (setting winRecordMode).
+function ns.winRecord:GetDisplayMode()
+	local mode = ns.settings.winRecordMode
+	return MODE_LABELS[mode] and mode or "all"
+end
+
+function ns.winRecord:SetDisplayMode(mode)
+	ns.settings.winRecordMode = MODE_LABELS[mode] and mode or "all"
+	ns.events:Fire("FIGHTCLUB_WINRECORD_CHANGED")
+end
+
+function ns.winRecord:GetModeLabel(mode)
+	return MODE_LABELS[mode or "all"]
+end
+
+-- Win rate 0-1 for the display mode, or nil when there are no battles.
+function ns.winRecord:GetWinRate(teamID, mode)
+	local record = self:Get(teamID, mode or self:GetDisplayMode())
+	if not record then
+		return nil
+	end
+	return (record.wins or 0) / record.battles, record.battles
+end
+
 -- "75%" colored green / yellow / red, or nil when the team has no battles.
-function ns.winRecord:FormatPercent(teamID)
-	local record = self:Get(teamID)
+function ns.winRecord:FormatPercent(teamID, mode)
+	local record = self:Get(teamID, mode or self:GetDisplayMode())
 	if not record then
 		return nil
 	end
@@ -47,6 +86,27 @@ function ns.winRecord:AddTooltipLines(tooltip, teamID)
 		record.losses or 0,
 		record.draws or 0
 	), 0.85, 0.85, 0.85)
+end
+
+-- PvE / PvP breakdown, when the team has any split counts.
+function ns.winRecord:AddSplitTooltipLines(tooltip, teamID)
+	local pve, pvp = self:Get(teamID, "pve"), self:Get(teamID, "pvp")
+	if not pve and not pvp then
+		return
+	end
+	for _, entry in ipairs({ { "PvE", pve, "pve" }, { "PvP", pvp, "pvp" } }) do
+		local r = entry[2]
+		if r then
+			tooltip:AddLine(format(
+				"%s: %d-%d-%d  (%s)",
+				entry[1],
+				r.wins or 0,
+				r.losses or 0,
+				r.draws or 0,
+				self:FormatPercent(teamID, entry[3])
+			), 0.85, 0.85, 0.85)
+		end
+	end
 end
 
 function ns.winRecord:Reset(teamID)
@@ -69,7 +129,18 @@ local function sideAlive(owner)
 	return false
 end
 
-local function record(teamID, result)
+-- Wild battles and NPC trainers are PvE; another player is PvP.
+local function currentBattleMode()
+	if C_PetBattles.IsWildBattle and C_PetBattles.IsWildBattle() then
+		return "pve"
+	end
+	if C_PetBattles.IsPlayerNPC and C_PetBattles.IsPlayerNPC(ENEMY) then
+		return "pve"
+	end
+	return "pvp"
+end
+
+local function record(teamID, result, mode)
 	local team = ns.savedTeams[teamID]
 	if not team then
 		return
@@ -80,6 +151,14 @@ local function record(teamID, result)
 	local r = team.winrecord
 	r[result] = (r[result] or 0) + 1
 	r.battles = (r.battles or 0) + 1
+	if mode == "pve" or mode == "pvp" then
+		if type(r[mode]) ~= "table" then
+			r[mode] = {}
+		end
+		local split = r[mode]
+		split[result] = (split[result] or 0) + 1
+		split.battles = (split.battles or 0) + 1
+	end
 	ns.savedTeams:SyncSidelineField(teamID, "winrecord")
 	ns.events:Fire("FIGHTCLUB_WINRECORD_CHANGED", teamID)
 	-- Battle times (battle/battleTimer.lua) use the same verdict.
@@ -99,6 +178,7 @@ local watcher = {}
 ns.events:Register(watcher, "PET_BATTLE_OPENING_START", function()
 	playerForfeit = nil
 	battleTeamID = nil
+	battleMode = currentBattleMode()
 	local teamID = ns.settings.currentTeamID
 	-- Only count battles fought with the saved team actually in the slots.
 	if ns.settings.trackWinRecord and teamID and ns.loadTeam:TeamMatchesJournal(teamID) then
@@ -109,21 +189,24 @@ end)
 ns.events:Register(watcher, "PET_BATTLE_FINAL_ROUND", function(_, winner)
 	local teamID = battleTeamID
 	battleTeamID = nil
+	-- After a /reload mid-battle the mode is worked out again here.
+	local mode = battleMode or currentBattleMode()
+	battleMode = nil
 	if not teamID or not ns.settings.trackWinRecord then
 		return
 	end
 	if winner == ALLY then
-		record(teamID, "wins")
+		record(teamID, "wins", mode)
 		return
 	end
 	-- winner reads as the enemy for draws and forfeits too; work out which it was.
 	local allyAlive, enemyAlive = sideAlive(ALLY), sideAlive(ENEMY)
 	if allyAlive and enemyAlive then
-		record(teamID, playerForfeit and "losses" or "wins")
+		record(teamID, playerForfeit and "losses" or "wins", mode)
 	elseif not allyAlive and not enemyAlive then
-		record(teamID, "draws")
+		record(teamID, "draws", mode)
 	else
-		record(teamID, "losses")
+		record(teamID, "losses", mode)
 	end
 end)
 

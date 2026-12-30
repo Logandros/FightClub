@@ -41,6 +41,7 @@ local defaults = {
 	showAfterBattle = false,
 	showAfterPveOnly = true,
 	openNotesInBattle = false, -- open the loaded team's notes when a trainer battle starts
+	showHealthDamageEstimate = true, -- damage estimate on Explode's ability button
 	showEnemyAbilityBar = true,
 	enemyAbilityBarX = nil,
 	enemyAbilityBarY = nil,
@@ -77,6 +78,10 @@ local defaults = {
 	announceBestTimes = true,
 	rematchImportWinRecords = true,
 	winRecordImportDontAsk = false,
+	-- Win rate shown in the Teams list: "all" | "pve" | "pvp".
+	winRecordMode = "all",
+	-- Teams list order inside each group: "name" | "winrate" | "battles" | "changed" | "used".
+	teamSortMode = "name",
 	-- Random pet slots: "strict" | "normal" | "lenient".
 	randomPetRules = "normal",
 	randomAggressiveCounters = false,
