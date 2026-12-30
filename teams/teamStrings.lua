@@ -205,6 +205,17 @@ local function splitTeamLine(line)
 	return name:match("^%s*(.-)%s*$") or name, npcIDs, pet1, pet2, pet3, extras
 end
 
+-- The same team line with one slot's Rematch pet tag replaced.
+function ns.teamStrings:ReplaceSlotInLine(line, slot, rematchTag)
+	local name, npcIDs, pet1, pet2, pet3, extras = splitTeamLine(line)
+	if not name or not rematchTag then
+		return nil
+	end
+	local pets = { pet1, pet2, pet3 }
+	pets[slot] = rematchTag
+	return format("%s:%s:%s:%s:%s:%s", name, npcIDs or "", pets[1] or "", pets[2] or "", pets[3] or "", extras or "")
+end
+
 -- An unsaved team table from one team line (for the import preview).
 -- Leaves the team editor's sideline alone.
 function ns.teamStrings:ParseTeamTable(line)

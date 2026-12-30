@@ -8,7 +8,7 @@ local module = {}
 ns.importPreview = module
 
 local ROW_HEIGHT = 22
-local WIDTH = 540
+local WIDTH = 600
 local LIST_WIDTH = WIDTH - 58
 
 local ICON_LEVELING = "Interface\\Icons\\INV_Pet_Achievement_RaiseAPetLevel_15"
@@ -40,6 +40,122 @@ local function slotInfo(petID)
 	return ICON_UNKNOWN, "Empty slot"
 end
 
+-- Species, abilities and breed the import asked for in one slot.
+local function wantedSlot(entry, slot)
+	local parsed = ns.tags:Parse(entry.original.tags[slot])
+	local speciesID = parsed and parsed.speciesID
+	if not speciesID then
+		local petID = entry.original.pets[slot]
+		speciesID = type(petID) == "number" and petID > 0 and petID or nil
+	end
+	return speciesID, parsed and parsed.abilities, parsed and parsed.breedID
+end
+
+-- Pets the rest of the team already uses, so a substitute never doubles up.
+local function otherTeamPets(entry, slot)
+	local exclude = {}
+	for other = 1, 3 do
+		local petID = entry.team.pets[other]
+		if other ~= slot and type(petID) == "string" and petID:find("^BattlePet%-") then
+			exclude[petID] = true
+		end
+	end
+	return exclude
+end
+
+local function countMissing(entry)
+	local missing = 0
+	for slot = 1, 3 do
+		local petID = entry.team.pets[slot]
+		if type(petID) == "number" and petID > 0 then
+			missing = missing + 1
+		end
+	end
+	entry.missing = missing
+end
+
+-- Puts a substitute (from ns.substitutes:Find) in a missing slot, rewriting the
+-- import line so the saved team uses it. nil puts the original pet back.
+local function setSubstitute(entry, slot, sub)
+	entry.swapped = entry.swapped or {}
+	if sub then
+		local tag = ns.rematchTags:EncodeFromSlot(sub.petID, sub.abilities)
+		local line = tag and ns.teamStrings:ReplaceSlotInLine(entry.line, slot, tag)
+		if not line then
+			return
+		end
+		entry.line = line
+		entry.swapped[slot] = sub.petID
+	else
+		local originalTags = { entry.originalLine:match(":([%w,]*):(%w*):(%w*):(%w*):") }
+		local line = ns.teamStrings:ReplaceSlotInLine(entry.line, slot, originalTags[slot + 1])
+		if line then
+			entry.line = line
+		end
+		entry.swapped[slot] = nil
+	end
+	entry.team = ns.teamStrings:ParseTeamTable(entry.line) or entry.team
+	countMissing(entry)
+end
+
+local function numSwapped(entry)
+	local count = 0
+	for _ in pairs(entry.swapped or {}) do
+		count = count + 1
+	end
+	return count
+end
+
+local function fillMissing(entry)
+	for slot = 1, 3 do
+		local petID = entry.team.pets[slot]
+		if type(petID) == "number" and petID > 0 then
+			local speciesID, abilities, breedID = wantedSlot(entry, slot)
+			local sub = speciesID and ns.substitutes:Best(speciesID, abilities, otherTeamPets(entry, slot), breedID)
+			if sub then
+				setSubstitute(entry, slot, sub)
+			end
+		end
+	end
+end
+
+local function openSlotMenu(button, entry, slot)
+	local speciesID, abilities, breedID = wantedSlot(entry, slot)
+	local petID = entry.team.pets[slot]
+	local isMissing = type(petID) == "number" and petID > 0
+	if not speciesID or not (isMissing or (entry.swapped and entry.swapped[slot])) then
+		return
+	end
+	local wantName = C_PetJournal.GetPetInfoBySpeciesID(speciesID) or "the missing pet"
+	local menu = { { text = "Instead of " .. wantName, isTitle = true } }
+	local subs = ns.substitutes:Find(speciesID, abilities, { limit = 4, exclude = otherTeamPets(entry, slot), breedID = breedID })
+	for _, sub in ipairs(subs) do
+		local why = #sub.reasons > 0 and ("  |cff999999" .. table.concat(sub.reasons, ", ") .. "|r") or ""
+		local info = ns.petInfo:Get(sub.petID)
+		menu[#menu + 1] = {
+			text = ns.substitutes:Describe(sub) .. why,
+			icon = info and info.icon,
+			checked = entry.swapped and entry.swapped[slot] == sub.petID,
+			func = function()
+				setSubstitute(entry, slot, sub)
+				module:RefreshRows()
+			end,
+		}
+	end
+	if #subs == 0 then
+		menu[#menu + 1] = { text = "No pet of yours comes close", disabled = true }
+	end
+	menu[#menu + 1] = {
+		text = "Keep " .. wantName .. " (substitute when loading)",
+		checked = not (entry.swapped and entry.swapped[slot]),
+		func = function()
+			setSubstitute(entry, slot, nil)
+			module:RefreshRows()
+		end,
+	}
+	ns.menu:Show(menu, button, { width = 300 })
+end
+
 local function selectedEntries(frame)
 	local list = {}
 	for _, entry in ipairs(frame.entries or {}) do
@@ -56,7 +172,13 @@ local function updateButtons(frame)
 	frame.ImportSelected:SetText(format("Import %d", count))
 	frame.ImportSelected:SetEnabled(count > 0)
 	frame.LoadOnly:SetEnabled(count == 1)
-	local new, exists, missing = 0, 0, 0
+	local new, exists, missing, anyMissing = 0, 0, 0, false
+	for _, entry in ipairs(frame.entries or {}) do
+		if entry.kind == "team" and entry.missing > 0 then
+			anyMissing = true
+		end
+	end
+	frame.FillMissing:SetEnabled(anyMissing)
 	for _, entry in ipairs(selected) do
 		if entry.exists then
 			exists = exists + 1
@@ -98,9 +220,15 @@ local function rowOnEnter(row)
 		local _, label, missing = slotInfo(entry.team.pets[slot])
 		if missing then
 			GameTooltip:AddLine(label, 1, 0.35, 0.35)
+		elseif entry.swapped and entry.swapped[slot] then
+			GameTooltip:AddLine(label .. " (substitute)", 0.4, 0.8, 1)
 		else
 			GameTooltip:AddLine(label, 0.85, 0.85, 0.85)
 		end
+	end
+	if entry.missing > 0 or numSwapped(entry) > 0 then
+		GameTooltip:AddLine(" ")
+		GameTooltip:AddLine("Click a pet you don't own to pick one of yours to save in its place. The team's notes still name the original pet.", 0.6, 0.8, 1, true)
 	end
 	if entry.exists then
 		GameTooltip:AddLine(" ")
@@ -132,10 +260,26 @@ local function createRow(frame, index)
 
 	row.Icons = {}
 	for slot = 1, 3 do
-		local icon = row:CreateTexture(nil, "ARTWORK")
+		local icon = CreateFrame("Button", nil, row)
 		icon:SetSize(16, 16)
 		icon:SetPoint("LEFT", row.Check, "RIGHT", 4 + (slot - 1) * 18, 0)
-		icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+		icon.Tex = icon:CreateTexture(nil, "ARTWORK")
+		icon.Tex:SetAllPoints()
+		icon.Tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+		icon.Swap = icon:CreateTexture(nil, "OVERLAY")
+		icon.Swap:SetPoint("TOPLEFT", -1, 1)
+		icon.Swap:SetPoint("BOTTOMRIGHT", 1, -1)
+		icon.Swap:SetColorTexture(0.3, 0.7, 1, 0.35)
+		icon.Swap:Hide()
+		icon:SetScript("OnClick", function(self)
+			if row.entry and row.entry.kind == "team" then
+				openSlotMenu(self, row.entry, slot)
+			end
+		end)
+		icon:SetScript("OnEnter", function()
+			rowOnEnter(row)
+		end)
+		icon:SetScript("OnLeave", GameTooltip_Hide)
 		row.Icons[slot] = icon
 	end
 
@@ -199,8 +343,9 @@ function module:RefreshRows()
 			row.Check:SetChecked(entry.checked)
 			for slot = 1, 3 do
 				local icon, _, missing = slotInfo(entry.team.pets[slot])
-				row.Icons[slot]:SetTexture(icon)
-				row.Icons[slot]:SetDesaturated(missing and true or false)
+				row.Icons[slot].Tex:SetTexture(icon)
+				row.Icons[slot].Tex:SetDesaturated(missing and true or false)
+				row.Icons[slot].Swap:SetShown(entry.swapped and entry.swapped[slot] and true or false)
 				row.Icons[slot]:Show()
 			end
 			row.Name:ClearAllPoints()
@@ -210,6 +355,10 @@ function module:RefreshRows()
 			local status = entry.exists and "|cffe8d040exists|r" or "|cff40d040new|r"
 			if entry.missing > 0 then
 				status = format("|cffe05050%d missing|r  %s", entry.missing, status)
+			end
+			local swapped = numSwapped(entry)
+			if swapped > 0 then
+				status = format("|cff4db3ff%d swapped|r  %s", swapped, status)
 			end
 			row.Status:SetText(status)
 		end
@@ -264,7 +413,7 @@ local function ensureWindow()
 	frame.Hint:SetPoint("TOPLEFT", 22, -40)
 	frame.Hint:SetPoint("TOPRIGHT", -22, -40)
 	frame.Hint:SetJustifyH("LEFT")
-	frame.Hint:SetText("Tick the teams to import. Grey icons are pets you don't own. Click a group name to tick its whole group.")
+	frame.Hint:SetText("Tick the teams to import. Grey icons are pets you don't own: click one to save one of your pets in its place. Click a group name to tick its whole group.")
 
 	local scroll = CreateFrame("ScrollFrame", nil, frame, "UIPanelScrollFrameTemplate")
 	scroll:SetPoint("TOPLEFT", 20, -62)
@@ -324,7 +473,24 @@ local function ensureWindow()
 		frame:Hide()
 		frame.onImport(table.concat(lines, "\n"))
 	end)
-	frame.ImportSelected:SetPoint("LEFT", frame.NewOnly, "RIGHT", 12, 0)
+	frame.FillMissing = makeBtn("Fill Missing", 90, function()
+		for _, entry in ipairs(frame.entries or {}) do
+			if entry.kind == "team" and entry.missing > 0 then
+				fillMissing(entry)
+			end
+		end
+		module:RefreshRows()
+	end)
+	frame.FillMissing:SetPoint("LEFT", frame.NewOnly, "RIGHT", 4, 0)
+	frame.FillMissing:SetScript("OnEnter", function(button)
+		GameTooltip:SetOwner(button, "ANCHOR_TOP")
+		GameTooltip:SetText("Fill Missing", 1, 1, 1)
+		GameTooltip:AddLine("Every pet you don't own is replaced with your closest pet, the same one Check Pets suggests first. Click a pet icon to choose a different one or put the original back.", 0.8, 0.8, 0.8, true)
+		GameTooltip:Show()
+	end)
+	frame.FillMissing:SetScript("OnLeave", GameTooltip_Hide)
+
+	frame.ImportSelected:SetPoint("LEFT", frame.FillMissing, "RIGHT", 12, 0)
 
 	frame.LoadOnly = makeBtn("Load Without Saving", 140, function()
 		local selected = selectedEntries(frame)
@@ -365,6 +531,8 @@ function module:Show(text, onImport)
 		if entry.kind == "team" then
 			numTeams = numTeams + 1
 			entry.checked = true
+			entry.originalLine = entry.line
+			entry.original = { pets = CopyTable(entry.team.pets), tags = CopyTable(entry.team.tags) }
 		end
 	end
 	if numTeams == 0 then
