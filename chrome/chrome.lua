@@ -226,13 +226,15 @@ function chrome:CanOfferHeal()
 	return true
 end
 
+-- True when the team (or what's in the battle slots) has a pet that can still
+-- gain XP. A leveling slot only counts when the queue has a pet to put in it.
 function chrome:TeamCanLevel(teamID)
 	local team = teamID and ns.savedTeams[teamID]
 	if team then
 		for slot = 1, 3 do
 			local petID = team.pets and team.pets[slot]
 			local special = ns.tags:IsSpecial(petID)
-			if special == "leveling" then
+			if special == "leveling" and ns.queue and ns.queue:HasPetThatCanLevel() then
 				return true
 			end
 			if type(petID) == "string" and petID:find("^BattlePet%-") then

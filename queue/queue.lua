@@ -116,6 +116,17 @@ function ns.queue:SetLockedPetID(petID)
 	self:Process()
 end
 
+-- Any queued pet below 25 that can battle.
+function ns.queue:HasPetThatCanLevel()
+	local q = getQueue()
+	for i = 1, #q do
+		if self:PetIDCanLevel(q[i].petID) then
+			return true
+		end
+	end
+	return false
+end
+
 function ns.queue:IsEligiblePick(petID, exclude)
 	if exclude and exclude[petID] then
 		return false
