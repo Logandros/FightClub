@@ -119,6 +119,43 @@ local function fillMissing(entry)
 	end
 end
 
+-- Why a substitute was suggested, its stats and the abilities it would use.
+local function showSubstituteTooltip(owner, sub, wantName)
+	local info = ns.petInfo:Get(sub.petID)
+	if not info or not info.valid then
+		return
+	end
+	GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+	local r, g, b = info.qualityR or 1, info.qualityG or 1, info.qualityB or 1
+	GameTooltip:SetText(format("%s (%d)", info.name or "?", info.level or 0), r, g, b)
+	local family = info.petType and _G["BATTLE_PET_NAME_" .. info.petType]
+	GameTooltip:AddLine(table.concat({ family or "", info.breedName or "" }, "  "), 0.85, 0.85, 0.85)
+	GameTooltip:AddLine(format("Health %d   Power %d   Speed %d", info.maxHealth or 0, info.power or 0, info.speed or 0), 0.85, 0.85, 0.85)
+	if (info.maxHealth or 0) > 0 and (info.health or 0) < info.maxHealth then
+		GameTooltip:AddLine(info.health <= 0 and "Dead" or format("Injured: %d / %d", info.health, info.maxHealth), 1, 0.35, 0.35)
+	end
+	if #sub.reasons > 0 then
+		GameTooltip:AddLine(" ")
+		GameTooltip:AddLine("Why it fits in place of " .. wantName .. ":", 1, 0.82, 0)
+		for _, reason in ipairs(sub.reasons) do
+			GameTooltip:AddLine("  " .. reason, 0.85, 0.85, 0.85, true)
+		end
+	end
+	local names = {}
+	for i = 1, 3 do
+		local abilityID = sub.abilities and sub.abilities[i]
+		if abilityID and abilityID > 0 then
+			local _, name = C_PetBattles.GetAbilityInfoByID(abilityID)
+			names[#names + 1] = name or ("#" .. abilityID)
+		end
+	end
+	if #names > 0 then
+		GameTooltip:AddLine(" ")
+		GameTooltip:AddLine("Abilities: " .. table.concat(names, ", "), 0.6, 0.8, 1, true)
+	end
+	GameTooltip:Show()
+end
+
 local function openSlotMenu(button, entry, slot)
 	local speciesID, abilities, breedID = wantedSlot(entry, slot)
 	local petID = entry.team.pets[slot]
@@ -130,11 +167,14 @@ local function openSlotMenu(button, entry, slot)
 	local menu = { { text = "Instead of " .. wantName, isTitle = true } }
 	local subs = ns.substitutes:Find(speciesID, abilities, { limit = 4, exclude = otherTeamPets(entry, slot), breedID = breedID })
 	for _, sub in ipairs(subs) do
-		local why = #sub.reasons > 0 and ("  |cff999999" .. table.concat(sub.reasons, ", ") .. "|r") or ""
 		local info = ns.petInfo:Get(sub.petID)
 		menu[#menu + 1] = {
-			text = ns.substitutes:Describe(sub) .. why,
+			text = ns.substitutes:Describe(sub),
 			icon = info and info.icon,
+			onEnter = function(menuButton)
+				showSubstituteTooltip(menuButton, sub, wantName)
+			end,
+			onLeave = GameTooltip_Hide,
 			checked = entry.swapped and entry.swapped[slot] == sub.petID,
 			func = function()
 				setSubstitute(entry, slot, sub)
@@ -153,7 +193,7 @@ local function openSlotMenu(button, entry, slot)
 			module:RefreshRows()
 		end,
 	}
-	ns.menu:Show(menu, button, { width = 300 })
+	ns.menu:Show(menu, button, { width = 280 })
 end
 
 local function selectedEntries(frame)
