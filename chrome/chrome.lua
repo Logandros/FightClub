@@ -1528,6 +1528,12 @@ ns.events:Register(chrome, "TOYS_UPDATED", function(self)
 	self:RefreshPetsOpenNotice()
 end)
 
+-- A leveling slot only needs the hat while the queue has a pet for it.
+ns.events:Register(chrome, "FIGHTCLUB_QUEUE_CHANGED", function(self)
+	self:RefreshSafariShine(ns.settings.currentTeamID)
+	self:UpdateSafariButton()
+end)
+
 ns.events:Register(chrome, "NEW_TOY_ADDED", function(self)
 	self:RefreshSafariShine(ns.settings.currentTeamID)
 	self:UpdateSafariButton()
